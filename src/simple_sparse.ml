@@ -16,6 +16,27 @@ end
 
 module Make (Entry : Entry) =
 struct
+  (* The type for marking nodes while traversing the graph.
+
+     When doing a graph traversal, one usually only needs two or three different
+     values for [mark]. However, since this is an incremental algorithm,
+     multiple traversals are going to happen, and we want to make sure the marks
+     of a traversal do not interfere with later traversals.
+
+     One solution would be to clean-up after a traversal by un-marking the
+     nodes.
+
+     An other approach, that we adopt here, is to have a source of "fresh marks"
+     (here, an integer that gets incremented). Each traversal allocates a fresh
+     mark. If a node has a different mark than the current one, then it has not
+     been marked by the current traversal.
+
+     One can wonder if the global counter of marks could overflow. In general,
+     this is possible (and one could solve this problem by using GC-allocated
+     pointers as marks instead of integers). However, this is not possible for
+     the code below: a single fresh mark is allocated for each edge insertion --
+     therefore, the graph structure will consume all memory long before the mark
+     counter overflows. *)
   type mark = int
 
   module ETbl = Hashtbl.Make (Entry)
@@ -27,7 +48,7 @@ struct
       mutable mark : mark;
 
       mutable outgoing : t list;
-      (* Incoming edges *only from nodes at the same level*.
+      (* Incoming edges _only from nodes at the same level_.
          Updated on the fly by the cycle detection algorithm. *)
       mutable incoming : t list;
     }
@@ -44,6 +65,8 @@ struct
     mutable nb_nodes : int;
     mutable nb_edges : int;
 
+    (* Global counter used to allocate fresh marks. Its current value is the
+       next fresh mark. *)
     mutable fresh_mark : mark;
   }
 
@@ -64,10 +87,8 @@ struct
       entry = e;
       level = 1;
       (* We have the invariant that marks of nodes in the graph are less than
-         the [fresh_mark] field. Nothing more can be assumed about marks of
-         existing nodes unless explicitly assigned. Since [fresh_mark] is
-         initially 0 and only increases, it is safe to use [-1] as a mark for
-         new nodes. *)
+         [g.fresh_mark]. Since [fresh_mark] is initially 0 and only increases,
+         it is safe to use [-1] as a mark for new nodes. *)
       mark = -1;
       outgoing = [];
       incoming = [];
