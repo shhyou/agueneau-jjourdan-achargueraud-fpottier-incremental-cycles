@@ -1,0 +1,234 @@
+(* This implements the algorithm of incremental cycle detection described in
+   Section 2 of the following paper:
+
+   A New Approach to Incremental Cycle Detection and Related Problems
+
+   Bender, M. A., Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
+
+   https://dl.acm.org/citation.cfm?id=2756553
+*)
+
+module type Entry = sig
+  type t
+  val equal : t -> t -> bool
+  val hash : t -> int
+end
+
+module Make (Entry : Entry) =
+struct
+
+  type mark = int
+
+  module Node = struct
+    type t = {
+      entry : Entry.t;
+      mutable level : int;
+      mutable mark : mark;
+    }
+
+    let equal n1 n2 = Entry.equal n1.entry n2.entry
+    let hash n = Entry.hash n.entry
+  end
+
+  module NTbl = Hashtbl.Make (Node)
+
+  type graph = {
+    outgoing : Node.t NTbl.t;
+
+    (* Incoming edges *only from nodes at the same level*.
+       Updated on the fly by the cycle detection algorithm. *)
+    incoming : Node.t NTbl.t;
+
+    mutable nb_nodes : int;
+    mutable nb_edges : int;
+
+    mutable fresh_mark : mark;
+  }
+
+  let get_fresh_mark (g: graph) =
+    let fresh_mark = g.fresh_mark in
+    g.fresh_mark <- g.fresh_mark + 1;
+    fresh_mark
+
+  let create_graph () : graph = {
+    outgoing = NTbl.create 35;
+    incoming = NTbl.create 35;
+    nb_nodes = 0;
+    nb_edges = 0;
+    fresh_mark = 0;
+  }
+
+  let add_node (g: graph) (e: Entry.t): Node.t =
+    let new_node = Node.{
+      entry = e;
+      level = 1;
+      (* We have the invariant that marks of nodes in the graph are less than
+         the [fresh_mark] field. Nothing more can be assumed about marks of
+         existing nodes unless explicitly assigned. Since [fresh_mark] is
+         initially 0 and only increases, it is safe to use [-1] as a mark for
+         new nodes. *)
+      mark = -1;
+    } in
+    g.nb_nodes <- g.nb_nodes + 1;
+    new_node
+
+  let add_edge (g: graph) (n1: Node.t) (n2: Node.t) =
+    NTbl.add g.outgoing n1 n2;
+    g.nb_edges <- g.nb_edges + 1
+
+  let get_delta (g: graph): int =
+    int_of_float
+      (min
+         (float_of_int g.nb_edges ** 0.5)
+         (float_of_int g.nb_nodes ** (2. /. 3.)))
+
+  type visit_backward_result =
+    | Complete
+    | Timeout
+    | Cycle
+
+  (* Traverse the graph backwards from entries in [stack], looking for [target],
+     and marking explored nodes with [mark].
+
+     If [target] is found, report a cycle.
+
+     If [fuel] runs out, report a timeout.
+
+     Otherwise, report that the search was complete. *)
+  let rec visit_backward
+      (g: graph) (target: Node.t) (mark: mark)
+      (fuel: int) (stack: Node.t list):
+    visit_backward_result
+    =
+    if fuel < 0 then Timeout
+    else match stack with
+      | [] -> Complete
+      | node :: stack' ->
+        if Node.equal node target then Cycle
+        else if node.mark = mark then
+          visit_backward g target mark fuel stack'
+        else begin
+          node.mark <- mark;
+          visit_backward g target mark (fuel - 1)
+            (NTbl.find_all g.incoming node @ stack')
+        end
+
+  type backward_traversal_result =
+    | Continue of (Node.t -> bool)
+    | Cycle
+    | Done
+
+  (* The whole backwards traversal phase (Step 2 of the algorithm). Explores the
+     graph backwards starting from [v], and looking for [w].
+     This function mainly calls [visit_backward] and does some post-processing.
+
+     If [w] is found, report a cycle.
+
+     If [w] is not found and the algorithm should continue with the forward
+     traversal phase, return [Continue visited], where [visited] denotes the set
+     of nodes visited during the backwards traversal phase.
+
+     If [w] is not found an the algorithm should directly skip to the last step,
+     return [Done].
+  *)
+  let backward_traversal
+      (g: graph) (v: Node.t) (w: Node.t):
+    backward_traversal_result
+    =
+    let mark = get_fresh_mark g in
+    let delta = get_delta g in
+    match visit_backward g w mark delta [v] with
+    | Cycle -> Cycle
+    | Timeout ->
+      w.level <- v.level + 1;
+      NTbl.remove g.incoming w;
+      Continue (fun node -> Node.equal node v)
+    | Complete when w.level = v.level -> Done
+    | Complete when w.level < v.level ->
+      w.level <- v.level;
+      NTbl.remove g.incoming w;
+      Continue (fun node -> node.mark = mark)
+    | Complete ->
+      assert false
+
+  (* Helper that returns the list of outgoing edges [(n, n')] for a node [n]. *)
+  let outgoing_edges (g: graph) (n: Node.t): (Node.t * Node.t) list =
+    List.map (fun n' -> (n, n')) (NTbl.find_all g.outgoing n)
+
+  type forward_traversal_result =
+    | Cycle
+    | Done
+
+  (* Traverse the graph forwards, collecting edges to account for in [stack].
+     Only follow edges that point to nodes with a smaller level, but update the
+     incoming edges sets for all nodes encountered.
+
+     If a node that has been visited during the backward traversal phase is
+     encountered, report a cycle. Otherwise, return [Done]. *)
+  let rec visit_forward
+      (g: graph) (visited_backward: Node.t -> bool)
+      (stack: (Node.t * Node.t) list):
+    forward_traversal_result
+    =
+    match stack with
+    | [] -> Done
+    | (x, y) :: stack' ->
+      if visited_backward y then
+        Cycle
+      else if x.level = y.level then begin
+        NTbl.add g.incoming y x;
+        visit_forward g visited_backward stack'
+      end else if x.level > y.level then begin
+        y.level <- x.level;
+        NTbl.replace g.incoming y x;
+        visit_forward g visited_backward
+          (outgoing_edges g y @ stack')
+      end else begin
+        (* TEMPORARY Can this happen? For the moment, simply drop the edge and
+           continue *)
+        visit_forward g visited_backward stack'
+      end
+
+  (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
+     graph forwards starting from [w], updating the levels and incoming edges
+     sets.
+
+     This function is a simple wrapper over [visit_forward].
+  *)
+  let forward_traversal
+      (g: graph) (w: Node.t) (visited_backward: Node.t -> bool):
+    forward_traversal_result
+    =
+    visit_forward g visited_backward (outgoing_edges g w)
+
+  (* Step 4 of the algorithm: insert (v, w) edge into the graph. *)
+  let insert_arc (g: graph) (v: Node.t) (w: Node.t) =
+    add_edge g v w;
+    if v.level = w.level then
+      NTbl.add g.incoming w v
+
+  type add_edge_result =
+    | Ok
+    | Cycle
+
+  (* The whole algorithm, wrapping up the 4 phases.
+
+     If [add_edge g v w] returns [Ok], the edge (v, w) was added to the graph
+     [g], and [g] remains acyclic.
+
+     If [add_edge g v w] returns [Cycle], [g] has not been modified, and adding
+     the edge (v, w) would make create a cycle.
+  *)
+  let add_edge (g: graph) (v: Node.t) (w: Node.t) =
+    let success () = insert_arc g v w; Ok in
+    if v.level < w.level then success ()
+    else begin
+      match backward_traversal g v w with
+      | Cycle -> Cycle
+      | Done -> success ()
+      | Continue visited_backward ->
+        match forward_traversal g w visited_backward with
+        | Cycle -> Cycle
+        | Done -> success ()
+    end
+end

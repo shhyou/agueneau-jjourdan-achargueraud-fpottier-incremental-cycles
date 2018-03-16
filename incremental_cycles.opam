@@ -1,0 +1,12 @@
+maintainer: "Armaël Guéneau <armael.gueneau@inria.fr>"
+authors: "Armaël Guéneau <armael.gueneau@inria.fr>"
+homepage: "https://gitlab.inria.fr/agueneau/incremental-cycles"
+bug-reports: "https://gitlab.inria.fr/agueneau/incremental-cycles/issues"
+opam-version: "1.2"
+build: [
+  ["jbuilder" "build" "-p" name "-j" jobs]
+]
+depends: [
+  "jbuilder" {build}
+]
+available: [ ocaml-version >= "4.00.0" ]
