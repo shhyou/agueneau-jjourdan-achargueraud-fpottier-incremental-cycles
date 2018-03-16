@@ -16,14 +16,20 @@ end
 
 module Make (Entry : Entry) =
 struct
-
   type mark = int
+
+  module ETbl = Hashtbl.Make (Entry)
 
   module Node = struct
     type t = {
       entry : Entry.t;
       mutable level : int;
       mutable mark : mark;
+
+      mutable outgoing : t list;
+      (* Incoming edges *only from nodes at the same level*.
+         Updated on the fly by the cycle detection algorithm. *)
+      mutable incoming : t list;
     }
 
     let equal n1 n2 = Entry.equal n1.entry n2.entry
@@ -33,11 +39,7 @@ struct
   module NTbl = Hashtbl.Make (Node)
 
   type graph = {
-    outgoing : Node.t NTbl.t;
-
-    (* Incoming edges *only from nodes at the same level*.
-       Updated on the fly by the cycle detection algorithm. *)
-    incoming : Node.t NTbl.t;
+    nodes : Node.t ETbl.t;
 
     mutable nb_nodes : int;
     mutable nb_edges : int;
@@ -50,9 +52,8 @@ struct
     g.fresh_mark <- g.fresh_mark + 1;
     fresh_mark
 
-  let create_graph () : graph = {
-    outgoing = NTbl.create 35;
-    incoming = NTbl.create 35;
+  let create_graph (): graph = {
+    nodes = ETbl.create 35;
     nb_nodes = 0;
     nb_edges = 0;
     fresh_mark = 0;
@@ -68,13 +69,20 @@ struct
          initially 0 and only increases, it is safe to use [-1] as a mark for
          new nodes. *)
       mark = -1;
+      outgoing = [];
+      incoming = [];
     } in
+    ETbl.add g.nodes e new_node;
     g.nb_nodes <- g.nb_nodes + 1;
     new_node
 
-  let add_edge (g: graph) (n1: Node.t) (n2: Node.t) =
-    NTbl.add g.outgoing n1 n2;
-    g.nb_edges <- g.nb_edges + 1
+  (* Returns the node corresponding to an entry. If there is already one in the
+     graph, return it. Otherwise, create a new node for this entry and return
+     it. *)
+  let node_of_entry (g: graph) (e: Entry.t): Node.t =
+    match ETbl.find_opt g.nodes e with
+    | None -> add_node g e
+    | Some n -> n
 
   let get_delta (g: graph): int =
     int_of_float
@@ -109,8 +117,7 @@ struct
           visit_backward g target mark fuel stack'
         else begin
           node.mark <- mark;
-          visit_backward g target mark (fuel - 1)
-            (NTbl.find_all g.incoming node @ stack')
+          visit_backward g target mark (fuel - 1) (node.incoming @ stack')
         end
 
   type backward_traversal_result =
@@ -141,19 +148,19 @@ struct
     | Cycle -> Cycle
     | Timeout ->
       w.level <- v.level + 1;
-      NTbl.remove g.incoming w;
+      w.incoming <- [];
       Continue (fun node -> Node.equal node v)
     | Complete when w.level = v.level -> Done
     | Complete when w.level < v.level ->
       w.level <- v.level;
-      NTbl.remove g.incoming w;
+      w.incoming <- [];
       Continue (fun node -> node.mark = mark)
     | Complete ->
       assert false
 
   (* Helper that returns the list of outgoing edges [(n, n')] for a node [n]. *)
   let outgoing_edges (g: graph) (n: Node.t): (Node.t * Node.t) list =
-    List.map (fun n' -> (n, n')) (NTbl.find_all g.outgoing n)
+    List.map (fun n' -> (n, n')) n.outgoing
 
   type forward_traversal_result =
     | Cycle
@@ -176,11 +183,11 @@ struct
       if visited_backward y then
         Cycle
       else if x.level = y.level then begin
-        NTbl.add g.incoming y x;
+        y.incoming <- x :: y.incoming;
         visit_forward g visited_backward stack'
       end else if x.level > y.level then begin
         y.level <- x.level;
-        NTbl.replace g.incoming y x;
+        y.incoming <- [x];
         visit_forward g visited_backward
           (outgoing_edges g y @ stack')
       end else begin
@@ -201,11 +208,12 @@ struct
     =
     visit_forward g visited_backward (outgoing_edges g w)
 
-  (* Step 4 of the algorithm: insert (v, w) edge into the graph. *)
-  let insert_arc (g: graph) (v: Node.t) (w: Node.t) =
-    add_edge g v w;
-    if v.level = w.level then
-      NTbl.add g.incoming w v
+  (* Step 4 of the algorithm: insert the (n1, n2) edge into the graph. *)
+  let insert_arc (g: graph) (n1: Node.t) (n2: Node.t) =
+    n1.outgoing <- n2 :: n1.outgoing;
+    g.nb_edges <- g.nb_edges + 1;
+    if n1.level = n2.level then
+      n2.incoming <- n1 :: n2.incoming
 
   type add_edge_result =
     | Ok
@@ -213,13 +221,14 @@ struct
 
   (* The whole algorithm, wrapping up the 4 phases.
 
-     If [add_edge g v w] returns [Ok], the edge (v, w) was added to the graph
-     [g], and [g] remains acyclic.
+     If [add_edge g e1 e2] returns [Ok], the edge (e1, e2) was added to the
+     graph [g], and [g] remains acyclic.
 
-     If [add_edge g v w] returns [Cycle], [g] has not been modified, and adding
-     the edge (v, w) would make create a cycle.
-  *)
-  let add_edge (g: graph) (v: Node.t) (w: Node.t) =
+     If [add_edge g e1 e2] returns [Cycle], [g] has not been modified, and
+     adding the edge (e1, e2) would make create a cycle. *)
+  let add_edge (g: graph) (e1: Entry.t) (e2: Entry.t) =
+    let v = node_of_entry g e1 in
+    let w = node_of_entry g e2 in
     let success () = insert_arc g v w; Ok in
     if v.level < w.level then success ()
     else begin
