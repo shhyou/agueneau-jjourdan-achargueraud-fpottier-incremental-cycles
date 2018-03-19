@@ -101,9 +101,9 @@ struct
      graph, return it. Otherwise, create a new node for this entry and return
      it. *)
   let node_of_entry (g: graph) (e: Entry.t): Node.t =
-    match ETbl.find_opt g.nodes e with
-    | None -> add_node g e
-    | Some n -> n
+    (* FIXME: use an option-returning function find *)
+    try ETbl.find g.nodes e with
+      Not_found -> add_node g e
 
   let get_delta (g: graph): int =
     int_of_float
