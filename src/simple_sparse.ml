@@ -8,6 +8,26 @@
    https://dl.acm.org/citation.cfm?id=2756553
 *)
 
+(* TODO
+
+   - Turn [graph] into a persistant structure. This is required by Coq for two
+   reasons: backtracking (but a semi-persistant structure would be enough), and
+   serializing using Marshal. The trick for fresh marks will not work anymore;
+   even with a global counter. Instead, implement a "de-marking" strategy: erase
+   marks after the traversals are done.
+
+   - Require a map structure as part of the [Entry] argument (where the entries
+   are keys of the map). Use this to replace the Hashtbl that maps entries to
+   nodes.
+
+   - Generalize the structure for the accumulator of nodes to explore, for graph
+   traversal functions. Currently this is a list (used as a stack), which makes
+   the traversal a DFS, but it could be any bag-like structure (e.g. a Queue for
+   a BFS). Being able to try different bag-like structures will be useful to
+   make experiments. In particular JHJ wonders if using a Queue would be a good
+   idea as graphs are likely to contain "hubs" (nodes with a lot of successors).
+*)
+
 module type Entry = sig
   type t
   val equal : t -> t -> bool
