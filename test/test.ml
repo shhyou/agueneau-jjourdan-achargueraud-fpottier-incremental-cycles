@@ -20,6 +20,7 @@ let test insertions =
   let rec run = function
     | [] -> ()
     | (v, w) :: edges ->
+      Printf.printf "Inserting edge (%d, %d)...\n%!" v w;
       begin match Detect_cycles_incremental.add_edge g' v w with
         | Ok ->
           Printf.printf "Incremental detection said Ok\n%!";

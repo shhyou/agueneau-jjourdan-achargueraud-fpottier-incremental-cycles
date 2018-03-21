@@ -88,7 +88,18 @@ struct
     (* Global counter used to allocate fresh marks. Its current value is the
        next fresh mark. *)
     mutable fresh_mark : mark;
+
+    potential : Tick.account;
   }
+
+  let delta (nb_nodes: int) (nb_edges: int): int =
+    int_of_float
+      (min
+         (float_of_int nb_edges ** 0.5)
+         (float_of_int nb_nodes ** (2. /. 3.)))
+
+  let get_delta (g: graph): int =
+    delta g.nb_nodes g.nb_edges
 
   let get_fresh_mark (g: graph) =
     let fresh_mark = g.fresh_mark in
@@ -100,9 +111,11 @@ struct
     nb_nodes = 0;
     nb_edges = 0;
     fresh_mark = 0;
+
+    potential = Tick.new_account "global";
   }
 
-  let add_node (g: graph) (e: Entry.t): Node.t =
+  let add_node (account: Tick.account) (g: graph) (e: Entry.t): Node.t =
     let new_node = Node.{
       entry = e;
       level = 1;
@@ -115,21 +128,18 @@ struct
     } in
     ETbl.add g.nodes e new_node;
     g.nb_nodes <- g.nb_nodes + 1;
+    Tick.transfer
+      account g.potential
+      (2 * ((get_delta g) + 2));
     new_node
 
   (* Returns the node corresponding to an entry. If there is already one in the
      graph, return it. Otherwise, create a new node for this entry and return
      it. *)
-  let node_of_entry (g: graph) (e: Entry.t): Node.t =
+  let node_of_entry (account: Tick.account) (g: graph) (e: Entry.t): Node.t =
     (* FIXME: use an option-returning function find *)
     try ETbl.find g.nodes e with
-      Not_found -> add_node g e
-
-  let get_delta (g: graph): int =
-    int_of_float
-      (min
-         (float_of_int g.nb_edges ** 0.5)
-         (float_of_int g.nb_nodes ** (2. /. 3.)))
+      Not_found -> add_node account g e
 
   type visit_backward_result =
     | Complete
@@ -145,24 +155,26 @@ struct
 
      Otherwise, report that the search was complete. *)
   let rec visit_backward
+      (account: Tick.account)
       (g: graph) (target: Node.t) (mark: mark)
       (fuel: int) (stack: Node.t list):
     visit_backward_result
     =
+    Tick.pay account 1;
     if fuel < 0 then Timeout
     else match stack with
       | [] -> Complete
       | node :: stack' ->
         if Node.equal node target then Cycle
         else if node.mark = mark then
-          visit_backward g target mark fuel stack'
+          visit_backward account g target mark fuel stack'
         else begin
           node.mark <- mark;
-          visit_backward g target mark (fuel - 1) (node.incoming @ stack')
+          visit_backward account g target mark (fuel - 1) (node.incoming @ stack')
         end
 
   type backward_traversal_result =
-    | Continue of (Node.t -> bool)
+    | Continue of (Tick.account -> Node.t -> bool)
     | Cycle
     | Done
 
@@ -180,22 +192,39 @@ struct
      return [Done].
   *)
   let backward_traversal
+      (account: Tick.account)
       (g: graph) (v: Node.t) (w: Node.t):
     backward_traversal_result
     =
+    Tick.pay account 1;
     let mark = get_fresh_mark g in
     let delta = get_delta g in
-    match visit_backward g w mark delta [v] with
+    match visit_backward account g w mark delta [v] with
     | Cycle -> Cycle
     | Timeout ->
+      assert (w.level < v.level + 1);
+      (* We get some credits back from the potential function that we do not
+         need. Collect them and throw them. *)
+      Tick.transfer
+        g.potential (Tick.new_account "throw")
+        (2 * (v.level + 1 - w.level));
       w.level <- v.level + 1;
       w.incoming <- [];
-      Continue (fun node -> Node.equal node v)
+      Continue (fun account node ->
+        (* Tick.pay account 1; *)
+        Node.equal node v)
     | Complete when w.level = v.level -> Done
     | Complete when w.level < v.level ->
       w.level <- v.level;
+      (* We get some credits back from the potential function that we do not
+         need. Collect them and throw them. *)
+      Tick.transfer
+        g.potential (Tick.new_account "throw")
+        (2 * (v.level - w.level));
       w.incoming <- [];
-      Continue (fun node -> node.mark = mark)
+      Continue (fun account node ->
+        (* Tick.pay account 1; *)
+        node.mark = mark)
     | Complete ->
       assert false
 
@@ -214,27 +243,32 @@ struct
      If a node that has been visited during the backward traversal phase is
      encountered, report a cycle. Otherwise, return [Done]. *)
   let rec visit_forward
-      (g: graph) (visited_backward: Node.t -> bool)
+      (account: Tick.account)
+      (g: graph) (visited_backward: Tick.account -> Node.t -> bool)
       (stack: (Node.t * Node.t) list):
     forward_traversal_result
     =
+    Tick.pay account 1;
     match stack with
     | [] -> Done
     | (x, y) :: stack' ->
-      if visited_backward y then
+      if visited_backward account y then
         Cycle
       else if x.level = y.level then begin
         y.incoming <- x :: y.incoming;
-        visit_forward g visited_backward stack'
+        visit_forward account g visited_backward stack'
       end else if x.level > y.level then begin
+        Tick.transfer
+          g.potential account
+          (2 * (x.level - y.level));
         y.level <- x.level;
         y.incoming <- [x];
-        visit_forward g visited_backward
+        visit_forward account g visited_backward
           (outgoing_edges g y @ stack')
       end else begin
         (* TEMPORARY Can this happen? For the moment, simply drop the edge and
            continue *)
-        visit_forward g visited_backward stack'
+        visit_forward account g visited_backward stack'
       end
 
   (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
@@ -244,17 +278,26 @@ struct
      This function is a simple wrapper over [visit_forward].
   *)
   let forward_traversal
-      (g: graph) (w: Node.t) (visited_backward: Node.t -> bool):
+      (account: Tick.account)
+      (g: graph) (w: Node.t) (visited_backward: Tick.account -> Node.t -> bool):
     forward_traversal_result
     =
-    visit_forward g visited_backward (outgoing_edges g w)
+    Tick.pay account 1;
+    visit_forward account g visited_backward (outgoing_edges g w)
 
   (* Step 4 of the algorithm: insert the (n1, n2) edge into the graph. *)
   let insert_arc (g: graph) (n1: Node.t) (n2: Node.t) =
-    n1.outgoing <- n2 :: n1.outgoing;
-    g.nb_edges <- g.nb_edges + 1;
-    if n1.level = n2.level then
-      n2.incoming <- n1 :: n2.incoming
+    (* FIXME Fix the graph data-structure so that this check is constant time *)
+    let already_inserted =
+      try ignore (List.find (Node.equal n2) n1.outgoing); true
+      with Not_found -> false
+    in
+    if not already_inserted then begin
+      n1.outgoing <- n2 :: n1.outgoing;
+      g.nb_edges <- g.nb_edges + 1;
+      if n1.level = n2.level then
+        n2.incoming <- n1 :: n2.incoming
+    end
 
   type add_edge_result =
     | Ok
@@ -268,16 +311,26 @@ struct
      If [add_edge g e1 e2] returns [Cycle], [g] has not been modified, and
      adding the edge (e1, e2) would make create a cycle. *)
   let add_edge (g: graph) (e1: Entry.t) (e2: Entry.t) =
-    let v = node_of_entry g e1 in
-    let w = node_of_entry g e2 in
+    let backward_account = Tick.new_account "backward" in
+    let forward_account = Tick.new_account "forward" in
+    let add_edge_account = Tick.new_account "add_edge" in
+
+    Tick.receive add_edge_account (4 * (delta (g.nb_nodes + 2) g.nb_edges + 2));
+
+    let v = node_of_entry add_edge_account g e1 in
+    let w = node_of_entry add_edge_account g e2 in
+
+    Tick.receive backward_account (2 * (get_delta g) + 3);
+    Tick.receive forward_account ((get_delta g) + 3);
+
     let success () = insert_arc g v w; Ok in
     if v.level < w.level then success ()
     else begin
-      match backward_traversal g v w with
+      match backward_traversal backward_account g v w with
       | Cycle -> Cycle
       | Done -> success ()
       | Continue visited_backward ->
-        match forward_traversal g w visited_backward with
+        match forward_traversal forward_account g w visited_backward with
         | Cycle -> Cycle
         | Done -> success ()
     end
