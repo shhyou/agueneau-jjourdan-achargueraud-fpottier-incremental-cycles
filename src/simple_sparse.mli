@@ -11,6 +11,7 @@ module type Entry = sig
     val create : unit -> 'a t
     val add : 'a t -> T.t -> 'a -> unit
     val find : 'a t -> T.t -> 'a option
+    val fold : (T.t -> 'a -> 'acc -> 'acc) -> 'a t -> 'acc -> 'acc
   end
 end
 

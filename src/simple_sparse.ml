@@ -30,6 +30,7 @@ module type Entry = sig
     val create : unit -> 'a t
     val add : 'a t -> T.t -> 'a -> unit
     val find : 'a t -> T.t -> 'a option
+    val fold : (T.t -> 'a -> 'acc -> 'acc) -> 'a t -> 'acc -> 'acc
   end
 end
 
@@ -64,7 +65,30 @@ struct
       mutable level : int;
       mutable mark : mark;
 
-      mutable outgoing : t list;
+      (* There is an asymmetry between the types of [outgoing] and [incoming],
+         which may seem surprising.
+
+         At the logical level, both denote a set of [Node.t]. However, they are
+         not used exactly in the same way.
+
+         - For [incoming], we only need to append and traverse the set, so a
+         list is fine.
+
+         - For [outgoing], we additionally need to be able to check if a value
+         is in the set in constant time, to check if an arc is already present
+         in the graph in [insert_arc] (if we do not check, we can have duplicate
+         edges, which breaks the amortized complexity).
+
+         One solution would be to simultaneously define [Node] and a hashset on
+         [Node.t]s using recursive modules. However we do not have support for
+         recursive modules in our verification tool.
+
+         The solution we choose here is to re-use [Entry.Tbl] to simulate a
+         hashset. This also allows us to break the module-level recursion, at
+         the cost of an extra indirection per lookup: an extra lookup in the
+         [nodes] table (a field of [graph], defined below) is needed to get the
+         [Node.t] corresponding to an entry found in [outgoing]. *)
+      mutable outgoing : unit Entry.Tbl.t;
       (* Incoming edges _only from nodes at the same level_.
          Updated on the fly by the cycle detection algorithm. *)
       mutable incoming : t list;
@@ -117,7 +141,7 @@ struct
          [g.fresh_mark]. Since [fresh_mark] is initially 0 and only increases,
          it is safe to use [-1] as a mark for new nodes. *)
       mark = -1;
-      outgoing = [];
+      outgoing = Entry.Tbl.create ();
       incoming = [];
     } in
     Entry.Tbl.add g.nodes e new_node;
@@ -223,8 +247,14 @@ struct
       assert false
 
   (* Helper that returns the list of outgoing edges [(n, n')] for a node [n]. *)
-  let outgoing_edges (g: graph) (n: Node.t): (Node.t * Node.t) list =
-    List.map (fun n' -> (n, n')) n.outgoing
+  let outgoing_edges
+      (account: Tick.account) (g: graph) (n: Node.t):
+    (Node.t * Node.t) list
+    =
+    Entry.Tbl.fold (fun e' () acc ->
+      let n' = node_of_entry account g e' in
+      (n, n') :: acc
+    ) n.outgoing []
 
   type forward_traversal_result =
     | Cycle
@@ -258,7 +288,7 @@ struct
         y.level <- x.level;
         y.incoming <- [x];
         visit_forward account g visited_backward
-          (outgoing_edges g y @ stack')
+          (outgoing_edges account g y @ stack')
       end else begin
         (* TEMPORARY Can this happen? For the moment, simply drop the edge and
            continue *)
@@ -277,21 +307,19 @@ struct
     forward_traversal_result
     =
     Tick.pay account 1;
-    visit_forward account g visited_backward (outgoing_edges g w)
+    visit_forward account g visited_backward (outgoing_edges account g w)
 
   (* Step 4 of the algorithm: insert the (n1, n2) edge into the graph. *)
   let insert_arc (g: graph) (n1: Node.t) (n2: Node.t) =
-    (* FIXME Fix the graph data-structure so that this check is constant time *)
-    let already_inserted =
-      try ignore (List.find (Node.equal n2) n1.outgoing); true
-      with Not_found -> false
-    in
-    if not already_inserted then begin
-      n1.outgoing <- n2 :: n1.outgoing;
+    match Entry.Tbl.find n1.outgoing n2.entry with
+    | Some () ->
+      (* The edge has already been inserted in the graph *)
+      ()
+    | None ->
+      Entry.Tbl.add n1.outgoing n2.entry ();
       g.nb_edges <- g.nb_edges + 1;
       if n1.level = n2.level then
         n2.incoming <- n1 :: n2.incoming
-    end
 
   type add_edge_result =
     | Ok
