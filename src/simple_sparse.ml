@@ -9,10 +9,6 @@
 *)
 
 (* TODO
-   - Require a map structure as part of the [Entry] argument (where the entries
-   are keys of the map). Use this to replace the Hashtbl that maps entries to
-   nodes.
-
    - Generalize the structure for the accumulator of nodes to explore, for graph
    traversal functions. Currently this is a list (used as a stack), which makes
    the traversal a DFS, but it could be any bag-like structure (e.g. a Queue for
@@ -22,9 +18,19 @@
 *)
 
 module type Entry = sig
-  type t
-  val equal : t -> t -> bool
-  val hash : t -> int
+
+  module T : sig
+    type t
+    val equal : t -> t -> bool
+  end
+
+  module Tbl : sig
+    type 'a t
+
+    val create : unit -> 'a t
+    val add : 'a t -> T.t -> 'a -> unit
+    val find : 'a t -> T.t -> 'a option
+  end
 end
 
 module Make (Entry : Entry) =
@@ -52,11 +58,9 @@ struct
      counter overflows. *)
   type mark = int
 
-  module ETbl = Hashtbl.Make (Entry)
-
   module Node = struct
     type t = {
-      entry : Entry.t;
+      entry : Entry.T.t;
       mutable level : int;
       mutable mark : mark;
 
@@ -66,14 +70,11 @@ struct
       mutable incoming : t list;
     }
 
-    let equal n1 n2 = Entry.equal n1.entry n2.entry
-    let hash n = Entry.hash n.entry
+    let equal n1 n2 = Entry.T.equal n1.entry n2.entry
   end
 
-  module NTbl = Hashtbl.Make (Node)
-
   type graph = {
-    nodes : Node.t ETbl.t;
+    nodes : Node.t Entry.Tbl.t;
 
     mutable nb_nodes : int;
     mutable nb_edges : int;
@@ -100,7 +101,7 @@ struct
     fresh_mark
 
   let create_graph (): graph = {
-    nodes = ETbl.create 35;
+    nodes = Entry.Tbl.create ();
     nb_nodes = 0;
     nb_edges = 0;
     fresh_mark = 0;
@@ -108,7 +109,7 @@ struct
     potential = Tick.new_account "global";
   }
 
-  let add_node (account: Tick.account) (g: graph) (e: Entry.t): Node.t =
+  let add_node (account: Tick.account) (g: graph) (e: Entry.T.t): Node.t =
     let new_node = Node.{
       entry = e;
       level = 1;
@@ -119,7 +120,7 @@ struct
       outgoing = [];
       incoming = [];
     } in
-    ETbl.add g.nodes e new_node;
+    Entry.Tbl.add g.nodes e new_node;
     g.nb_nodes <- g.nb_nodes + 1;
     Tick.transfer
       account g.potential
@@ -129,10 +130,10 @@ struct
   (* Returns the node corresponding to an entry. If there is already one in the
      graph, return it. Otherwise, create a new node for this entry and return
      it. *)
-  let node_of_entry (account: Tick.account) (g: graph) (e: Entry.t): Node.t =
-    (* FIXME: use an option-returning function find *)
-    try ETbl.find g.nodes e with
-      Not_found -> add_node account g e
+  let node_of_entry (account: Tick.account) (g: graph) (e: Entry.T.t): Node.t =
+    match Entry.Tbl.find g.nodes e with
+    | Some x -> x
+    | None -> add_node account g e
 
   type visit_backward_result =
     | Complete
@@ -303,7 +304,7 @@ struct
 
      If [add_edge g e1 e2] returns [Cycle], [g] has not been modified, and
      adding the edge (e1, e2) would make create a cycle. *)
-  let add_edge (g: graph) (e1: Entry.t) (e2: Entry.t) =
+  let add_edge (g: graph) (e1: Entry.T.t) (e2: Entry.T.t) =
     let backward_account = Tick.new_account "backward" in
     let forward_account = Tick.new_account "forward" in
     let add_edge_account = Tick.new_account "add_edge" in

@@ -6,7 +6,7 @@ module Gen = struct
 
   let node = range nb_nodes_max
 
-  let insertions : (Graph.Node.t * Graph.Node.t) list gen =
+  let insertions : (Graph.Node.T.t * Graph.Node.T.t) list gen =
     list (map [node; node] (fun v w -> (v, w)))
 end
 
