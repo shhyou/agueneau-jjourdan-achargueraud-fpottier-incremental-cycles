@@ -134,7 +134,7 @@ struct
   }
 
   let add_node (account: Tick.account) (g: graph) (e: Entry.T.t): Node.t =
-    let new_node = Node.{
+    let new_node = Node.({
       entry = e;
       level = 1;
       (* We have the invariant that marks of nodes in the graph are less than
@@ -143,7 +143,7 @@ struct
       mark = -1;
       outgoing = Entry.Tbl.create ();
       incoming = [];
-    } in
+    }) in
     Entry.Tbl.add g.nodes e new_node;
     g.nb_nodes <- g.nb_nodes + 1;
     Tick.transfer
