@@ -1,3 +1,7 @@
 _build
 *.install
 *.merlin
+_cf
+_CoqProject
+*.vo
+*.vio
