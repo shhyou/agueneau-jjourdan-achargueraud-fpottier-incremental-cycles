@@ -272,6 +272,7 @@ let rec visit_backward
     (fuel: int) (stack: node list):
   visit_backward_result
   =
+  let fuel = fuel - 1 in
   if fuel < 0 then VB_Timeout
   else match stack with
     | [] -> VB_Complete
@@ -281,7 +282,7 @@ let rec visit_backward
         visit_backward g target mark fuel stack'
       else begin
         set_mark g node mark;
-        visit_backward g target mark (fuel - 1) (incoming g node @ stack')
+        visit_backward g target mark fuel (incoming g node @ stack')
       end
 
 type backward_traversal_result =
