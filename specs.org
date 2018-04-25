@@ -7,7 +7,7 @@
   i.e., for all edge (v, w), |v| <= |w| (where |v| is the level of v)
 - levels all between 1 and Δ+2 (included) (Lemma 2.2)
 - levels are consecutive integers, starting from 1 (included) (?)
-- ~get_fresh_mark g~ returns a new mark which is different from all existing marks (Thm 2.1)
+- ~get_fresh_mark g~ returns a new mark which is different from all existing marks
 
 ** graph: internal invariants
 - ~g.fresh_mark~ is greater than all marks in the graph
