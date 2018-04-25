@@ -1,0 +1,53 @@
+* Invariants
+** the graph is acyclic
+** ~incoming g n~ is exactly(?) the set of incoming edges from nodes at the same level
+** ~outgoing_edges g n~ is exactly the set of outgoing edges (for all levels)
+** levels form a pseudo-topological numbering (Thm 2.1)
+   i.e., for all edge (v, w), |v| <= |w| (where |v| is the level of v)
+** levels all between 1 and Δ+2 (included) (Lemma 2.2)
+** levels are consecutive integers, starting from 1 (included) (?)
+** ~get_fresh_mark g~ returns a new mark which is different from all existing marks (Thm 2.1)
+
+
+** graph: internal invariants
+*** ~g.fresh_mark~ is greater than all marks in the graph
+
+
+* Specs
+** ~visit_backward g target mark fuel stack~
+*** Termination argument: trivial, ~fuel~ decreases at each step
+*** If it returns ~VB_Cycle~, there is a path from ~target~ to the root of the search
+*** visits at most ~fuel~ different edges
+*** all marked nodes are accessible from the root of the search through a path of marked nodes
+*** all nodes in the stack are accessible from the root through a path of marked nodes
+*** If it returns ~VB_Complete~, all nodes that are accessible from the root are marked
+*** If it returns ~VB_Timeout~, exactly ~fuel~ edges were visited
+
+** ~backward_traversal g v w~
+*** visits at most ~delta~ _edges_
+*** If it returns ~B_Cycle~, there is a path from ~w~ to ~v~
+*** If it returns ~B_Done~:
+    - the graph has not changed (apart from marks)
+    - the invariants still hold
+    - ~|w|~ = ~|v|~ (which allows adding the edge ~(v, w)~ to the graph).
+*** If it returns ~B_Continue f~:
+    - some invariants are temporarily broken (and will be restored by the forward traversal)
+    - the pseudo-topological numbering invariant is broken
+    - invariant on incoming edges is broken ? (incoming w is set to {}, but is this enough?)
+    - invariants are only broken "for ~w~", and still hold everywhere else
+
+** ~visit_forward g visited_backward stack~
+*** ghost argument: the level of ~w~, ~|w|~ (from ~forward_traversal~)
+*** Termination argument: lexicographic order (number of nodes with level less than ~|w|~) × (size of ~stack~)
+*** For all pairs ~(x, y)~ in the stack, ~|x|~ = ~|w|~.
+    If this is correct, the code can be simplified a bit, by taking ~|w|~
+    explicitley as an argument, and by avoiding getting the level of ~x~.
+*** if it returns ~F_Cycle~, there is a path from the root of the search to a node in ~visited_backward~
+*** inv/pre: all paths from ~w~ until nodes into ~stack~ (excluded) respect the pseudo-topological numbering
+*** If it returns ~F_Done~, all paths from ~w~ respect the pseudo-topological numbering
+    this is just a consequence of the invariant with an empty stack
+
+** ~forward_traversal g w visited_backward~
+*** if it returns ~F_Cycle~, there is a path from ~w~ to a node in ~visited_backward~
+    what about the invariants? are they restored? are they broken?
+*** if it returns ~F_Done~, it restores the pseudo-topological numbering & the invariant on incoming edges
