@@ -30,6 +30,7 @@ module Entry = struct
   let equal = (=)
 end
 
+(* Entry-indexed map *)
 (* The actual implementation of this would be something like Hashtbl. *)
 module ETbl = struct
   type 'a t = (int * 'a) list ref
