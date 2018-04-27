@@ -22,20 +22,21 @@ Hypothesis ETbl_create_spec : forall A,
     PRE \[]
     POST (fun tbl => @ETbl A empty tbl).
 
-Hypothesis ETbl_add_spec : forall A t (k: entry) (v: A) M,
+Hypothesis ETbl_set_spec : forall A t (k: entry) (v: A) M,
   app ETbl_ml.add [t k v]
     PRE (ETbl M t)
     POST (fun (_:unit) => ETbl M[k:=v] t).
 
-Hypothesis ETbl_find_spec : forall A t k M,
-  app ETbl_ml.find [t k]
+Hypothesis ETbl_get_spec : forall A t k M,
+  k \indom M ->
+  app ETbl_ml.get [t k]
     PRE (@ETbl A M t)
-    POST (fun (res: option A) =>
-      ETbl M t \*
-      \[ match res with
-         | None => ~ k \indom M
-         | Some v => binds M k v
-         end ]).
+    POST (fun (v:A) => ETbl M t \* \[ v = M[k] ]).
+
+Hypothesis ETbl_mem_spec : forall A t k M,
+  app ETbl_ml.mem [t k]
+    PRE (@ETbl A M t)
+    POST (fun (b:bool) => ETbl M t \* \[ b = isTrue (k \indom M) ]).
 
 (* TODO *)
 (* NB: will only be used with a pure functional argument *)

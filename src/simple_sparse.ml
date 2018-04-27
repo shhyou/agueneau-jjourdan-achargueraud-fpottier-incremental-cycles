@@ -37,15 +37,25 @@ module ETbl = struct
 
   let create () : 'a t = ref []
 
-  let add (r: 'a t) (k: Entry.t) (v: 'a) =
+  let set (r: 'a t) (k: Entry.t) (v: 'a) =
+    (* this leaks memory *)
     r := (k, v) :: !r
 
-  let find (r: 'a t) (k: Entry.t): 'a option =
+  let get (r: 'a t) (k: Entry.t): 'a =
     let rec loop = function
       | (k', v') :: xs ->
-        if Entry.equal k k' then Some v'
+        if Entry.equal k k' then v'
         else loop xs
-      | [] -> None
+      | [] -> assert false
+    in
+    loop !r
+
+  let mem (r: 'a t) (k: Entry.t): bool =
+    let rec loop = function
+      | (k', _) :: xs ->
+        if Entry.equal k k' then true
+        else loop xs
+      | [] -> false
     in
     loop !r
 
@@ -83,47 +93,26 @@ type mark = int
 
 let mark_eq : int -> int -> bool = (=)
 
-(* A node in the graph. Eath [node] record wraps an [Entry.t] and provides
-   additionnal metadata (such as level and mark). There cannot be two different
-   [node] records for the same [entry]. *)
-type node = {
-  entry : Entry.t;
-  mutable level : int;
-  mutable mark : mark;
+(* A node of the graph is an [Entry.t], with the additional invariant that it
+   must be in the domain of the tables of the [graph] type below (level, mark,
+   ...). *)
+type node = Entry.t
 
-  (* There is an asymmetry between the types of [outgoing] and [incoming],
-     which may seem surprising.
+let node_eq = Entry.equal
 
-     At the logical level, both denote a set of [node]. However, they are
-     not used exactly in the same way.
-
-     - For [incoming], we only need to append and traverse the set, so a
-     list is fine.
-
-     - For [outgoing], we additionally need to be able to check if a value
-     is in the set in constant time, to check if an arc is already present
-     in the graph in [insert_arc] (if we do not check, we can have duplicate
-     edges, which breaks the amortized complexity).
-
-     One solution would be to simultaneously define [node] and a hashset on
-     [node]s using recursive modules. However we do not have support for
-     recursive modules in our verification tool.
-
-     The solution we choose here is to re-use [ETbl] to simulate a
-     hashset. This also allows us to break the module-level recursion, at
-     the cost of an extra indirection per lookup: an extra lookup in the
-     [nodes] table (a field of [graph], defined below) is needed to get the
-     [node] corresponding to an entry found in [outgoing]. *)
-  mutable outgoing : unit ETbl.t;
-
-  (* Incoming edges _only from nodes at the same level_. *)
-  mutable incoming : node list;
-}
-
-let node_eq n1 n2 = Entry.equal n1.entry n2.entry
+(* A hashset of nodess, encoded using a hashtable. *)
+type node_set = unit ETbl.t
 
 type graph = {
-  nodes : node ETbl.t;
+  level : int ETbl.t;
+  mark : mark ETbl.t;
+  outgoing : node_set ETbl.t;
+  (* Instead of a [node list ETbl.t], this could be a [node_set ETbl.t] as
+     well. However in practice we do not need constant time lookup, only to add
+     an incoming edge, and iterate on the set of incoming edges.
+
+     So for the time being we use a list. *)
+  incoming : node list ETbl.t;
 
   mutable nb_nodes : int;
   mutable nb_edges : int;
@@ -144,7 +133,10 @@ let get_delta (g: graph): int =
   delta g.nb_nodes g.nb_edges
 
 let create_graph (): graph = {
-  nodes = ETbl.create ();
+  level = ETbl.create ();
+  mark = ETbl.create ();
+  outgoing = ETbl.create ();
+  incoming = ETbl.create ();
   nb_nodes = 0;
   nb_edges = 0;
   fresh_mark = 0;
@@ -155,58 +147,54 @@ let get_fresh_mark (g: graph): mark =
   g.fresh_mark <- g.fresh_mark + 1;
   fresh_mark
 
-let add_node (g: graph) (e: Entry.t): node =
-  let new_node = {
-    entry = e;
-    level = 1;
-    (* We have the invariant that marks of nodes in the graph are less than
-       [g.fresh_mark]. Since [fresh_mark] is initially 0 and only increases,
-       it is safe to use [-1] as a mark for new nodes. *)
-    mark = -1;
-    outgoing = ETbl.create ();
-    incoming = [];
-  } in
-  ETbl.add g.nodes e new_node;
-  g.nb_nodes <- g.nb_nodes + 1;
-  new_node
+(* Registers an entry as a node of the graph. *)
+let add_node (g: graph) (e: Entry.t) =
+  ETbl.set g.level e 1;
+  (* We have the invariant that marks of nodes in the graph are less than
+     [g.fresh_mark]. Since [fresh_mark] is initially 0 and only increases,
+     it is safe to use [-1] as a mark for new nodes. *)
+  ETbl.set g.mark e (-1);
+  ETbl.set g.outgoing e (ETbl.create ());
+  ETbl.set g.incoming e [];
+  g.nb_nodes <- g.nb_nodes + 1
 
 (* Some boilerplate, to implement a common Graph signature *)
-let get_mark (_: graph) (n: node): mark = n.mark
-let set_mark (_: graph) (n: node) (m: mark) = n.mark <- m
-let get_level (_: graph) (n: node): int = n.level
-let set_level (_: graph) (n: node) (l: int) = n.level <- l
-let incoming (_: graph) (n: node): node list = n.incoming
-let clear_incoming (_: graph) (n: node) = n.incoming <- []
-let add_incoming (_: graph) (n: node) (x: node) = n.incoming <- x :: n.incoming
-let set_incoming_singleton (_: graph) (n: node) (x: node) =
-  n.incoming <- [x]
+let get_mark (g: graph) (n: node): mark = ETbl.get g.mark n
+let set_mark (g: graph) (n: node) (m: mark) = ETbl.set g.mark n m
+let get_level (g: graph) (n: node): int = ETbl.get g.level n
+let set_level (g: graph) (n: node) (l: int) = ETbl.set g.level n l
+let incoming (g: graph) (n: node): Entry.t list = ETbl.get g.incoming n
+let clear_incoming (g: graph) (n: node) = ETbl.set g.incoming n []
+let add_incoming (g: graph) (n: node) (x: node) =
+  ETbl.set g.incoming n (x :: (incoming g n))
+let set_incoming_singleton (g: graph) (n: node) (x: node) =
+  ETbl.set g.incoming n [x]
 
-(* Returns the node corresponding to an entry. If there is already one in the
-   graph, return it. Otherwise, create a new node for this entry and return
-   it. *)
-let node_of_entry (g: graph) (e: Entry.t): node =
-  match ETbl.find g.nodes e with
-  | Some x -> x
-  | None -> add_node g e
+(* Returns the node corresponding to an entry. With this particular
+   implementation, this is the identity. *)
+let node_of_entry (_: graph) (e: Entry.t): node =
+  e
 
-(* Helper that returns the list of outgoing edges [(n1, n2)] for a node [n1]. *)
+(* Helper that returns the list of outgoing edges [(n1, n2)] for an entry [n1]. *)
 let outgoing_edges (g: graph) (n1: node): (node * node) list =
-  ETbl.fold (fun (e2: Entry.t) () acc ->
-    let n2 = node_of_entry g e2 in
+  let outgoing = ETbl.get g.outgoing n1 in
+  ETbl.fold (fun (n2: Entry.t) () acc ->
     (n1, n2) :: acc
-  ) n1.outgoing []
+  ) outgoing []
 
 (* This is "unsafe" since it does not check for cycles: this is the whole point
    of the whole algorithm, which implements [add_edge]. *)
 let unsafe_add_edge (g: graph) (n1: node) (n2: node) =
-  ETbl.add n1.outgoing n2.entry ();
+  let outgoing = ETbl.get g.outgoing n1 in
+  ETbl.set outgoing n2 ();
   g.nb_edges <- g.nb_edges + 1;
-  if n1.level = n2.level then
-    n2.incoming <- n1 :: n2.incoming
+  if get_level g n1 = get_level g n2 then
+    add_incoming g n2 n1
 
 (* Check if an edge is present in the graph. *)
-let check_edge (g: graph) (n1: node) (n2: node) =
-  ETbl.find n1.outgoing n2.entry = Some ()
+let check_edge (g: graph) (n1: Entry.t) (n2: Entry.t) =
+  let outgoing = ETbl.get g.outgoing n1 in
+  ETbl.mem outgoing n2
 
 
 (******************************************************************************)
