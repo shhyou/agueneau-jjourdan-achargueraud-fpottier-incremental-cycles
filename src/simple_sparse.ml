@@ -351,8 +351,6 @@ let rec visit_forward
         visit_forward g visited_backward
           (outgoing_edges g y @ stack')
       end else begin
-        (* TEMPORARY Can this happen? For the moment, simply drop the edge and
-           continue *)
         visit_forward g visited_backward stack'
       end
     end
