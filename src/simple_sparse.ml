@@ -258,12 +258,12 @@ end
 type visit_backward_result =
   | VB_Complete
   | VB_Timeout
-  | VB_Cycle
+  | VB_Found
 
 (* Traverse the graph backwards from entries in [stack], looking for [target],
    and marking explored nodes with [mark].
 
-   If [target] is found, report a cycle.
+   If a path to [target] is found, return [VB_Found].
 
    If [fuel] runs out, report a timeout.
 
@@ -278,7 +278,7 @@ let rec visit_backward
   else match stack with
     | [] -> VB_Complete
     | node :: stack' ->
-      if node_eq node target then VB_Cycle
+      if node_eq node target then VB_Found
       else if mark_eq (get_mark g node) mark then
         visit_backward g target mark fuel stack'
       else begin
@@ -288,20 +288,20 @@ let rec visit_backward
 
 type backward_traversal_result =
   | B_Continue of (node -> bool)
-  | B_Cycle
+  | B_Found
   | B_Done
 
 (* The whole backwards traversal phase (Step 2 of the algorithm). Explores the
    graph backwards starting from [v], and looking for [w].
    This function mainly calls [visit_backward] and does some post-processing.
 
-   If [w] is found, report a cycle.
+   If [w] is found, return [B_Found].
 
    If [w] is not found and the algorithm should continue with the forward
    traversal phase, return [B_Continue visited], where [visited] denotes the set
    of nodes visited during the backwards traversal phase.
 
-   If [w] is not found an the algorithm should directly skip to the last step,
+   If [w] is not found and the algorithm should directly skip to the last step,
    return [B_Done].
 *)
 let backward_traversal
@@ -311,7 +311,7 @@ let backward_traversal
   let mark = get_fresh_mark g in
   let delta = get_delta g in
   match visit_backward g w mark delta [v] with
-  | VB_Cycle -> B_Cycle
+  | VB_Found -> B_Found
   | VB_Timeout ->
     let w_level = get_level g w in
     let v_level = get_level g v in
@@ -332,7 +332,7 @@ let backward_traversal
     end
 
 type forward_traversal_result =
-  | F_Cycle
+  | F_FoundPath
   | F_Done
 
 (* Traverse the graph forwards, collecting edges to account for in [stack].
@@ -340,7 +340,7 @@ type forward_traversal_result =
    incoming edges sets for all nodes encountered.
 
    If a node that has been visited during the backward traversal phase is
-   encountered, report a cycle. Otherwise, return [F_Done]. *)
+   encountered, return [F_FoundPath]. Otherwise, return [F_Done]. *)
 let rec visit_forward
     (g: graph) (visited_backward: node -> bool)
     (stack: (node * node) list):
@@ -350,7 +350,7 @@ let rec visit_forward
   | [] -> F_Done
   | (x, y) :: stack' ->
     if visited_backward y then
-      F_Cycle
+      F_FoundPath
     else begin
       let x_level = get_level g x in
       let y_level = get_level g y in
@@ -380,13 +380,38 @@ let forward_traversal (g: graph) (w: node) (visited_backward: node -> bool):
   =
   visit_forward g visited_backward (outgoing_edges g w)
 
+
+(* The core of the algorithm, wrapping up the previous phases.
+
+   This efficiently checks if there is a path from [x] to [y].
+   If there is none, then it is safe to add the edge [(y, x)] to the graph. *)
+let exists_path (g: graph) (x: node) (y: node): bool =
+  if (get_level g x) > (get_level g y) then
+    (* There cannot be a path from [x] to [y], as levels form a
+       pseudo-lexicographic ordering: edges always go to equal or increasing
+       levels. *)
+    false
+  else begin
+    (* Explore backwards, starting from the destination [y], and following
+       incoming edges at the same level. *)
+    match backward_traversal g y x with
+    | B_Found -> true
+    | B_Done -> false
+    | B_Continue visited_backward ->
+      (* Explore forwards, starting from the source [x], and following outgoing
+         edges. *)
+      match forward_traversal g x visited_backward with
+      | F_FoundPath -> true
+      | F_Done -> false
+  end
+
 type add_edge_result =
   | Ok
   | Cycle
 
-(* The whole algorithm, wrapping up the 4 phases.
+(* The whole algorithm.
 
-   If [add_edge g e1 e2] returns [Ok], the edge (e1, e2) was added to the
+   If [add_edge g e1 e2] returns [Ok], the edge (e1, e2) has been added to the
    graph [g], and [g] remains acyclic.
 
    If [add_edge g e1 e2] returns [Cycle], [g] has not been modified, and
@@ -395,19 +420,14 @@ let add_edge (g: graph) (e1: Entry.t) (e2: Entry.t) =
   let v = node_of_entry g e1 in
   let w = node_of_entry g e2 in
 
-  (* Step 4 of the algorithm: insert the edge (v, w) into the graph. *)
-  let success () = unsafe_add_edge g v w; Ok in
-
   if check_edge g v w then
     (* The edge is already present in the graph *)
     Ok
-  else if (get_level g v) < (get_level g w) then success ()
+  else if exists_path g w v then
+    (* Adding the edge [(v, w)] would create a cycle *)
+    Cycle
   else begin
-    match backward_traversal g v w with
-    | B_Cycle -> Cycle
-    | B_Done -> success ()
-    | B_Continue visited_backward ->
-      match forward_traversal g w visited_backward with
-      | F_Cycle -> Cycle
-      | F_Done -> success ()
+    (* It is safe to add the edge. *)
+    unsafe_add_edge g v w;
+    Ok
   end
