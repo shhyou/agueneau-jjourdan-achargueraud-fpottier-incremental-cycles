@@ -248,6 +248,16 @@ type visit_backward_result =
   | VB_Timeout
   | VB_Found
 
+let rec push_with_fuel
+    (fuel: int) (items: 'a list) (stack: 'a list):
+  'a list * int
+  =
+  match items with
+  | [] -> stack, fuel
+  | x::xs ->
+    if fuel > 0 then push_with_fuel (fuel - 1) xs (x :: stack)
+    else stack, (-1)
+
 (* Traverse the graph backwards from entries in [stack], looking for [target],
    and marking explored nodes with [mark].
 
@@ -261,18 +271,18 @@ let rec visit_backward
     (fuel: int) (stack: node list):
   visit_backward_result
   =
-  let fuel = fuel - 1 in
-  if fuel < 0 then VB_Timeout
-  else match stack with
-    | [] -> VB_Complete
-    | node :: stack' ->
-      if node_eq node target then VB_Found
-      else if mark_eq (get_mark g node) mark then
-        visit_backward g target mark fuel stack'
-      else begin
-        set_mark g node mark;
-        visit_backward g target mark fuel (incoming g node @ stack')
-      end
+  match stack with
+  | [] -> if fuel < 0 then VB_Timeout else VB_Complete
+  | node :: stack' ->
+    if node_eq node target then VB_Found
+    else if mark_eq (get_mark g node) mark then
+      visit_backward g target mark fuel stack'
+    else begin
+      set_mark g node mark;
+      let (stack'', fuel') =
+        push_with_fuel fuel (incoming g node) stack' in
+      visit_backward g target mark fuel' stack''
+    end
 
 type backward_traversal_result =
   | B_Continue of (node -> bool)
