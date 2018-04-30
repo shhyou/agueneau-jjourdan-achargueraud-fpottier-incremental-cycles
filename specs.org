@@ -1,12 +1,16 @@
 * Invariants
 
+- enforce the naming convention: x y z for nodes
 - the graph is acyclic
-- ~incoming g n~ is exactly(?) the set of incoming edges from nodes at the same level
-- ~outgoing_edges g n~ is exactly the set of outgoing edges (for all levels)
+  (forall x y, x <> y -> reachable x y -> reachable y x -> False)
+- ~incoming g x~ is exactly(?) the set of incoming edges from nodes at the same level
+  (<-> or classical =)
+  (forall edge, edge \in incoming <-> edge in .... inter ...)
+- ~outgoing_edges g x~ is exactly the set of outgoing edges (for all levels)
 - levels form a pseudo-topological numbering (Thm 2.1)
-  i.e., for all edge (v, w), |v| <= |w| (where |v| is the level of v)
+  i.e., for all edge (x, y), |x| <= |y| (where |x| is the level of x)
 - levels all between 1 and Δ+2 (included) (Lemma 2.2)
-- levels are consecutive integers, starting from 1 (included) (?)
+- (NB: levels are not necessarily consecutive)
 - ~get_fresh_mark g~ returns a new mark which is different from all existing marks
 
 ** graph: internal invariants
@@ -15,29 +19,54 @@
 
 * Specs
 
+** ~(stack', fuel') = push_with_fuel fuel items stack~
+
+- ~let consumed = if fuel' >= 0 then (fuel - fuel') else (max fuel 0)~
+- ~stack' = (take consumed items) ++ stack~
+- ~fuel' >= -1~
+
 ** ~visit_backward g target mark fuel stack~
 
-- Termination argument: trivial, ~fuel~ decreases at each step
-- If it returns ~VB_Cycle~, there is a path from ~target~ to the root of the search
-- visits at most ~fuel~ different edges
+- Termination argument: ~fuel~ + ~length stack~ decreases at each step, down to ~-1~
 - all marked nodes are accessible from the root of the search through a path of marked nodes
 - all nodes in the stack are accessible from the root through a path of marked nodes
+- all nodes that are marked, that are not in the stack, and that are not the
+  current node have only marked neighboors.
+- visits at most ~fuel~ different edges
+- visited edges are edges with marked nodes at both ends
+- If it returns ~VB_Cycle~, there is a path from ~target~ to the root of the search
 - If it returns ~VB_Complete~, all nodes that are accessible from the root are marked
 - If it returns ~VB_Timeout~, exactly ~fuel~ edges were visited
+  (consequently, there are _at least_ ~fuel~ edges at this level)
+
+- requires a definition of ~path~ with property on nodes; then a definition of
+  ~reachable~ with property on nodes
 
 ** ~backward_traversal g v w~
+
+pourquoi est-ce que dans le cas Timeout le B_Continue n'est pas pour tous les nœuds marqués ??
 
 - visits at most ~delta~ _edges_
 - If it returns ~B_Cycle~, there is a path from ~w~ to ~v~
 - If it returns ~B_Done~:
    + the graph has not changed (apart from marks)
    + the invariants still hold
-   + ~|w|~ = ~|v|~ (which allows adding the edge ~(v, w)~ to the graph).
+   + ~|w|~ = ~|v|~ and there is no path from ~w~ to ~v~ (which allows adding the edge ~(v, w)~ to the graph).
+
+
 - If it returns ~B_Continue f~:
    + some invariants are temporarily broken (and will be restored by the forward traversal)
    + the pseudo-topological numbering invariant is broken
    + invariant on incoming edges is broken ? (incoming w is set to {}, but is this enough?)
    + invariants are only broken "for ~w~", and still hold everywhere else
+
+- Pourrait-on faire les modifications du graphe faites actuellement par
+  backward_traversal dans visit_forward, comme une itération normale ?
+  + ~w~ serait directement dans la stack au début;
+  + les clear_incoming seraient faits seulement par visit_forward
+  + ça permet d'avoir backward_traversal qui ne casse pas l'invariant global du graphe
+  + backward_traversal calcule le nouveau niveau de w et le transmet à forward_traversal
+  + le code de JH fait-il cette astuce ?
 
 ** ~visit_forward g visited_backward stack~
 
@@ -50,6 +79,13 @@
 - inv/pre: all paths from ~w~ until nodes into ~stack~ (excluded) respect the pseudo-topological numbering
 - If it returns ~F_Done~, all paths from ~w~ respect the pseudo-topological numbering
     this is just a consequence of the invariant with an empty stack
+
+- pendant le parcours, pour tout arc entre deux noeuds au niveau |w|, soit la
+  source est dans la stack, soit la source est dans incoming de la destination
+
+- "marked edges": deux nodes au niveau |w|
+- noeuds dans la stack au niveau |w|
+- si arc |w| -> k (avec k < |w|), alors la source est dans la stack
 
 ** ~forward_traversal g w visited_backward~
 - if it returns ~F_Cycle~, there is a path from ~w~ to a node in ~visited_backward~
