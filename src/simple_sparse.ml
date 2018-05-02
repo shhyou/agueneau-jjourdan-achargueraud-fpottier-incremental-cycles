@@ -176,11 +176,14 @@ let node_of_entry (_: graph) (e: Entry.t): node =
   e
 
 (* Helper that returns the list of outgoing edges [(n1, n2)] for an entry [n1]. *)
-let outgoing_edges (g: graph) (n1: node): (node * node) list =
-  let outgoing = ETbl.get g.outgoing n1 in
-  ETbl.fold (fun (n2: Entry.t) () acc ->
-    (n1, n2) :: acc
-  ) outgoing []
+(* let outgoing_edges (g: graph) (n1: node): (node * node) list = *)
+(*   let outgoing = ETbl.get g.outgoing n1 in *)
+(*   ETbl.fold (fun (n2: Entry.t) () acc -> *)
+(*     (n1, n2) :: acc *)
+(*   ) outgoing [] *)
+
+let fold_outgoing (g: graph) (f: node -> 'a -> 'a) (x: node) (acc: 'a): 'a =
+  ETbl.fold (fun (y: node) () acc -> f y acc) (ETbl.get g.outgoing x) acc
 
 (* This is "unsafe" since it does not check for cycles: this is the whole point
    of the whole algorithm, which implements [add_edge]. *)
@@ -224,7 +227,8 @@ module type Graph = sig
   val set_incoming_singleton : graph -> node -> node -> unit
 
   val node_of_entry : graph -> Entry.t -> node
-  val outgoing_edges : graph -> node -> (node * node) list
+  (* val outgoing_edges : graph -> node -> (node * node) list *)
+  val fold_outgoing : graph -> (node -> 'acc -> 'acc) -> node -> 'acc -> 'acc
 
   val unsafe_add_edge : graph -> node -> node -> unit
   val check_edge : graph -> node -> node -> bool
@@ -285,7 +289,7 @@ let rec visit_backward
     end
 
 type backward_traversal_result =
-  | B_Continue of (node -> bool)
+  | B_Continue of int * (node -> bool)
   | B_Found
   | B_Done
 
@@ -311,12 +315,8 @@ let backward_traversal
   match visit_backward g w mark delta [v] with
   | VB_Found -> B_Found
   | VB_Timeout ->
-    let w_level = get_level g w in
-    let v_level = get_level g v in
-    assert (w_level < v_level + 1);
-    set_level g w (v_level + 1);
-    clear_incoming g w;
-    B_Continue (fun node -> node_eq node v)
+    (* assert ((get_level g w) < (get_level g v) + 1); *)
+    B_Continue (get_level g v + 1, fun node -> node_eq node v)
   | VB_Complete ->
     let w_level = get_level g w in
     let v_level = get_level g v in
@@ -324,45 +324,47 @@ let backward_traversal
       B_Done
     else begin
       assert (w_level < v_level);
-      set_level g w v_level;
-      clear_incoming g w;
-      B_Continue (fun node -> mark_eq (get_mark g node) mark)
+      B_Continue (v_level, fun node -> mark_eq (get_mark g node) mark)
     end
 
 type forward_traversal_result =
   | F_FoundPath
   | F_Done
 
-(* Traverse the graph forwards, collecting edges to account for in [stack].
+(* Traverse the graph forwards. [stack] contains the current working set of
+   nodes; these are at level [new_level] but their neighbors have not been yet
+   all visited.
+
    Only follow edges that point to nodes with a smaller level, but update the
    incoming edges sets for all nodes encountered.
 
    If a node that has been visited during the backward traversal phase is
    encountered, return [F_FoundPath]. Otherwise, return [F_Done]. *)
 let rec visit_forward
-    (g: graph) (visited_backward: node -> bool)
-    (stack: (node * node) list):
+    (g: graph) (new_level: int) (visited_backward: node -> bool)
+    (stack: node list):
   forward_traversal_result
   =
   match stack with
   | [] -> F_Done
-  | (x, y) :: stack' ->
-    if visited_backward y then
-      F_FoundPath
+  | x :: stack' ->
+    if visited_backward x then
+        F_FoundPath
     else begin
-      let x_level = get_level g x in
-      let y_level = get_level g y in
-      if x_level = y_level then begin
-        add_incoming g y x;
-        visit_forward g visited_backward stack'
-      end else if x_level > y_level then begin
-        set_level g y x_level;
-        set_incoming_singleton g y x;
-        visit_forward g visited_backward
-          (outgoing_edges g y @ stack')
-      end else begin
-        visit_forward g visited_backward stack'
-      end
+      let stack'' = fold_outgoing g (fun y stack ->
+        let y_level = get_level g y in
+        if y_level = new_level then begin
+          add_incoming g y x;
+          stack
+        end else if y_level < new_level then begin
+          set_level g y new_level;
+          set_incoming_singleton g y x;
+          y :: stack
+        end else begin
+          stack
+        end) x stack'
+      in
+      visit_forward g new_level visited_backward stack''
     end
 
 (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
@@ -371,10 +373,13 @@ let rec visit_forward
 
    This function is a simple wrapper over [visit_forward].
 *)
-let forward_traversal (g: graph) (w: node) (visited_backward: node -> bool):
+let forward_traversal
+    (g: graph) (w: node) (new_w_level: int) (visited_backward: node -> bool):
   forward_traversal_result
   =
-  visit_forward g visited_backward (outgoing_edges g w)
+  clear_incoming g w;
+  set_level g w new_w_level;
+  visit_forward g new_w_level visited_backward [w]
 
 
 (* The core of the algorithm, wrapping up the previous phases.
@@ -393,10 +398,10 @@ let exists_path (g: graph) (x: node) (y: node): bool =
     match backward_traversal g y x with
     | B_Found -> true
     | B_Done -> false
-    | B_Continue visited_backward ->
+    | B_Continue (new_level, visited_backward) ->
       (* Explore forwards, starting from the source [x], and following outgoing
          edges. *)
-      match forward_traversal g x visited_backward with
+      match forward_traversal g x new_level visited_backward with
       | F_FoundPath -> true
       | F_Done -> false
   end

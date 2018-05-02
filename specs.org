@@ -84,7 +84,7 @@ pourquoi est-ce que dans le cas Timeout le B_Continue n'est pas pour tous les nÅ
   source est dans la stack, soit la source est dans incoming de la destination
 
 - "marked edges": deux nodes au niveau |w|
-- noeuds dans la stack au niveau |w|
+- noeuds dans la stack sont tous au niveau |w|
 - si arc |w| -> k (avec k < |w|), alors la source est dans la stack
 
 ** ~forward_traversal g w visited_backward~
