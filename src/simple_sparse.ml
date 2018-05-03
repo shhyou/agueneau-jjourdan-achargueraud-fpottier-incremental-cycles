@@ -158,6 +158,18 @@ let add_node (g: graph) (e: Entry.t) =
   ETbl.set g.incoming e [];
   g.nb_nodes <- g.nb_nodes + 1
 
+(* Returns the node corresponding to an entry.
+
+   With this particular implementation, a node is simply an entry that is "in
+   the domain" of the graph. So we only need (if needed) to register the entry
+   in the graph, i.e. make sure it is in the domain of the various maps. *)
+let node_of_entry (g: graph) (e: Entry.t): node =
+  begin
+    if ETbl.mem g.level e then ()
+    else add_node g e
+  end;
+  e
+
 (* Some boilerplate, to implement a common Graph signature *)
 let get_mark (g: graph) (n: node): mark = ETbl.get g.mark n
 let set_mark (g: graph) (n: node) (m: mark) = ETbl.set g.mark n m
@@ -169,11 +181,6 @@ let add_incoming (g: graph) (n: node) (x: node) =
   ETbl.set g.incoming n (x :: (incoming g n))
 let set_incoming_singleton (g: graph) (n: node) (x: node) =
   ETbl.set g.incoming n [x]
-
-(* Returns the node corresponding to an entry. With this particular
-   implementation, this is the identity. *)
-let node_of_entry (_: graph) (e: Entry.t): node =
-  e
 
 (* Helper that returns the list of outgoing edges [(n1, n2)] for an entry [n1]. *)
 (* let outgoing_edges (g: graph) (n1: node): (node * node) list = *)
