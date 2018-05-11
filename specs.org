@@ -90,7 +90,7 @@ Maintenant il faut hopefully trouver un invariant pour les arguments de
 
 1ère proposition:
 (~new_w_level = |v|~ et B = exactement tous les coacc depuis ~v~ au même niveau)
-\/ (~new_w_level > |v|~ et B = des coacc depuis ~v~ au même niveau).
+\/ (~new_w_level > |v|~ et B = sous ensemble des coacc depuis ~v~ au même niveau).
 
 Pas super car contient une disjonction.
 On aimerait queluqe chose qui se branche mieux aux invariants de visit_forward.
