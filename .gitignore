@@ -5,3 +5,6 @@ _cf
 _CoqProject
 *.vo
 *.vio
+*.v.d
+*.glob
+*.aux
