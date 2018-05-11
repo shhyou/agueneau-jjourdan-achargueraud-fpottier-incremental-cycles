@@ -34,7 +34,7 @@
   current node have only marked neighboors.
 - visits at most ~fuel~ different edges
 - visited edges are edges with marked nodes at both ends
-- If it returns ~VB_Cycle~, there is a path from ~target~ to the root of the search
+- If it returns ~VB_Found~, there is a path from ~target~ to the root of the search
 - If it returns ~VB_Complete~, all nodes that are accessible from the root are marked
 - If it returns ~VB_Timeout~, exactly ~fuel~ edges were visited
   (consequently, there are _at least_ ~fuel~ edges at this level)
@@ -44,50 +44,74 @@
 
 ** ~backward_traversal g v w~
 
-pourquoi est-ce que dans le cas Timeout le B_Continue n'est pas pour tous les nœuds marqués ??
-
 - visits at most ~delta~ _edges_
-- If it returns ~B_Cycle~, there is a path from ~w~ to ~v~
-- If it returns ~B_Done~:
-   + the graph has not changed (apart from marks)
-   + the invariants still hold
-   + ~|w|~ = ~|v|~ and there is no path from ~w~ to ~v~ (which allows adding the edge ~(v, w)~ to the graph).
+- it does not change the graph (apart from marks)
+- If it returns ~B_Found~, there is a path from ~w~ to ~v~
+- If it returns ~B_Done~, ~|w|~ = ~|v|~ and there is no path from ~w~ to ~v~ (which allows adding the edge ~(v, w)~ to the graph).
+- If it returns ~B_Continue (new_w_level, f)~:
+   + ~|w| < new_w_level~
+   + ~f~ denotes a set of nodes...
 
+----
 
-- If it returns ~B_Continue f~:
-   + some invariants are temporarily broken (and will be restored by the forward traversal)
-   + the pseudo-topological numbering invariant is broken
-   + invariant on incoming edges is broken ? (incoming w is set to {}, but is this enough?)
-   + invariants are only broken "for ~w~", and still hold everywhere else
+pour expliquer, raisonnons séparément sur les deux cas non-triviaux pour le
+parcours backwards, sans la factorisation habile qui a été faite au niveau de la
+présentation du code (avec B).
 
-- Pourrait-on faire les modifications du graphe faites actuellement par
-  backward_traversal dans visit_forward, comme une itération normale ?
-  + ~w~ serait directement dans la stack au début;
-  + les clear_incoming seraient faits seulement par visit_forward
-  + ça permet d'avoir backward_traversal qui ne casse pas l'invariant global du graphe
-  + backward_traversal calcule le nouveau niveau de w et le transmet à forward_traversal
-  + le code de JH fait-il cette astuce ?
+1. le parcours backwards retourne ~VB_Complete~. Dans ce cas, les nœuds marqués
+   dénotent l'ensemble de tous les nœuds coaccessibles depuis ~v~ au même
+   niveau.
 
-** ~visit_forward g visited_backward stack~
+   Si ~w~ est au même niveau, on a terminé. Sinon, ~|w| < |v|~, et on va
+   remonter ~w~ au même niveau que ~v~. Comme le parcours forward ne suit pas
+   les arcs au même niveau, il est important d'avoir B = tous les nœuds marqués
+   pour savoir détecter les cycles.
 
-- ghost parameter: the level of ~w~, ~|w|~ (from ~forward_traversal~)
-- Termination argument: lexicographic order (number of nodes with level less than ~|w|~) × (size of ~stack~)
-- For all pairs ~(x, y)~ in the stack, ~|x|~ = ~|w|~.
-    If this is correct, the code can be simplified a bit, by taking ~|w|~
-    explicitley as an argument, and by avoiding getting the level of ~x~.
+2. le parcours backwards retourne ~VB_Timeout~. les nœuds marqués représentent
+   _des_ nœuds coaccessibles depuis ~v~ au même niveau (mais pas tous, donc cet
+   ensemble est peu utile pour la correction).
+
+   Question: pourquoi prendre B = {v} ?
+
+   Réponse: dans le parcours forward, on remonte ~w~ au niveau ~|v| + 1~. Si il
+   existe un chemin de ~w~ vers ~v~, alors il est composé d'arêtes à des niveau
+   <= ~|v|~. Donc on va forcément suivre toutes ces arêtes lors du parcours
+   forward, jusqu'à ~v~.
+
+   Question: Peut-on prendre B = l'ensemble des nœuds marqués ?
+
+   Réponse: A priori oui, mais c'est seulement une optim, ce n'est pas
+   strictement nécessaire.
+
+----
+
+Maintenant il faut hopefully trouver un invariant pour les arguments de
+~B_Continue~ qui factorise les deux cas.
+
+1ère proposition:
+(~new_w_level = |v|~ et B = exactement tous les coacc depuis ~v~ au même niveau)
+\/ (~new_w_level > |v|~ et B = des coacc depuis ~v~ au même niveau).
+
+Pas super car contient une disjonction.
+On aimerait queluqe chose qui se branche mieux aux invariants de visit_forward.
+
+** ~visit_forward g new_level visited_backward stack~
+
+- Termination argument: lexicographic order (number of nodes with level less than ~new_level~) × (size of ~stack~)
+- All nodes of the stack are at level ~new_level~.
 - if it returns ~F_Cycle~, there is a path from the root of the search to a node in ~visited_backward~
 - inv/pre: all paths from ~w~ until nodes into ~stack~ (excluded) respect the pseudo-topological numbering
 - If it returns ~F_Done~, all paths from ~w~ respect the pseudo-topological numbering
     this is just a consequence of the invariant with an empty stack
 
-- pendant le parcours, pour tout arc entre deux noeuds au niveau |w|, soit la
-  source est dans la stack, soit la source est dans incoming de la destination
+- pendant le parcours, pour tout arc entre deux noeuds au niveau ~new_level~,
+  soit la source est dans la stack, soit la source est dans incoming de la
+  destination
 
-- "marked edges": deux nodes au niveau |w|
-- noeuds dans la stack sont tous au niveau |w|
-- si arc |w| -> k (avec k < |w|), alors la source est dans la stack
+- "marked edges": deux extrémités au niveau ~new_level~
+- si arc new_level -> k (avec k < new_level), alors la source est dans la stack
 
-** ~forward_traversal g w visited_backward~
+** ~forward_traversal g w new_w_level visited_backward~
 - if it returns ~F_Cycle~, there is a path from ~w~ to a node in ~visited_backward~
     what about the invariants? are they restored? are they broken?
 - if it returns ~F_Done~, it restores the pseudo-topological numbering & the invariant on incoming edges
