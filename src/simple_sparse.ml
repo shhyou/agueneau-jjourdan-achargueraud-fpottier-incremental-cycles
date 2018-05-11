@@ -148,7 +148,7 @@ let get_fresh_mark (g: graph): mark =
   fresh_mark
 
 (* Registers an entry as a node of the graph. *)
-let add_node (g: graph) (e: Entry.t) =
+let add_node (g: graph) (e: Entry.t): node =
   ETbl.set g.level e 1;
   (* We have the invariant that marks of nodes in the graph are less than
      [g.fresh_mark]. Since [fresh_mark] is initially 0 and only increases,
@@ -156,7 +156,8 @@ let add_node (g: graph) (e: Entry.t) =
   ETbl.set g.mark e (-1);
   ETbl.set g.outgoing e (ETbl.create ());
   ETbl.set g.incoming e [];
-  g.nb_nodes <- g.nb_nodes + 1
+  g.nb_nodes <- g.nb_nodes + 1;
+  e
 
 (* Returns the node corresponding to an entry.
 
@@ -164,11 +165,8 @@ let add_node (g: graph) (e: Entry.t) =
    the domain" of the graph. So we only need (if needed) to register the entry
    in the graph, i.e. make sure it is in the domain of the various maps. *)
 let node_of_entry (g: graph) (e: Entry.t): node =
-  begin
-    if ETbl.mem g.level e then ()
-    else add_node g e
-  end;
-  e
+  if ETbl.mem g.level e then e
+  else add_node g e
 
 (* Some boilerplate, to implement a common Graph signature *)
 let get_mark (g: graph) (n: node): mark = ETbl.get g.mark n
