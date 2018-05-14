@@ -9,8 +9,6 @@
 - ~outgoing_edges g x~ is exactly the set of outgoing edges (for all levels)
 - levels form a pseudo-topological numbering (Thm 2.1)
   i.e., for all edge (x, y), |x| <= |y| (where |x| is the level of x)
-- levels all between 1 and Δ+2 (included) (Lemma 2.2)
-- (NB: levels are not necessarily consecutive)
 - ~get_fresh_mark g~ returns a new mark which is different from all existing marks
 
 ** graph: internal invariants
@@ -89,11 +87,11 @@ Maintenant il faut hopefully trouver un invariant pour les arguments de
 ~B_Continue~ qui factorise les deux cas.
 
 1ère proposition:
-(~new_w_level = |v|~ et B = exactement tous les coacc depuis ~v~ au même niveau)
-\/ (~new_w_level > |v|~ et B = sous ensemble des coacc depuis ~v~ au même niveau).
+(~new_w_level = |v|~ et B = _exactement tous_ les coacc depuis ~v~ au même niveau)
+\/ (~new_w_level > |v|~ et B = _sous ensemble_ des coacc depuis ~v~ au même niveau).
 
 Pas super car contient une disjonction.
-On aimerait queluqe chose qui se branche mieux aux invariants de visit_forward.
+On aimerait quelque chose qui se branche mieux aux invariants de visit_forward.
 
 TODO below: update to match the current implem
 
