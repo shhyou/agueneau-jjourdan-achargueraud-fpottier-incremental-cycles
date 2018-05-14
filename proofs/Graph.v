@@ -14,6 +14,14 @@ Parameter edges : forall {N}, graph N -> set (N * N).
 Parameter edges_in_nodes : forall N (G : graph N) x y,
   (x,y) \in edges G -> x \in nodes G /\ y \in nodes G.
 
+Parameter graph_add_node : forall {N}, graph N -> N -> graph N.
+Parameter graph_add_edge : forall {N}, graph N -> N * N -> graph N.
+
+Notation "G \++ x" := (@graph_add_node _ G x)
+  (at level 0, x at level 200) : graph_scope.
+Notation "G \+> e" := (@graph_add_edge _ G e)
+  (at level 0, e at level 200) : graph_scope.
+
 (** Derived definition for working with graphs *)
 
 Definition out_edges {N} (G : graph N) i :=
