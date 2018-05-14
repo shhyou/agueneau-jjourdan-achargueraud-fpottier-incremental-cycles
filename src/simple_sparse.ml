@@ -281,7 +281,7 @@ let rec visit_backward
   visit_backward_result
   =
   match stack with
-  | [] -> if fuel < 0 then VB_Timeout else VB_Complete
+  | [] -> if fuel = -1 then VB_Timeout else VB_Complete
   | node :: stack' ->
     if node_eq node target then VB_Found
     else if mark_eq (get_mark g node) mark then
