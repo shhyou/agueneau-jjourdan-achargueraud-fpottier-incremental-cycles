@@ -95,6 +95,8 @@ Maintenant il faut hopefully trouver un invariant pour les arguments de
 Pas super car contient une disjonction.
 On aimerait queluqe chose qui se branche mieux aux invariants de visit_forward.
 
+TODO below: update to match the current implem
+
 ** ~visit_forward g new_level visited_backward stack~
 
 - Termination argument: lexicographic order (number of nodes with level less than ~new_level~) × (size of ~stack~)
