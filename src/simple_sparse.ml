@@ -187,7 +187,7 @@ let set_incoming_singleton (g: graph) (n: node) (x: node) =
 (*     (n1, n2) :: acc *)
 (*   ) outgoing [] *)
 
-let fold_outgoing (g: graph) (f: node -> 'a -> 'a) (x: node) (acc: 'a): 'a =
+let fold_outgoing (g: graph) (x: node) (acc: 'a) (f: node -> 'a -> 'a): 'a =
   ETbl.fold (fun (y: node) () acc -> f y acc) (ETbl.get g.outgoing x) acc
 
 (* This is "unsafe" since it does not check for cycles: this is the whole point
@@ -356,7 +356,7 @@ let rec visit_forward
     if visited_backward x then
         F_FoundPath
     else begin
-      let stack'' = fold_outgoing g (fun y stack ->
+      let stack'' = fold_outgoing g x stack' (fun y stack ->
         let y_level = get_level g y in
         if y_level = new_level then begin
           add_incoming g y x;
@@ -367,7 +367,7 @@ let rec visit_forward
           y :: stack
         end else begin
           stack
-        end) x stack'
+        end)
       in
       visit_forward g new_level visited_backward stack''
     end
