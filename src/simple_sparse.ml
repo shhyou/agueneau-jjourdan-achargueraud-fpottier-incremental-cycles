@@ -317,11 +317,12 @@ let backward_traversal
   =
   let mark = get_fresh_mark g in
   let delta = get_delta g in
+  let is_marked node = mark_eq (get_mark g node) mark in
   match visit_backward g w mark delta [v] with
   | VB_Found -> B_Found
   | VB_Timeout ->
     (* assert ((get_level g w) < (get_level g v) + 1); *)
-    B_Continue (get_level g v + 1, fun node -> node_eq node v)
+    B_Continue (get_level g v + 1, is_marked)
   | VB_Complete ->
     let w_level = get_level g w in
     let v_level = get_level g v in
@@ -329,7 +330,7 @@ let backward_traversal
       B_Done
     else begin
       assert (w_level < v_level);
-      B_Continue (v_level, fun node -> mark_eq (get_mark g node) mark)
+      B_Continue (v_level, is_marked)
     end
 
 type forward_traversal_result =

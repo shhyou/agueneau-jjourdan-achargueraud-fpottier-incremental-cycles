@@ -155,8 +155,8 @@ Definition ESetL : set entry -> list entry -> hprop :=
 (******************************************************************************)
 
 Definition node := Simple_sparse_ml.node_.
-Notation "'level'" := int.
-Notation "'mark'" := int.
+Notation "'level'" := int (only parsing).
+Notation "'mark'" := int (only parsing).
 
 Implicit Types x y z : node.
 Implicit Types G : graph node.

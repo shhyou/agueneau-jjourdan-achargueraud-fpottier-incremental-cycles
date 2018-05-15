@@ -20,8 +20,8 @@
 ** ~(stack', fuel') = push_with_fuel fuel items stack~
 
 - ~let consumed = if fuel' >= 0 then (fuel - fuel') else (max fuel 0)~
-- ~stack' = (take consumed items) ++ stack~
-- ~fuel' >= -1~
+- ~stack' = rev (take consumed items) ++ stack~
+- ~fuel >= ~fuel' >= -1~
 
 ** ~visit_backward g target mark fuel stack~
 
@@ -88,7 +88,7 @@ Maintenant il faut hopefully trouver un invariant pour les arguments de
 
 1ère proposition:
 (~new_w_level = |v|~ et B = _exactement tous_ les coacc depuis ~v~ au même niveau)
-\/ (~new_w_level > |v|~ et B = _sous ensemble_ des coacc depuis ~v~ au même niveau).
+\/ (~new_w_level = |v| + 1~ et B = _sous ensemble_ des coacc depuis ~v~ au même niveau).
 
 Pas super car contient une disjonction.
 On aimerait quelque chose qui se branche mieux aux invariants de visit_forward.
