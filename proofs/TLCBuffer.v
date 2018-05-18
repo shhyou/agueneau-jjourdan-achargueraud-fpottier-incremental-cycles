@@ -78,9 +78,8 @@ Section List_Set.
 
 Import TLC.LibSet TLC.LibList.
 
-Lemma Forall_foreach_to_set : forall A (L: list A) (P: A -> Prop),
-  foreach P (to_set L) <->
-  Forall P L.
-Proof. intros. rewrite Forall_eq_forall_mem. splits~. Qed.
+Lemma Forall_eq_foreach_to_set : forall A (L: list A) (P: A -> Prop),
+  foreach P (to_set L) = (Forall P L).
+Proof. intros. extens. rewrite Forall_eq_forall_mem. splits~. Qed.
 
 End List_Set.

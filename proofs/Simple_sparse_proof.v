@@ -485,7 +485,7 @@ Proof.
           destruct push_post. fuel_stack_measure. }
         { destruct~ push_post. }
         { destruct push_post as (_ & -> & _). rew_listx. splits~.
-          apply Forall_take. rewrite <-Forall_foreach_to_set, Hincoming.
+          apply Forall_take. rewrite <-Forall_eq_foreach_to_set, Hincoming.
           applys~ Inv_incoming_in_dom. } } } }
 Qed.
 
