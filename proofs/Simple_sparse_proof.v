@@ -404,22 +404,19 @@ Require Import TLC.LibListZ TLC.LibWf TLC.LibIntTactics.
 Ltac auto_tilde ::= eauto with maths.
 
 Definition push_with_fuel_post A (fuel fuel': int) (items stack stack': list A) :=
-  let consumed := Z.to_nat (If fuel' = -1 then fuel else fuel - fuel') in
-  consumed <= LibList.length items /\
+  let consumed := If fuel' = -1 then fuel else fuel - fuel' in
+  consumed <= length items /\
   stack' = rev (take consumed items) ++ stack /\
   -1 <= fuel' <= fuel.
 
 Lemma push_with_fuel_item_conservation : forall A fuel fuel' items stack stack',
   @push_with_fuel_post A fuel fuel' items stack stack' ->
-  fuel' + LibList.length stack' <= fuel + LibList.length stack .
+  fuel' + length stack' <= fuel + length stack .
 Proof.
   introv Post. destruct Post as (Hconsumed & Hstack' & Hfuel').
-  rewrite Hstack'. rew_listx. rewrite~ length_take. case_if as C.
-  { subst fuel'. tests: (fuel = -1).
-    { simpl. math. }
-    { assert (0 <= fuel) by math. admit. } }
-  { assert (0 <= fuel') by math. destruct Hfuel' as [_ Hfuel'].
-    admit. }
+  rewrite Hstack'. rew_listx. case_if~.
+  { subst fuel'. rewrite~ length_take. math_lia. }
+  { rewrite~ length_take. math_lia. }
 Qed.
 
 Lemma push_with_fuel_spec : forall A (fuel: int) (items stack: list A),
@@ -430,32 +427,26 @@ Lemma push_with_fuel_spec : forall A (fuel: int) (items stack: list A),
 Proof.
   intros A fuel. induction_wf IH: (downto (-1)) fuel. intros items stack.
   xpull; intros Hfuel. xcf. xmatch_no_intros.
-  { intros ->. xrets. splits~.
-    { case_if~. subst fuel. reflexivity. rewrite <-Zminus_diag_reverse. reflexivity. }
-    { rew_listx~. } }
+  { intros ->. xrets. splits~. case_if~. rew_listx~. }
   { intros x xs ->. xif as Cfuel.
     { xapp~. hpull. (* r? *) destruct r as [stack' fuel']. simpl.
       hpull as (Hconsumed' & Hstack' & Hfuel'). hsimpl. splits~.
-      { rew_list. case_if~.
-        { subst fuel'. admit. }
-        { admit. } }
+      { rew_list. case_if~. }
       { rewrite Hstack'.
         match goal with
-          |- rev (take (Z.to_nat ?x) _) ++ _ = rev (take (Z.to_nat ?y) _) ++ _ =>
-          assert (y = Z.succ x) as -> by (case_if~);
-          set (consumed := x)
+          |- rev (take ?x _) ++ _ = rev (take ?y _) ++ _ =>
+          assert (y = x+1) as -> by case_if~; rew_listx~
         end.
-        fold consumed in Hstack'.
-        rewrite Z2Nat.inj_succ by (subst consumed; case_if~). rew_listx~. } }
-    { xrets. unfold push_with_fuel_post. case_if~.
-      assert (Z.to_nat fuel = 0%nat) as -> by admit. rew_list~. } }
+        case_if~. } }
+    { xrets. unfold push_with_fuel_post. case_if~. splits~.
+      rewrite~ take_neg. } }
 Qed.
 
 Hint Extern 1 (RegisterSpec push_with_fuel) => Provide push_with_fuel_spec.
 
 Definition fuel_stack_measure : (int * list node) -> nat :=
   fun '(fuel, stack) =>
-    Z.to_nat (fuel + 1 + LibList.length stack).
+    Z.to_nat (fuel + 1 + length stack).
 
 (* Ad-hoc Helper *)
 Ltac fuel_stack_measure :=
