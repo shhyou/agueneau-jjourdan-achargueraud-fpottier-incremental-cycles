@@ -190,8 +190,6 @@ Definition GraphImpl G L M I E (r: loc): hprop :=
       mark' := Mr;
       outgoing' := Or;
       incoming' := Ir;
-      nb_nodes' := card (nodes G);
-      nb_edges' := card (edges G);
       fresh_mark' := fresh_mark
   } \*
   Lr ~> NodeData Id G 1 L \*

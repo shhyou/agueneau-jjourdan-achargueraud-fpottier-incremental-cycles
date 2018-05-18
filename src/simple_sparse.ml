@@ -114,31 +114,16 @@ type graph = {
      So for the time being we use a list. *)
   incoming : node list ETbl.t;
 
-  mutable nb_nodes : int;
-  mutable nb_edges : int;
-
   (* Global counter used to allocate fresh marks. Its current value is the
      next fresh mark. *)
   mutable fresh_mark : mark;
 }
-
-let delta (nb_nodes: int) (nb_edges: int): int =
-  (* int_of_float
-   *   (min
-   *      (float_of_int nb_edges ** 0.5)
-   *      (float_of_int nb_nodes ** (2. /. 3.))) *)
-  failwith "TODO"
-
-let get_delta (g: graph): int =
-  delta g.nb_nodes g.nb_edges
 
 let create_graph (): graph = {
   level = ETbl.create ();
   mark = ETbl.create ();
   outgoing = ETbl.create ();
   incoming = ETbl.create ();
-  nb_nodes = 0;
-  nb_edges = 0;
   fresh_mark = 0;
 }
 
@@ -156,7 +141,6 @@ let add_node (g: graph) (e: Entry.t): node =
   ETbl.set g.mark e (-1);
   ETbl.set g.outgoing e (ETbl.create ());
   ETbl.set g.incoming e [];
-  g.nb_nodes <- g.nb_nodes + 1;
   e
 
 (* Returns the node corresponding to an entry.
@@ -195,7 +179,6 @@ let fold_outgoing (g: graph) (x: node) (acc: 'a) (f: node -> 'a -> 'a): 'a =
 let unsafe_add_edge (g: graph) (n1: node) (n2: node) =
   let outgoing = ETbl.get g.outgoing n1 in
   ETbl.set outgoing n2 ();
-  g.nb_edges <- g.nb_edges + 1;
   if get_level g n1 = get_level g n2 then
     add_incoming g n2 n1
 
@@ -214,8 +197,6 @@ module type Graph = sig
   type graph
   type node
   type mark
-
-  val get_delta : graph -> int
 
   val get_fresh_mark : graph -> mark
   val mark_eq : mark -> mark -> bool
@@ -316,16 +297,15 @@ let backward_traversal
   backward_traversal_result
   =
   let mark = get_fresh_mark g in
-  let delta = get_delta g in
+  let v_level = get_level g v in
   let is_marked node = mark_eq (get_mark g node) mark in
-  match visit_backward g w mark delta [v] with
+  match visit_backward g w mark v_level [v] with
   | VB_Found -> B_Found
   | VB_Timeout ->
     (* assert ((get_level g w) < (get_level g v) + 1); *)
-    B_Continue (get_level g v + 1, is_marked)
+    B_Continue (v_level + 1, is_marked)
   | VB_Complete ->
     let w_level = get_level g w in
-    let v_level = get_level g v in
     if w_level = v_level then
       B_Done
     else begin
