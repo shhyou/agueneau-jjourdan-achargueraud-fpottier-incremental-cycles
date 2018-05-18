@@ -1,6 +1,10 @@
-Require Import TLC.LibSet TLC.LibMap.
 Require Import TLC.LibTactics TLC.LibEqual.
 Require Import TLC.LibLogic.
+Require TLC.LibSet TLC.LibMap TLC.LibList.
+
+Section Map.
+
+Import TLC.LibSet TLC.LibMap.
 
 Open Scope set_scope.
 
@@ -43,8 +47,6 @@ Lemma dom_id_on : forall A (D: set A),
   dom (id_on D) = D.
 Admitted.
 
-Hint Rewrite dom_id_on : rew_map.
-
 Lemma map_is_id_on : forall A (D: set A),
   map_is_id (id_on D).
 Proof.
@@ -60,9 +62,25 @@ Lemma dom_const_on : forall A B (D: set A) (c: B),
   dom (const_on D c) = D.
 Admitted.
 
-Hint Rewrite dom_const_on : rew_map.
-
 Lemma read_const_on : forall A B `{Inhab B} (D: set A) (c: B) (x: A),
   x \in D ->
   (const_on D c)[x] = c.
 Admitted.
+
+End Map.
+
+Hint Rewrite dom_id_on : rew_map.
+Hint Rewrite dom_const_on : rew_map.
+
+(******************************************************************************)
+
+Section List_Set.
+
+Import TLC.LibSet TLC.LibList.
+
+Lemma Forall_foreach_to_set : forall A (L: list A) (P: A -> Prop),
+  foreach P (to_set L) <->
+  Forall P L.
+Proof. intros. rewrite Forall_eq_forall_mem. splits~. Qed.
+
+End List_Set.
