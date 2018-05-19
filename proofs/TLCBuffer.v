@@ -1,3 +1,4 @@
+Set Implicit Arguments.
 Require Import TLC.LibTactics TLC.LibEqual.
 Require Import TLC.LibLogic.
 Require TLC.LibSet TLC.LibMap TLC.LibList.

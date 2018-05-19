@@ -6,16 +6,18 @@ Require Import CFML.Stdlib.Pervasives_proof.
 (* Load the CF definitions. *)
 Require Import Simple_sparse_ml.
 
-Require Import TLC.LibMap TLC.LibSet TLC.LibFun.
+Require Import TLC.LibSet TLC.LibFun.
+Require Import TLC.LibListZ TLC.LibWf TLC.LibIntTactics.
+Require TLC.LibMap.
 Require Import TLCBuffer.
 Require Import Graph.
 
 Open Scope set_scope.
 Open Scope graph_scope.
 
-Definition entry := Simple_sparse_ml.Entry_ml.t_.
-
 (******************************************************************************)
+
+Definition entry := Simple_sparse_ml.Entry_ml.t_.
 
 (* TODO: generalize to an equivalence relation on entries *)
 Hypothesis Entry_equal_spec : forall (x y: entry),
@@ -30,6 +32,9 @@ Hint Extern 1 (RegisterSpec Entry_ml.equal) => Provide Entry_equal_spec.
 
    Possession of a table _does entails_ possession of its elements.
 *)
+
+Section ETblSpecs.
+Import LibMap.
 
 (* A table that _does not_ possesses its elements. *)
 Parameter ETblRaw : forall {A: Type},
@@ -147,6 +152,8 @@ Hypothesis ETbl_mem_spec : forall A a R t k M,
 (* TODO *)
 (* NB: will only be used with a pure functional argument *)
 (* Hypothesis ETbl_fold_spec *)
+
+End ETblSpecs.
 
 (******************************************************************************)
 
@@ -331,7 +338,9 @@ Lemma check_edge_spec : forall g G L M I E (x y: node),
     POST \[= (x, y) \in edges G ].
 Admitted.
 
-(******)
+(******************************************************************************)
+(* Functional invariants *)
+
 Opaque GraphImpl.
 
 Record Inv G L I E : Prop := {
@@ -374,6 +383,8 @@ Proof.
   repeat (match goal with H: _ |- _ => eapply H end; eauto).
 Qed.
 
+(******************************************************************************)
+(* The representation predicate for the whole graph with invariants. *)
 
 Definition Graph G L M E (r: loc): hprop :=
   Hexists I,
@@ -398,8 +409,6 @@ Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _ _)) =>
   Provide Graph_close.
 
 (******************************************************************************)
-
-Require Import TLC.LibListZ TLC.LibWf TLC.LibIntTactics.
 
 Ltac auto_tilde ::= eauto with maths.
 
