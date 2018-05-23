@@ -438,7 +438,7 @@ Proof.
   xpull; intros Hfuel. xcf. xmatch_no_intros.
   { intros ->. xrets. splits~. case_if~. rew_listx~. }
   { intros x xs ->. xif as Cfuel.
-    { xapp~. hpull. (* r? *) destruct r as [stack' fuel']. simpl.
+    { xapp~. intros [stack' fuel'].
       hpull as (Hconsumed' & Hstack' & Hfuel'). hsimpl. splits~.
       { rew_list. case_if~. }
       { rewrite Hstack'.
@@ -480,16 +480,15 @@ Proof.
   introv ? Hfuel Htarget Hstack HInv. subst p.
   xcf. xmatch_no_intros.
   { intros ->. xrets. xif. xrets. xrets. }
-  { intros x stack' ->. fold node_ in *. fold node in *. (*??*) clear C.
+  { intros x stack' ->. fold node_ in *. fold node in *. (*??*) xcleanpat.
     xapps. xif.
     { xrets. }
     { rew_listx in Hstack; destruct Hstack as [? Hstack'].
       xapps~. xapps. xif.
       { xapp~. fuel_stack_measure. }
       { xapp~. xapp~ as node_incoming. intros [incoming_nodup Hincoming].
-        xapp~ as res. destruct res as [stack'' fuel'].
-        xpull. intros push_post. xmatch.
-        xapp~.
+        xapp~ as [stack'' fuel']. intros push_post.
+        xmatch. xapp~.
         { forwards~: push_with_fuel_item_conservation.
           destruct push_post. fuel_stack_measure. }
         { destruct~ push_post. }
