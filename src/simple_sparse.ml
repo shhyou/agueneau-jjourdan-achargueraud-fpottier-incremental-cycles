@@ -309,7 +309,7 @@ let backward_traversal
     if w_level = v_level then
       B_Done
     else begin
-      assert (w_level < v_level);
+      (* assert (w_level < v_level); *)
       B_Continue (v_level, is_marked)
     end
 

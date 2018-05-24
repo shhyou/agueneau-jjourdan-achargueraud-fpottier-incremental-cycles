@@ -25,15 +25,14 @@
 
 ** ~visit_backward g target mark fuel stack~
 
-- Termination argument: ~fuel~ + ~length stack~ decreases at each step, down to ~-1~
-- all marked nodes are accessible from the root of the search through a path of marked nodes
-- all nodes in the stack are accessible from the root through a path of marked nodes
-- all nodes that are marked, that are not in the stack, and that are not the
-  current node have only marked neighboors.
++ Termination argument: ~fuel~ + ~length stack~ decreases at each step, down to ~-1~
++ all marked nodes are accessible from the root of the search through a path of marked nodes
++ all nodes in the stack are accessible from the root through a path of marked nodes
++ if fuel did not ran out, all marked nodes have successors either marked or in the stack.
 - visits at most ~fuel~ different edges
 - visited edges are edges with marked nodes at both ends
-- If it returns ~VB_Found~, there is a path from ~target~ to the root of the search
-- If it returns ~VB_Complete~, all nodes that are accessible from the root are marked
++ If it returns ~VB_Found~, there is a path from ~target~ to the root of the search
++ If it returns ~VB_Complete~, all nodes that are accessible from the root are marked
 - If it returns ~VB_Timeout~, exactly ~fuel~ edges were visited
   (consequently, there are _at least_ ~fuel~ edges at this level)
 
@@ -43,9 +42,9 @@
 ** ~backward_traversal g v w~
 
 - visits at most ~delta~ _edges_
-- it does not change the graph (apart from marks)
-- If it returns ~B_Found~, there is a path from ~w~ to ~v~
-- If it returns ~B_Done~, ~|w|~ = ~|v|~ and there is no path from ~w~ to ~v~ (which allows adding the edge ~(v, w)~ to the graph).
++ it does not change the graph (apart from marks)
++ If it returns ~B_Found~, there is a path from ~w~ to ~v~
++ If it returns ~B_Done~, ~|w|~ = ~|v|~ and there is no path from ~w~ to ~v~ (which allows adding the edge ~(v, w)~ to the graph).
 - If it returns ~B_Continue (new_w_level, f)~:
    + ~|w| < new_w_level~
    + ~f~ denotes a set of nodes...

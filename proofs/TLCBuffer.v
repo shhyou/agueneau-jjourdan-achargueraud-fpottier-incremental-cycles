@@ -1,7 +1,7 @@
 Set Implicit Arguments.
 Require Import TLC.LibTactics TLC.LibEqual.
 Require Import TLC.LibLogic.
-Require TLC.LibSet TLC.LibMap TLC.LibList.
+Require TLC.LibSet TLC.LibMap TLC.LibList TLC.LibListZ.
 
 Section Map.
 
@@ -83,4 +83,22 @@ Lemma Forall_eq_foreach_to_set : forall A (L: list A) (P: A -> Prop),
   foreach P (to_set L) = (Forall P L).
 Proof. intros. extens. rewrite Forall_eq_forall_mem. splits~. Qed.
 
+Lemma mem_to_set : forall A (L: list A) x,
+  mem x L = x \in to_set L.
+Admitted.
+
 End List_Set.
+
+(******************************************************************************)
+
+Hint Rewrite LibList.mem_rev_eq : rew_listx.
+
+Section ListZ.
+Import LibListZ.
+
+Lemma mem_take : forall A x n (l: list A),
+  mem x (take n l) ->
+  mem x l.
+Admitted.
+
+End ListZ.
