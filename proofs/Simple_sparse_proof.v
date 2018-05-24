@@ -424,6 +424,43 @@ Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _ _)) =>
 Definition src_marked M (m: mark) : binary node :=
   fun x y => M x = m.
 
+Definition marked M (m: mark) : binary node :=
+  fun x y => M x = m /\ M y = m.
+
+Lemma marked_incl_src_marked : forall M m,
+  rel_incl (marked M m) (src_marked M m).
+Proof.
+  unfold rel_incl, src_marked, marked. tauto.
+Qed.
+
+Lemma marked_fupdate_covariant : forall M m x,
+  rel_incl (marked M m) (marked (fupdate M x m) m).
+Proof.
+  unfold rel_incl, marked. intros. rewrite !fupdate_eq. unpack.
+  repeat case_if~.
+Qed.
+
+Lemma src_marked_fupdate_covariant : forall M m x,
+  rel_incl (src_marked M m) (src_marked (fupdate M x m) m).
+Proof.
+  unfold rel_incl, src_marked. intros. rewrite !fupdate_eq. unpack.
+  repeat case_if~.
+Qed.
+
+Lemma reachable_marked_of_src_marked : forall M m x y,
+  reachable (src_marked M m) x y ->
+  M y = m ->
+  reachable (marked M m) x y.
+Proof.
+  introv H Hy.
+  applys rtclosure_ind_r
+        (src_marked M m)
+        (fun x y => M y = m -> reachable (marked M m) x y); auto.
+  { intros. apply rtclosure_refl. }
+  { intros y' x' z' ? Hpath Hedge ?. unfold src_marked in Hedge.
+    specializes~ Hpath. applys~ rtclosure_r y'. unfolds~ marked. }
+Qed.
+
 (******************************************************************************)
 
 Ltac auto_tilde ::= eauto with maths.
@@ -487,7 +524,48 @@ Ltac fuel_stack_measure :=
   apply~ Z2Nat.inj_lt.
 
 Definition incoming_marked G L M m : binary node :=
+  inter (incoming_edge G L) (marked M m).
+
+Definition incoming_src_marked G L M m : binary node :=
   inter (incoming_edge G L) (src_marked M m).
+
+Lemma incoming_marked_incl_incoming_src_marked : forall G L M m,
+  rel_incl (incoming_marked G L M m) (incoming_src_marked G L M m).
+Proof.
+  unfold rel_incl, incoming_marked, incoming_src_marked, inter.
+  intros. unpack. splits~. apply~ marked_incl_src_marked.
+  (* FIXME too low level *)
+Qed.
+
+Lemma incoming_marked_fupdate_covariant : forall G L M m x,
+  rel_incl (incoming_marked G L M m) (incoming_marked G L (fupdate M x m) m).
+Proof.
+  intros. unfold rel_incl, incoming_marked, inter. intros; unpack.
+  splits~. applys~ marked_fupdate_covariant.
+Qed.
+
+Lemma incoming_src_marked_fupdate_covariant : forall G L M m x,
+  rel_incl (incoming_src_marked G L M m) (incoming_src_marked G L (fupdate M x m) m).
+Proof.
+  intros. unfold rel_incl, incoming_src_marked, inter. intros; unpack.
+  splits~. applys~ src_marked_fupdate_covariant.
+Qed.
+
+Lemma reachable_incoming_marked_of_incoming_src_marked : forall G L M m x y,
+  reachable (incoming_src_marked G L M m) x y ->
+  M y = m ->
+  reachable (incoming_marked G L M m) x y.
+Proof.
+Admitted.
+
+Lemma reachable_incoming_level : forall G L x y,
+  reachable (incoming_edge G L) x y ->
+  L x = L y.
+Admitted.
+
+Hint Resolve
+     incoming_marked_fupdate_covariant
+     incoming_src_marked_fupdate_covariant.
 
 Lemma visit_backward_spec :
   forall (g: loc) G L M I E,
@@ -496,7 +574,7 @@ Lemma visit_backward_spec :
     target \in nodes G ->
     Forall (fun n => n \in nodes G) stack ->
     Inv G L I E ->
-    (forall x, mem x stack -> reachable (incoming_marked G L M m) root x) ->
+    (forall x, mem x stack -> reachable (incoming_src_marked G L M m) root x) ->
     (forall x, M x = m -> reachable (incoming_marked G L M m) root x) ->
     (forall x y,
         0 <= fuel ->
@@ -514,7 +592,7 @@ Lemma visit_backward_spec :
              M' target <> m /\
              match res with
              | VB_Found =>
-               reachable (incoming_marked G L M' m) root target
+               reachable (incoming_src_marked G L M' m) root target
              | VB_Complete =>
                forall x, reachable (incoming_edge G L) root x -> M' x = m
              | VB_Timeout =>
@@ -558,12 +636,6 @@ Proof.
         xapp~ as [stack'' fuel']. intros push_post.
         xmatch.
 
-        assert (rel_incl (incoming_marked G L M m)
-                         (incoming_marked G L (fupdate M x m) m)).
-        { unfold incoming_marked.
-          unfold rel_incl, inter, src_marked. intros. rewrite fupdate_eq.
-          case_if; tauto. (* TODO: automate *) }
-
         (* Tail-recursive call. *)
         xapp~; clear IH.
         { forwards~: push_with_fuel_item_conservation.
@@ -577,16 +649,20 @@ Proof.
         { intros z Hz. destruct push_post as (_&_&->&_). rew_listx in Hz.
           destruct Hz as [Hz|Hz].
           { (* z is a successor of x *)
-            apply rtclosure_r with x.
-            applys~ covariant_rtclosure. unfold incoming_marked, inter, reverse, src_marked.
+            apply rtclosure_r with x. { applys~ covariant_rtclosure. }
+            unfold incoming_src_marked, inter, reverse, src_marked.
             splits; auto using fupdate_same. applys~ Inv_incoming.
             forwards~: mem_take. rewrite <-Hincoming. rewrites~ <-mem_to_set. }
           { (* z was already in stack' *)
             applys~ covariant_rtclosure. } }
 
         (* all marked nodes are reachable through marked nodes *)
-        { intros z Hz. rewrite fupdate_eq in Hz.
-          case_if; subst; applys~ covariant_rtclosure. }
+        { intros z Hz.
+          tests: (z = x); rewrite fupdate_eq in Hz; case_if~.
+          { apply reachable_incoming_marked_of_incoming_src_marked.
+            2: { apply fupdate_same. }
+            applys~ covariant_rtclosure. }
+          { applys~ covariant_rtclosure. } }
 
         (* all marked nodes have successors that are either marked or in the stack *)
         { intros z y Hnotimeout Hz_marked Hnext.
@@ -622,6 +698,32 @@ Qed.
 
 Hint Extern 1 (RegisterSpec visit_backward) => Provide visit_backward_spec.
 
+Lemma reachable_same_level : forall G L I E,
+  Inv G L I E ->
+  forall x y,
+  reachable (has_edge G) x y ->
+  L x = L y ->
+  reachable (incoming_edge G L) y x.
+Proof.
+  intros G L I E HInv x0 y0 ? ?.
+  forwards Ind:
+       (@rtclosure_ind_l
+          _ (reverse (has_edge G))
+          (fun x y =>
+             L x = L y ->
+             rtclosure (incoming_edge G L) x y)).
+  { intros. apply rtclosure_refl. }
+  { intros y x z Hedge_xy Hreachable_yz Hreachable_yz_level Hlevel_xz.
+    assert (L y = L x).
+    { forwards~: Inv_pseudotopo Hedge_xy.
+      rewrite <-rtclosure_reverse in Hreachable_yz.
+      forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
+    applys~ rtclosure_l y. unfolds~ incoming_edge. }
+
+  { rewrite <-rtclosure_reverse. eassumption. }
+  { auto. }
+Qed.
+
 Lemma backward_traversal_spec :
   forall (g: loc) G L M E (v w: node),
   v \in nodes G ->
@@ -635,16 +737,22 @@ Lemma backward_traversal_spec :
         \[ match res with
            | B_Found => reachable (has_edge G) w v
            | B_Done => L v = L w /\ ~ reachable (has_edge G) w v
-           | B_Continue new_w_level f =>
-             True
-
+           | B_Continue new_w_level visited_mark =>
+             (forall x,
+                 M' x = visited_mark ->
+                 L x = L v /\ reachable (has_edge G) x v) /\
+             (new_w_level = L v /\
+              forall x,
+                (L x = L v /\ reachable (has_edge G) x v) ->
+                M' x = visited_mark)
+             \/ (new_w_level = L v + 1)
            end
         ]
     ).
 Proof.
   introv Hv Hw Hlevels. xcf. xopen g. xpull. intros I HInv.
   xapp as freshmark. intros Hfreshmark.
-  xapps~. xfun as is_marked.
+  xapps~.
   xapp~ as visit_res.
   { forwards~: Inv_levels HInv v. }
   { rew_listx~. }
@@ -662,23 +770,17 @@ Proof.
   xapps~. xrets. xif.
   { xclose~ g. xrets~. splits~.
     intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres.
-    { pose (l := L w).
-      pose proof
-           (@rtclosure_ind_l
-              _ (reverse (has_edge G))
-              (fun x y =>
-                 L x = L y ->
-                 rtclosure (incoming_edge G L) x y))
-      as Ind. hnf in Ind. applys~ Ind; clear Ind.
-      { intros. apply rtclosure_refl. }
-      { intros y x z Hedge_xy Hreachable_yz Hreachable_yz_level Hlevel_xz.
-        assert (L y = L x).
-        { forwards~: Inv_pseudotopo Hedge_xy.
-          rewrite <-rtclosure_reverse in Hreachable_yz.
-          forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
-        applys~ rtclosure_l y. unfolds~ incoming_edge. } } }
+    applys~ reachable_same_level. }
 
   xclose~ g. xrets~.
+
+  left. splits~.
+  { intros. forwards~: Hmarked. splits.
+    { symmetry. applys reachable_incoming_level G. applys~ covariant_rtclosure.
+      unfold rel_incl, incoming_marked, inter. tauto. }
+    { apply use_path_reverse. applys~ covariant_rtclosure.
+      unfold rel_incl, reverse, incoming_marked, inter, incoming_edge. tauto. } }
+  { intros x (Hlevel & Hreach). apply Hres. applys~ reachable_same_level. }
 Qed.
 
 Hint Extern 1 (RegisterSpec backward_traversal) => Provide backward_traversal_spec.

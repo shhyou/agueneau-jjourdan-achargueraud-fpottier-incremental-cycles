@@ -275,7 +275,7 @@ let rec visit_backward
     end
 
 type backward_traversal_result =
-  | B_Continue of int * (node -> bool)
+  | B_Continue of int * mark
   | B_Found
   | B_Done
 
@@ -286,8 +286,9 @@ type backward_traversal_result =
    If [w] is found, return [B_Found].
 
    If [w] is not found and the algorithm should continue with the forward
-   traversal phase, return [B_Continue visited], where [visited] denotes the set
-   of nodes visited during the backwards traversal phase.
+   traversal phase, return [B_Continue (new_w_level, visited)], where
+   [new_w_level] is the level at which [w] needs to be put, and [visited]
+   is the mark of nodes that have been visited during the traversal.
 
    If [w] is not found and the algorithm should directly skip to the last step,
    return [B_Done].
@@ -298,19 +299,18 @@ let backward_traversal
   =
   let mark = get_fresh_mark g in
   let v_level = get_level g v in
-  let is_marked node = mark_eq (get_mark g node) mark in
   match visit_backward g w mark v_level [v] with
   | VB_Found -> B_Found
   | VB_Timeout ->
     (* assert ((get_level g w) < (get_level g v) + 1); *)
-    B_Continue (v_level + 1, is_marked)
+    B_Continue (v_level + 1, mark)
   | VB_Complete ->
     let w_level = get_level g w in
     if w_level = v_level then
       B_Done
     else begin
       (* assert (w_level < v_level); *)
-      B_Continue (v_level, is_marked)
+      B_Continue (v_level, mark)
     end
 
 type forward_traversal_result =
@@ -327,14 +327,14 @@ type forward_traversal_result =
    If a node that has been visited during the backward traversal phase is
    encountered, return [F_FoundPath]. Otherwise, return [F_Done]. *)
 let rec visit_forward
-    (g: graph) (new_level: int) (visited_backward: node -> bool)
+    (g: graph) (new_level: int) (visited_backward: mark)
     (stack: node list):
   forward_traversal_result
   =
   match stack with
   | [] -> F_Done
   | x :: stack' ->
-    if visited_backward x then
+    if mark_eq visited_backward (get_mark g x) then
         F_FoundPath
     else begin
       let stack'' = fold_outgoing g x stack' (fun y stack ->
@@ -360,7 +360,7 @@ let rec visit_forward
    This function is a simple wrapper over [visit_forward].
 *)
 let forward_traversal
-    (g: graph) (w: node) (new_w_level: int) (visited_backward: node -> bool):
+    (g: graph) (w: node) (new_w_level: int) (visited_backward: mark):
   forward_traversal_result
   =
   clear_incoming g w;

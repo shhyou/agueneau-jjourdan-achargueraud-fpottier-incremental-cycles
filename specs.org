@@ -45,7 +45,7 @@
 + it does not change the graph (apart from marks)
 + If it returns ~B_Found~, there is a path from ~w~ to ~v~
 + If it returns ~B_Done~, ~|w|~ = ~|v|~ and there is no path from ~w~ to ~v~ (which allows adding the edge ~(v, w)~ to the graph).
-- If it returns ~B_Continue (new_w_level, f)~:
++ If it returns ~B_Continue (new_w_level, f)~:
    + ~|w| < new_w_level~
    + ~f~ denotes a set of nodes...
 
