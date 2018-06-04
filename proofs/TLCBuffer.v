@@ -102,3 +102,16 @@ Lemma mem_take : forall A x n (l: list A),
 Admitted.
 
 End ListZ.
+
+(******************************************************************************)
+
+Section Set_.
+
+Import TLC.LibSet.
+Open Scope set_scope.
+
+Lemma comprehension_incl : forall A (E: set A) (P: A -> Prop),
+  incl \set{ x \in E | P x } E.
+Admitted.
+
+End Set_.

@@ -171,12 +171,11 @@ Definition ESetL : set entry -> list entry -> hprop :=
 (******************************************************************************)
 
 Definition node := Simple_sparse_ml.node_.
-Notation "'level'" := int (only parsing).
 Notation "'mark'" := int (only parsing).
 
 Implicit Types x y z : node.
 Implicit Types G : graph node.
-Implicit Types L : node -> level. (* levels *)
+Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
 Implicit Types E : map node entry.
@@ -274,7 +273,7 @@ Admitted.
 
 Hint Extern 1 (RegisterSpec get_level) => Provide get_level_spec.
 
-Lemma set_level_spec : forall g G L M I E (x: node) (l: level),
+Lemma set_level_spec : forall g G L M I E (x: node) (l: int),
   x \in nodes G ->
   app set_level [g x l]
     PRE (g ~> GraphImpl G L M I E)
@@ -291,6 +290,37 @@ Lemma incoming_spec : forall g G L M I E (x: node),
 Admitted.
 
 Hint Extern 1 (RegisterSpec incoming) => Provide incoming_spec.
+
+Lemma clear_incoming_spec : forall g G L M I E (x: node),
+  x \in nodes G ->
+  app clear_incoming [g x]
+    PRE (g ~> GraphImpl G L M I E)
+    POST (# g ~> GraphImpl G L M (fupdate I x \{}) E).
+Admitted.
+
+Hint Extern 1 (RegisterSpec clear_incoming) => Provide clear_incoming_spec.
+
+(* TODO: bag instance for fupdate? to benefit from notation *)
+Lemma add_incoming_spec : forall g G L M I E (x y: node),
+  x \in nodes G ->
+  y \in nodes G ->
+  app add_incoming [g x y]
+    PRE (g ~> GraphImpl G L M I E)
+    POST (# g ~> GraphImpl G L M (fupdate I x (I x \u \{y})) E).
+Admitted.
+
+Hint Extern 1 (RegisterSpec add_incoming) => Provide add_incoming_spec.
+
+Lemma set_incoming_singleton_spec : forall g G L M I E (x y: node),
+  x \in nodes G ->
+  y \in nodes G ->
+  app set_incoming_singleton [g x y]
+    PRE (g ~> GraphImpl G L M I E)
+    POST (# g ~> GraphImpl G L M (fupdate I x \{y}) E).
+Admitted.
+
+Hint Extern 1 (RegisterSpec set_incoming_singleton) =>
+  Provide set_incoming_singleton_spec.
 
 (* TODO: for this spec to be provable, we need to specify and exploit the value
    of L M and I outside of their domain, so that they match the default values
@@ -344,6 +374,8 @@ Local Notation reachable := rtclosure.
 
 Definition incoming_edge G L : binary node :=
   fun x y => has_edge G y x /\ L x = L y.
+
+Hint Unfold incoming_edge : rel_crush.
 
 Record Inv G L I E : Prop := {
   Inv_acyclic :
@@ -427,24 +459,24 @@ Definition src_marked M (m: mark) : binary node :=
 Definition marked M (m: mark) : binary node :=
   fun x y => M x = m /\ M y = m.
 
+Hint Unfold src_marked marked : rel_crush.
+
 Lemma marked_incl_src_marked : forall M m,
   rel_incl (marked M m) (src_marked M m).
-Proof.
-  unfold rel_incl, src_marked, marked. tauto.
-Qed.
+Proof. rel_crush. Qed.
 
 Lemma marked_fupdate_covariant : forall M m x,
   rel_incl (marked M m) (marked (fupdate M x m) m).
 Proof.
-  unfold rel_incl, marked. intros. rewrite !fupdate_eq. unpack.
-  repeat case_if~.
+  intros. unfold rel_incl, marked. intros. rewrite !fupdate_eq.
+  unpack. repeat case_if~.
 Qed.
 
 Lemma src_marked_fupdate_covariant : forall M m x,
   rel_incl (src_marked M m) (src_marked (fupdate M x m) m).
 Proof.
-  unfold rel_incl, src_marked. intros. rewrite !fupdate_eq. unpack.
-  repeat case_if~.
+  intros. unfold rel_incl, src_marked. intros. rewrite !fupdate_eq.
+  unpack. repeat case_if~.
 Qed.
 
 Lemma reachable_marked_of_src_marked : forall M m x y,
@@ -528,6 +560,8 @@ Definition incoming_marked G L M m : binary node :=
 
 Definition incoming_src_marked G L M m : binary node :=
   inter (incoming_edge G L) (src_marked M m).
+
+Hint Unfold incoming_marked incoming_src_marked : rel_crush.
 
 Lemma incoming_marked_incl_incoming_src_marked : forall G L M m,
   rel_incl (incoming_marked G L M m) (incoming_src_marked G L M m).
@@ -765,7 +799,7 @@ Proof.
     unfold incoming_marked in *.
     forwards~ [HH _]: rtclosure_inter.
     apply use_path_reverse. eapply covariant_rtclosure; [| apply HH].
-    unfold rel_incl, incoming_edge. tauto. }
+    rel_crush. }
   { xclose~ g. xrets~. }
   xapps~. xrets. xif.
   { xclose~ g. xrets~. splits~.
@@ -776,11 +810,62 @@ Proof.
 
   left. splits~.
   { intros. forwards~: Hmarked. splits.
-    { symmetry. applys reachable_incoming_level G. applys~ covariant_rtclosure.
-      unfold rel_incl, incoming_marked, inter. tauto. }
-    { apply use_path_reverse. applys~ covariant_rtclosure.
-      unfold rel_incl, reverse, incoming_marked, inter, incoming_edge. tauto. } }
+    { symmetry. applys reachable_incoming_level G.
+      applys~ covariant_rtclosure. rel_crush. }
+    { apply use_path_reverse. applys~ covariant_rtclosure. rel_crush. } }
   { intros x (Hlevel & Hreach). apply Hres. applys~ reachable_same_level. }
 Qed.
 
 Hint Extern 1 (RegisterSpec backward_traversal) => Provide backward_traversal_spec.
+
+Definition nodes_at G L (l: int): set node :=
+  \set{ x \in nodes G | L x = l }.
+
+Lemma finite_nodes_at : forall G L l, finite (nodes_at G L l).
+Proof.
+  eauto using finite_incl, comprehension_incl, finite_graph.
+Qed.
+
+Definition nodes_below G L (l: int): set node :=
+  \set{ x \in nodes G | L x < l }.
+
+Lemma finite_nodes_below : forall G L l, finite (nodes_below G L l).
+Proof.
+  eauto using finite_incl, comprehension_incl, finite_graph.
+Qed.
+
+Definition visit_forward_spec :
+  forall g G L M I E (new_level: int) (visited_backward: mark) (stack: list node),
+  app visit_forward [g new_level visited_backward stack]
+    PRE (g ~> GraphImpl G L M I E)
+    POST (fun (res: forward_traversal_result_) =>
+      Hexists L' I',
+        g ~> GraphImpl G L' M I' E
+    ).
+Proof.
+  introv. sets_eq p: (card (nodes_below G L new_level), length stack).
+  gen L M I stack. induction_wf IH: (lexico2 Peano.lt (downto 0)) p.
+  introv ?.
+  subst p.
+Admitted.
+
+Definition forward_traversal_spec :
+  forall g G L M E (w: node) (new_w_level: int) (visited_backward: mark),
+  w \in nodes G ->
+  app forward_traversal [g w new_w_level visited_backward]
+    PRE (g ~> Graph G L M E)
+    POST (fun (res: forward_traversal_result_) =>
+      match res with
+      | F_FoundPath => Hexists L' I', g ~> GraphImpl G L' M I' E
+      | F_Done => Hexists L', g ~> Graph G L' M E
+      end).
+Proof.
+  intros. xcf. xopen g. xpull; intros I HInv.
+  xapp~. xapp~. xapp_spec visit_forward_spec.
+  intros res. hpull as L' I'.
+  destruct res.
+  { hsimpl. }
+  { xclose g.
+    admit.
+    hsimpl. }
+Qed.

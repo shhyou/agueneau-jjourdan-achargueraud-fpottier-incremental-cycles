@@ -25,3 +25,13 @@ Lemma prove_path_reverse: forall A (R: binary A),
   rtclosure R v w ->
   rtclosure (reverse R) w v.
 Admitted.
+
+(***)
+
+Create HintDb rel_crush.
+
+Ltac rel_crush :=
+  repeat autounfold with rel_crush;
+  tauto.
+
+Hint Unfold rel_incl inter reverse : rel_crush.

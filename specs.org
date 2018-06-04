@@ -94,7 +94,8 @@ On aimerait quelque chose qui se branche mieux aux invariants de visit_forward.
 
 ** ~visit_forward g new_level visited_backward stack~
 
-- Termination argument: lexicographic order (number of nodes with level less than ~new_level~) × (size of ~stack~)
+- Termination argument: lexicographic order
+  (number of nodes with level less than ~new_level~) × (size of ~stack~)
 - All nodes of the stack are at level ~new_level~.
 - if it returns ~F_FoundPath~, there is a path from the root of the search to a node in ~visited_backward~
 - inv/pre: all paths from ~w~ until nodes into ~stack~ (excluded) respect the pseudo-topological numbering
