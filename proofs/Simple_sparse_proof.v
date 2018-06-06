@@ -6,10 +6,14 @@ Require Import CFML.Stdlib.Pervasives_proof.
 (* Load the CF definitions. *)
 Require Import Simple_sparse_ml.
 
+Require Import CFIteration.
+
 Require Import TLC.LibSet TLC.LibFun TLC.LibListZ TLC.LibWf TLC.LibIntTactics.
 Require TLC.LibMap TLC.LibRelation.
 Require Import TLCBuffer LibRelationExtra.
 Require Import Graph.
+
+Require Import Label.Plugin.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -36,7 +40,7 @@ Section ETblSpecs.
 Import LibMap.
 
 (* A table that _does not_ possesses its elements. *)
-Parameter ETblRaw : forall {A: Type},
+Axiom ETblRaw : forall {A: Type},
   map entry A -> ETbl_ml.t_ A -> hprop.
 
 (* A table that _does_ possesses its elements. *)
@@ -75,17 +79,17 @@ Proof.
       forwards~ ->: map_compose_id_l. apply incl_refl. } }
 Qed.
 
-Hypothesis ETbl_create_spec : forall A a R,
+Axiom ETbl_create_spec : forall A a R,
   app ETbl_ml.create [tt]
     PRE \[]
     POST (fun tbl => @ETbl A a R empty tbl).
 
-Hypothesis ETbl_set_spec : forall A a R t (k: entry) (v: a) (V: A) M,
+Axiom ETbl_set_spec : forall A a R t (k: entry) (v: a) (V: A) M,
   app ETbl_ml.set [t k v]
     PRE (ETbl R M t \* v ~> R V)
     POST (fun (_:unit) => ETbl R M[k:=V] t).
 
-Hypothesis ETblRaw_get_spec : forall A t (k:entry) M `{Inhab A},
+Axiom ETblRaw_get_spec : forall A t (k:entry) M `{Inhab A},
   k \indom M ->
   app ETbl_ml.get [t k]
     INV (@ETblRaw A M t)
@@ -128,7 +132,7 @@ Proof. introv Hk. rewrite ETbl_pure. xapply~ ETblRaw_get_spec. Qed.
 (* More precise spec for [ETbl.get]. If relevant, should be a lemma *)
 (* In practice here we do not need the extra precision. *)
 (*
-Hypothesis ETbl_get_spec_precise : forall A a R t (k:entry) M `{Inhab A} `{Inhab a},
+Axiom ETbl_get_spec_precise : forall A a R t (k:entry) M `{Inhab A} `{Inhab a},
   k \indom M ->
   app ETbl_ml.get [t k]
     PRE (@ETbl A a R M t)
@@ -143,16 +147,55 @@ Hypothesis ETbl_get_spec_precise : forall A a R t (k:entry) M `{Inhab A} `{Inhab
       ]).
 *)
 
-Hypothesis ETbl_mem_spec : forall A a R t k M,
+Axiom ETbl_mem_spec : forall A a R t k M,
   app ETbl_ml.mem [t k]
     PRE (@ETbl A a R M t)
     POST (fun (b:bool) => @ETbl A a R M t \* \[ b = isTrue (k \indom M) ]).
 
-(* TODO *)
-(* NB: will only be used with a pure functional argument *)
-(* Hypothesis ETbl_fold_spec *)
+(* Definition ETbl_fold_permitted {A} (M: map entry A) (l: list entry) := *)
+(*   Forall (fun x => x \indom M) l. *)
+
+(* Definition ETbl_fold_complete {A} (M: map entry A) (l: list entry) := *)
+(*   forall x, x \indom M -> mem x l. *)
+
+(* Axiom ETbl_fold_spec : forall A a R M B I, *)
+(*   Fold ETbl_ml.fold *)
+(*     (@cca_normal entry B) *)
+(*     (ETbl_fold_permitted M) (ETbl_fold_complete M) I *)
+(*     (* [ETbl.fold] requires and preserves this: *) *)
+(*     (fun t => @ETbl A a R M t) *)
+(*     (* [f] does not have access to the table: *) *)
+(*     (fun t => \[]). *)
+
+Axiom ETbl_keys_spec : forall A a R t M,
+  app ETbl_ml.keys [t]
+    INV (@ETbl A a R M t)
+    POST (fun (xs: list entry) => \[ noduplicates xs /\ to_set xs = dom M ]).
 
 End ETblSpecs.
+
+Definition fold_left_permitted {A} (l: list A) (visited: list A) :=
+  exists n, visited = take n l.
+
+Definition fold_left_complete {A} (l: list A) (visited: list A) :=
+  visited = l.
+
+(* TODO: move to CFML.Stdlib ? *)
+Axiom fold_left_spec : forall A (l: list A) B (acc: B) I,
+  Fold Simple_sparse_ml.fold_left
+    (@cca_normal A B)
+    (* permitted sequences of visited elements *)
+    (fun visited => exists n, visited = take n l)
+    (* complete sequences of visited elements *)
+    (fun visited => visited = l)
+    I
+    (* [fold_left] does not captures any resources *)
+    (fun (_: list A) => \[])
+    (* [f] does not have access to any resources either *)
+    (fun (_: list A) => \[]).
+
+Hint Extern 1 (RegisterSpec Simple_sparse_ml.fold_left) =>
+  Provide fold_left_spec.
 
 (******************************************************************************)
 
@@ -347,6 +390,31 @@ Lemma node_of_entry_spec : forall g G L M I E (e: entry),
         g ~> GraphImpl (G \++ e) L M I E[e:=n]
       )).
 Admitted.
+
+(* Definition fold_outgoing_permitted G (x: node) (l: list node) := *)
+(*   Forall (fun y => has_edge G x y) l. *)
+
+(* Definition fold_outgoing_complete G (x: node) (l: list node) := *)
+(*   forall y, has_edge G x y -> mem y l. *)
+
+(* Lemma fold_outgoing_spec : forall G L M I E (f: func) x A Inv, *)
+(*   Fold fold_outgoing *)
+(*     (@cca_normal node A) *)
+(*     (fold_outgoing_permitted G x) (fold_outgoing_complete G x) Inv *)
+(*     (* [fold] requires and preserves this: *) *)
+(*     (fun '(g, x') => g ~> GraphImpl G L M I E \* \[ x = x']) *)
+
+Lemma outgoing_spec : forall g G L M I E (x: node),
+  x \in nodes G ->
+  app Simple_sparse_ml.outgoing [g x]
+    INV (g ~> GraphImpl G L M I E)
+    POST (fun (xs: list node) => \[ noduplicates xs /\ to_set xs = out_edges G x ]).
+Proof.
+  xcf. xunfold GraphImpl. xpull; intros Lr Mr Or Ir fresh_mark ?.
+  xapps. admit. (* TODO *)
+Qed.
+
+Hint Extern 1 (RegisterSpec outgoing) => Provide outgoing_spec.
 
 Lemma unsafe_add_edge_spec : forall g G L M I E (x y: node),
   x \in nodes G ->
@@ -608,7 +676,7 @@ Lemma visit_backward_spec :
     target \in nodes G ->
     Forall (fun n => n \in nodes G) stack ->
     Inv G L I E ->
-    (forall x, mem x stack -> reachable (incoming_src_marked G L M m) root x) ->
+    Forall (fun x => reachable (incoming_src_marked G L M m) root x) stack ->
     (forall x, M x = m -> reachable (incoming_marked G L M m) root x) ->
     (forall x y,
         0 <= fuel ->
@@ -654,10 +722,10 @@ Proof.
     destruct Hroot; [false|auto]. forwards~: mem_nil_inv.
   }
   { intros x stack' ->. fold node_ in *. fold node in *. (*??*) xcleanpat.
+    rew_listx in Hstack. rew_listx in Hstack_reachable. unpack.
     xapps. xif.
     { xrets~. }
-    { rew_listx in Hstack; destruct Hstack as [? Hstack'].
-      xapps~. xapps. xif.
+    { xapps~. xapps. xif.
       { xapp~. (* Tail-recursive call *)
         { fuel_stack_measure. }
         { intros. forwards~ [|]: Hmarked_next. forwards~ [|]: mem_cons_inv.
@@ -680,15 +748,16 @@ Proof.
           applys~ Inv_incoming_in_dom. }
 
         (* nodes in the stack are reachable through marked nodes *)
-        { intros z Hz. destruct push_post as (_&_&->&_). rew_listx in Hz.
-          destruct Hz as [Hz|Hz].
-          { (* z is a successor of x *)
+        { destruct push_post as (_&_&->&_). rew_listx.
+          split.
+          { (* this is true for successors of x... *)
+            rewrite Forall_eq_forall_mem; intros z Hz.
             apply rtclosure_r with x. { applys~ covariant_rtclosure. }
             unfold incoming_src_marked, inter, reverse, src_marked.
             splits; auto using fupdate_same. applys~ Inv_incoming.
             forwards~: mem_take. rewrite <-Hincoming. rewrites~ <-mem_to_set. }
-          { (* z was already in stack' *)
-            applys~ covariant_rtclosure. } }
+          { (* ...and also still true for stack' *)
+            applys~ Forall_pred_incl. forwards~: covariant_rtclosure. } }
 
         (* all marked nodes are reachable through marked nodes *)
         { intros z Hz.
@@ -790,8 +859,7 @@ Proof.
   xapp~ as visit_res.
   { forwards~: Inv_levels HInv v. }
   { rew_listx~. }
-  { intros x Hx. rew_listx in Hx. destruct Hx as [->|?]; [|false].
-    apply refl_rtclosure. }
+  { rew_listx. splits~. apply refl_rtclosure. }
   { intros. false~. }
   { intros x y ? ? ?. false~. }
   intros M' (Hmarked & Hw_nomark & Hres). xmatch.
@@ -834,24 +902,163 @@ Proof.
   eauto using finite_incl, comprehension_incl, finite_graph.
 Qed.
 
+Definition pseudotopo L : binary node :=
+  fun x y => L x <= L y.
+
+Definition pseudotopo_edge G L : binary node :=
+  inter (has_edge G) (pseudotopo L).
+
+Definition notin (l: list node): binary node :=
+  fun x y => ~ mem x l /\ ~ mem y l.
+
+Definition pseudotopo_edge_notin G L l : binary node :=
+  inter (pseudotopo_edge G L) (notin l).
+
+Definition edge_notin G l : binary node :=
+  inter (has_edge G) (notin l).
+
+Hint Unfold
+  pseudotopo pseudotopo_edge notin
+  pseudotopo_edge_notin
+  edge_notin : rel_crush.
+
+Lemma edge_notin_nil G : edge_notin G nil = has_edge G.
+Proof.
+  extens. intros. autounfold with rel_crush. rew_listx. tauto.
+Qed.
+
+Lemma pseudotopo_edge_notin_nil G L :
+  pseudotopo_edge_notin G L nil = pseudotopo_edge G L.
+Proof.
+  extens. intros. repeat autounfold with rel_crush. rew_listx. tauto.
+Qed.
+
+(* Lemma pseudotopo_edge_has_edge G L : *)
+(*   rel_incl (pseudotopo_edge G L) (has_edge G). *)
+(* Proof. rel_crush. Qed. *)
+
+(* Hint Resolve pseudotopo_edge_has_edge. *)
+
+Tactic Notation "on" constr(H) tactic(tac) :=
+  tac H.
+
+(* Workaround: coq-label does not seem to work as-is with clear *)
+Tactic Notation "clear" constr(H) :=
+  clear H.
+
+Lemma edge_in_nodes_l : forall G x y, has_edge G x y -> x \in nodes G.
+Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
+
+Lemma edge_in_nodes_r : forall G x y, has_edge G x y -> y \in nodes G.
+Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
+
+Hint Resolve edge_in_nodes_l edge_in_nodes_r.
+
+Definition nodes_stack_measure : (nat * int) -> nat :=
+  fun '(nodes_below, stack_len) =>
+    Z.to_nat (nodes_below + stack_len).
+
+(* Ad-hoc Helper *)
+Ltac nodes_stack_measure :=
+  unfold measure, nodes_stack_measure;
+  rew_list; autorewrite with rew_nat_comp; (* ... *)
+  apply~ Z2Nat.inj_lt.
+
 Definition visit_forward_spec :
-  forall g G L M I E (new_level: int) (visited_backward: mark) (stack: list node),
+  forall g G L M I E,
+  forall (new_level: int) (visited_backward: mark) (stack: list node),
+  Forall (fun x => x \in nodes G) stack ->
+  Forall (fun x => L x = new_level) stack ->
+  (forall_ x y \in nodes G,
+    reachable (edge_notin G stack) x y ->
+    reachable (pseudotopo_edge_notin G L stack) x y) ->
   app visit_forward [g new_level visited_backward stack]
     PRE (g ~> GraphImpl G L M I E)
     POST (fun (res: forward_traversal_result_) =>
-      Hexists L' I',
-        g ~> GraphImpl G L' M I' E
-    ).
+      Hexists L' I', g ~> GraphImpl G L' M I' E \*
+      \[ match res with
+        | F_FoundPath => True
+        | F_Done =>
+          (forall x, L x <= L' x) /\
+          (forall_ x y \in nodes G,
+           reachable (has_edge G) x y ->
+           reachable (pseudotopo_edge G L') x y)
+        end ]).
 Proof.
   introv. sets_eq p: (card (nodes_below G L new_level), length stack).
-  gen L M I stack. induction_wf IH: (lexico2 Peano.lt (downto 0)) p.
+  gen L M I stack. induction_wf IH: (measure nodes_stack_measure) p.
   introv ?.
-  subst p.
-Admitted.
+  subst p. xcf.
+  xmatch_no_intros.
+  { (* the stack is empty, we are done. *)
+    intros ->. xret~. hsimpl. splits~.
+    (* The post-condition is the consequence of the hypothesis on path, with an
+       empty stack. *)
+    intros x y; intros.
+    forwards~: (\< forall_ _ _ \in nodes G, _ \>) x y;
+      rewrite edge_notin_nil, pseudotopo_edge_notin_nil in *;
+      applys~ covariant_rtclosure; apply refl_rel_incl'.
+      (* TODO: reflexive instance? *)
+  }
+  fold node in *. (* ?? *)
+  xcleanpat. intros x stack' ->.
+  rewrite Forall_cons_eq in *. unpack.
+  xapps~. xapps~. xif as Is_marked. { xret~. }
+  xapp~ as ys. intros [ys_nodup Hys].
+
+  xfun as foldf. xlet as stack''.
+
+  (* Loop invariant for fold *)
+  xapp ys (fun (visited: list node) (acc: list node) =>
+    Hexists L' I', g ~> GraphImpl G L' M I' E \*
+    \[ (L', acc) =
+       LibList.fold_left (fun y '(L', acc) =>
+         If L' y < new_level then
+           (fupdate L' y new_level, y :: acc)
+         else
+           (L', acc)
+       ) (L, stack') visited
+    ]
+  ).
+  { exact nil. }
+
+  (* Body of the loop *)
+  { clear IH. unfold cca_normal.
+    intros y ys' acc [n Hys']. xpull; intros L' I'; intros.
+    on (\< (_,_) = _ \>) (fun H => rewrite fold_left_last, <-H; clear H).
+
+    (* TODO: move into separate lemmas? *)
+    assert (has_edge G x y).
+    { assert (mem y ys).
+      { eapply mem_take. rewrite <-Hys'. rew_listx~. }
+      rewrite <-in_set_st_eq. rewrite mem_to_set, Hys in *. assumption. }
+
+    xapp. clear dependent foldf. xapps~. xrets.
+    xif. { xapps~. xrets~. case_if~. false~. }
+    xif; swap 1 2. { xrets. case_if~. }
+    xapps~. xapps~. xrets. case_if~.
+  }
+
+  (* Loop precondition *)
+  { rew_listx~. }
+
+  (* The rest of the program *)
+  clear dependent foldf.
+  xpull; intros res L' I'; intros; unpack; subst. xapp~; clear IH.
+  { nodes_stack_measure. admit. (* ok *) }
+  { admit. (* ok *) }
+  { admit. (* ok *) }
+  { admit. (* should be ok-hard *) }
+
+  intro res. hpull as L'' I''. intros. destruct~ res; hsimpl~.
+  unpack. splits~. intros. rewrite <-(\<< _ <= _ \>>).
+  admit. (* ok *)
+Qed.
 
 Definition forward_traversal_spec :
   forall g G L M E (w: node) (new_w_level: int) (visited_backward: mark),
   w \in nodes G ->
+  L w < new_w_level ->
   app forward_traversal [g w new_w_level visited_backward]
     PRE (g ~> Graph G L M E)
     POST (fun (res: forward_traversal_result_) =>
@@ -861,11 +1068,31 @@ Definition forward_traversal_spec :
       end).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
-  xapp~. xapp~. xapp_spec visit_forward_spec.
-  intros res. hpull as L' I'.
-  destruct res.
+  xapp~. xapp~.
+  xapp_spec visit_forward_spec.
+  { rew_listx~. }
+  { rew_listx~. splits~. rewrite~ fupdate_same. }
+  { intros x y; intros. admit.
+    (* Should be ok-hard; "by induction" from Inv_levels *)
+  }
+
+  intros res. hpull as L' I'. intros. destruct res; unpack.
   { hsimpl. }
-  { xclose g.
-    admit.
-    hsimpl. }
+  { xclose~ g.
+    (* Prove [Inv] on the updated graph. *)
+    constructors.
+    { applys~ Inv_acyclic. }
+    { (* the pseudotopological ordering has been restored *)
+      intros x y; intros.
+      forwards~: (\<< reachable _ _ _ \>>) x y. constructor~.
+      admit. (* ok by induction on [reachable pseudotopo x y] *) }
+    { (* levels can only increase so they are still bigger than 1 *)
+      intros. rewrite <-(\<< _ <= _ \>>).
+      rewrite fupdate_eq; case_if.
+      - rewrites~ (>> Inv_levels w).
+      - applys~ Inv_levels. }
+    { (* incoming edges are valid *)
+      admit. (* TODO *) }
+    { applys~ Inv_entries_domain. }
+    { applys~ Inv_entries_inj. } }
 Qed.

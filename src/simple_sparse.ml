@@ -59,9 +59,19 @@ module ETbl = struct
     in
     loop !r
 
-  let fold (f: Entry.t -> 'a -> 'acc -> 'acc) (r: 'a t) (acc: 'acc): 'acc =
-    List.fold_left (fun acc (k, v) -> f k v acc) acc !r
+  (* let fold (f: Entry.t -> 'a -> 'acc -> 'acc) (r: 'a t) (acc: 'acc): 'acc = *)
+  (*   List.fold_left (fun acc (k, v) -> f k v acc) acc !r *)
+
+  let sort_uniq _ = failwith "dummy"
+
+  let keys (r: 'a t): Entry.t list =
+    sort_uniq (List.map fst !r)
 end
+
+(* Simple wrapper to accomodate the order of arguments required by the generic
+   [Fold] spec defined in CFIteration.v *)
+let fold_left f l acc =
+  List.fold_left (fun acc x -> f x acc) acc l
 
 (******************************************************************************)
 (* The graph structure.
@@ -157,7 +167,7 @@ let get_mark (g: graph) (n: node): mark = ETbl.get g.mark n
 let set_mark (g: graph) (n: node) (m: mark) = ETbl.set g.mark n m
 let get_level (g: graph) (n: node): int = ETbl.get g.level n
 let set_level (g: graph) (n: node) (l: int) = ETbl.set g.level n l
-let incoming (g: graph) (n: node): Entry.t list = ETbl.get g.incoming n
+let incoming (g: graph) (n: node): node list = ETbl.get g.incoming n
 let clear_incoming (g: graph) (n: node) = ETbl.set g.incoming n []
 let add_incoming (g: graph) (n: node) (x: node) =
   ETbl.set g.incoming n (x :: (incoming g n))
@@ -171,8 +181,16 @@ let set_incoming_singleton (g: graph) (n: node) (x: node) =
 (*     (n1, n2) :: acc *)
 (*   ) outgoing [] *)
 
-let fold_outgoing (g: graph) (x: node) (acc: 'a) (f: node -> 'a -> 'a): 'a =
-  ETbl.fold (fun (y: node) () acc -> f y acc) (ETbl.get g.outgoing x) acc
+(* let fold_outgoing (g: graph) (x: node) (acc: 'a) (f: node -> 'a -> 'a): 'a =
+ *   ETbl.fold (fun (y: node) () acc -> f y acc) (ETbl.get g.outgoing x) acc *)
+
+(* "Unconventional" order of arguments, to match the generic Fold
+   specification defined in CFIteration *)
+(* let fold_outgoing (f: node -> 'a -> 'a) ((g, x): graph * node) (acc: 'a) : 'a = *)
+(*   ETbl.fold (fun (y: node) () acc -> f y acc) (ETbl.get g.outgoing x) acc *)
+
+let outgoing (g: graph) (x: node): node list =
+  ETbl.keys (ETbl.get g.outgoing x)
 
 (* This is "unsafe" since it does not check for cycles: this is the whole point
    of the whole algorithm, which implements [add_edge]. *)
@@ -214,7 +232,8 @@ module type Graph = sig
 
   val node_of_entry : graph -> Entry.t -> node
   (* val outgoing_edges : graph -> node -> (node * node) list *)
-  val fold_outgoing : graph -> (node -> 'acc -> 'acc) -> node -> 'acc -> 'acc
+  (* val fold_outgoing : (node -> 'acc -> 'acc) -> graph * node -> 'acc -> 'acc *)
+  val outgoing : graph -> node -> node list
 
   val unsafe_add_edge : graph -> node -> node -> unit
   val check_edge : graph -> node -> node -> bool
@@ -337,7 +356,7 @@ let rec visit_forward
     if mark_eq visited_backward (get_mark g x) then
         F_FoundPath
     else begin
-      let stack'' = fold_outgoing g x stack' (fun y stack ->
+      let stack'' = fold_left (fun y stack ->
         let y_level = get_level g y in
         if y_level = new_level then begin
           add_incoming g y x;
@@ -348,7 +367,7 @@ let rec visit_forward
           y :: stack
         end else begin
           stack
-        end)
+        end) (outgoing g x) stack'
       in
       visit_forward g new_level visited_backward stack''
     end
