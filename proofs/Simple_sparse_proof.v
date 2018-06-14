@@ -432,11 +432,10 @@ Opaque GraphImpl.
 Import TLC.LibRelation.
 Local Notation reachable := rtclosure.
 
-(* todo: renommer en incoming_at_level ou incomingl ou incoming_lev... *)
-Definition incoming_edge G L : binary node :=
-  fun x y => has_edge G y x /\ L x = L y.
+Definition incoming_level G L : binary node :=
+  fun x y => has_edge G y x /\ L y = L x.
 
-Hint Unfold incoming_edge : rel_crush.
+Hint Unfold incoming_level : rel_crush.
 
 (* todo: dans TLCBuffer: injective sur les map *)
 
@@ -457,7 +456,7 @@ Record Inv G L I E : Prop := {
     forall x, 1 <= L x;
   Inv_incoming :
     forall x y,
-    y \in I x <-> incoming_edge G L x y;
+    x \in I y <-> incoming_level G L y x;
   Inv_entries_domain :
     dom E = nodes G;
   Inv_entries_inj :
@@ -473,12 +472,20 @@ Record Inv G L I E : Prop := {
 (* Definition incoming G L (y: node): set node := *)
 (*   \set{ x | has_edge G x y /\ L x = L y }. *)
 
+Lemma Inv_incoming_extens : forall G L I E x y,
+  Inv G L I E ->
+  y \in I x ->
+  incoming_level G L x y.
+Proof.
+  intros. rewrites~ <-(>> Inv_incoming).
+Qed.
+
 Lemma Inv_incoming_in_dom : forall G L I E x,
   Inv G L I E ->
   foreach (fun y => y \in nodes G) (I x).
 Proof.
   introv HInv. intros y Hy.
-  forwards: Inv_incoming HInv x y.
+  rewrites~ Inv_incoming in Hy.
   forwards: edges_in_nodes y x;
   repeat (match goal with H: _ |- _ => eapply H end; eauto).
 Qed.
@@ -623,10 +630,10 @@ Ltac fuel_stack_measure :=
   apply~ Z2Nat.inj_lt.
 
 Definition incoming_marked G L M m : binary node :=
-  inter (incoming_edge G L) (marked M m).
+  inter (incoming_level G L) (marked M m).
 
 Definition incoming_src_marked G L M m : binary node :=
-  inter (incoming_edge G L) (src_marked M m).
+  inter (incoming_level G L) (src_marked M m).
 
 Hint Unfold incoming_marked incoming_src_marked : rel_crush.
 
@@ -660,7 +667,7 @@ Proof.
 Admitted.
 
 Lemma reachable_incoming_level : forall G L x y,
-  reachable (incoming_edge G L) x y ->
+  reachable (incoming_level G L) x y ->
   L x = L y.
 Admitted.
 
@@ -687,7 +694,7 @@ Lemma visit_backward_spec :
     (forall x y,
         0 <= fuel ->
         M x = m ->
-        (incoming_edge G L) x y ->
+        (incoming_level G L) x y ->
         mem y stack \/ M y = m) ->
     (mem root stack \/ M root = m) ->
     M target <> m ->
@@ -702,7 +709,7 @@ Lemma visit_backward_spec :
              | VB_Found =>
                reachable (incoming_src_marked G L M' m) root target
              | VB_Complete =>
-               forall x, reachable (incoming_edge G L) root x -> M' x = m
+               forall x, reachable (incoming_level G L) root x -> M' x = m
              | VB_Timeout =>
                True
              end
@@ -718,7 +725,7 @@ Proof.
   { clear IH.
     intros ->. xrets. xif. xrets~. xrets~.
     intros. splits~. intros.
-    pose proof (@rtclosure_ind_r _ (incoming_edge G L) (fun x y => M x = m -> M y = m))
+    pose proof (@rtclosure_ind_r _ (incoming_level G L) (fun x y => M x = m -> M y = m))
       as HInd.
     apply HInd with (x := root); auto.
     { introv ? HH ? ?. specializes HH; auto.
@@ -760,7 +767,7 @@ Proof.
             rewrite Forall_eq_forall_mem; intros z Hz.
             apply rtclosure_r with x. { applys~ covariant_rtclosure. }
             unfold incoming_src_marked, inter, reverse, src_marked.
-            splits; auto using fupdate_same. applys~ Inv_incoming.
+            splits; auto using fupdate_same. applys~ Inv_incoming_extens.
             forwards~: mem_take. rewrite <-Hincoming. rewrites~ <-mem_to_set. }
           { (* ...and also still true for stack' *)
             applys~ Forall_pred_incl. forwards~: covariant_rtclosure. } }
@@ -778,7 +785,7 @@ Proof.
           tests: (z = x).
           { left. destruct push_post as (?&HH&->&?). rew_listx. left.
             rewrite take_ge; swap 1 2. { case_if~. forwards~: HH. }
-            rewrite mem_to_set. rewrite Hincoming. rewrite~ Inv_incoming. }
+            rewrite mem_to_set. rewrite Hincoming. rewrites~ (>>Inv_incoming). }
 
           tests: (y = x).
           { right. rewrite~ fupdate_same. }
@@ -812,7 +819,7 @@ Lemma reachable_same_level : forall G L I E,
   forall x y,
   reachable (has_edge G) x y ->
   L x = L y ->
-  reachable (incoming_edge G L) y x.
+  reachable (incoming_level G L) y x.
 Proof.
   intros G L I E HInv x0 y0 ? ?.
   (* todo: induction using rtclosure_ind_l. pour nommer: pose mark/gen until mark *)
@@ -821,14 +828,14 @@ Proof.
           _ (reverse (has_edge G))
           (fun x y =>
              L x = L y ->
-             rtclosure (incoming_edge G L) x y)).
+             rtclosure (incoming_level G L) x y)).
   { intros. apply rtclosure_refl. }
   { intros y x z Hedge_xy Hreachable_yz Hreachable_yz_level Hlevel_xz.
     assert (L y = L x).
     { forwards~: Inv_pseudotopo Hedge_xy.
       rewrite <-rtclosure_reverse in Hreachable_yz.
       forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
-    applys~ rtclosure_l y. unfolds~ incoming_edge. }
+    applys~ rtclosure_l y. unfolds~ incoming_level. }
 
   { rewrite <-rtclosure_reverse. eassumption. }
   { auto. }
@@ -1297,16 +1304,25 @@ Definition visit_forward_spec :
   forall g G L M I E,
   forall (new_level: int) (visited_backward: mark) (stack: list node),
   acyclic G ->
+  noduplicates stack ->
   Forall (fun x => x \in nodes G) stack ->
   Forall (fun x => L x = new_level) stack ->
   (forall x y,
     has_edge G x y ->
     ~ mem x stack ->
     L x <= L y) ->
+  (forall x y, y \in I x -> has_edge G y x) ->
   (forall x y,
-    x \in I y <->
-    has_edge G x y /\
-    (If mem x stack /\ L y <= new_level then x \in I y else L x = L y )) ->
+     has_edge G x y ->
+     If L x = new_level /\ L y < new_level then
+       mem x stack
+     else If L x = new_level /\ L y = new_level then
+       (x \in I y <-> ~ mem x stack)
+     else If L x <> new_level \/ L y > new_level then
+       (x \in I y <-> L x = L y)
+     else
+       False) ->
+
   app visit_forward [g new_level visited_backward stack]
     PRE (g ~> GraphImpl G L M I E)
     POST (fun (res: forward_traversal_result_) =>
@@ -1321,20 +1337,25 @@ Definition visit_forward_spec :
               L' x <= L' y) /\
              (* todo: définition auxiliaire pour Inv_pseudotopo *)
            (forall x y,
-             y \in I' x <-> incoming_edge G L' x y)
+            x \in I' y <-> incoming_level G L' y x)
          end ]).
 Proof.
   introv. sets_eq p: (card (nodes_below G L new_level), length stack).
-  gen L M I stack. induction_wf IH: (measure nodes_stack_measure) p.
+  gen L M I stack. induction_wf IH: (measure nodes_stack_measure) p; hide IH.
   introv ?.
   subst p. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xret~. hsimpl. splits~.
     { intros. applys~ (\<< L _ <= L _ \>>). rew_listx~. }
-    (* { intros. applys~ (\<< _ <-> _ \>>). rew_listx~. } *)
-    { intros. rewrites (\<< _ <-> _ \>>). rew_listx~. case_if; [now false|].
-      rew_logic in *. unfold incoming_edge. splits; intros; unpack; splits~. }
+    { intros.
+      on (\<< If _ then _ else _ \>>) (fun H => specializes H x y).
+      splits; intros.
+      { asserts~: (has_edge G x y).
+        splits~. case_if~. rewrite mem_nil_eq in *. tauto.
+        case_if~. case_if~. tauto. }
+      { unfold incoming_level in *. unpack. rewrite mem_nil_eq in *.
+        case_if~. case_if~. tauto. case_if~. tauto. } }
   }
   fold node in *. (* ?? *)
   xcleanpat. intros x stack' ->.
@@ -1361,18 +1382,7 @@ Proof.
        acc = updateStack visited new_level L stack' /\
        (card (nodes_below G L' new_level) + length acc <=
         card (nodes_below G L new_level) + length stack') /\
-       (forall x' y',
-         x' \in I' y'
-           <->
-         (has_edge G x' y' /\
-          If L' y' <= new_level then
-            (If mem x' acc \/ x' = x then
-               x' \in I' y'
-             else
-               L' x' = L' y')
-          else
-            L' x' = L' y'
-          ))
+       (forall x' y', y' \in I' x' -> has_edge G y' x')
     ]
   ). exact nil.
 
@@ -1396,14 +1406,8 @@ Proof.
       rewrite~ updateStack_last_same.
       rewrite~ updateI_last_upd_samelevel.
        xapps~. xrets. splits~.
-       intros x' y'. unfold fupdate_add. rewrite fupdate_eq.
-       case_if~. subst y'. rew_set.
-       tests: (x' = x).
-       - assert ((x = x) = True) as -> by auto. rew_logic. splits~. intros _. splits~.
-         repeat case_if~. false~. false. rewrites~ updateL_same in *.
-       - assert ((x' = x) = False) as -> by auto. rew_logic. rewrite H12.
-         assert ((x' = x) = False) as -> by auto. rew_logic. tauto.
-    }
+       intros x' y'. unfold fupdate_add. rewrite fupdate_eq. case_if~. subst x'.
+       rew_set. intros; branches; substs~. }
     xif; swap 1 2.
     { rewrite~ updateL_last_same.
       rewrite~ updateStack_last_same.
@@ -1444,42 +1448,15 @@ Proof.
       (* { applys finite_of_list_covers ys'. intros ?. rew_set. tauto. } *)
 
       admit.
-    (* - intros x' y'. intros. *)
-    (*   on (\< ~ mem x' _ \>) (fun H => rew_listx in H; rew_logic in H; destruct H). *)
 
-      - intros x' y'.
-        tests: (y = y').
-        { rewrite !fupdate_same. rew_set.
-          tests: (x' = x).
-          { assert ((x = x) = True) as -> by auto. rew_logic. case_if~; [| false; math].
-            splits~; intros _. case_if~. false~. }
-          { assert ((x' = x) = False) as -> by auto. rew_logic. case_if~; [| false; math].
-            splits; [ intros; now false |]. rew_listx. intros; unpack.
-            case_if~. rew_logic in *. unpack.
-            rewrite fupdate_eq in *. case_if~.
-            admit. } }
-
-        { repeat rewrites~ (>> fupdate_neq y y').
-          rewrite H12. rew_listx.
-          tests: (x' = y).
-          { assert ((y = y) = True) as -> by auto. rew_logic.
-            apply and_iff_compat_l. rewrite !fupdate_same.
-            repeat cases_if; try tauto.
-            - rew_logic in *. unpack.
-              admit.
-
-            - admit. }
-
-          admit.
-
-        }
+    - intros x' y'.
+      rewrite fupdate_eq. case_if~. subst x'. rew_set. intros ->. auto.
   }
 
   (* Loop precondition *)
   { clear IH. clear dependent foldf.
-    rewrite updateL_nil. rewrite updateI_nil. splits~.
+    rewrite updateL_nil. splits~.
     - intros. applys~ (\<< L _ <= L _ \>>). rew_listx. tauto.
-    - intros. rewrite (\<< _ <-> _ \>>). rew_listx. repeat case_if; tauto.
   }
 
   (* The end of the program *)
@@ -1488,6 +1465,15 @@ Proof.
   (* Terminal recursive call: prove the recursive invariants *)
   xapp~; clear IH.
   { nodes_stack_measure. }
+  { subst stack''. unfold updateStack.
+    on (\< noduplicates (_ :: stack') \>) (fun H => inversion H). subst.
+    apply~ noduplicates_app.
+    { assert (HH: forall A (L: list A), noduplicates L -> noduplicates (rev L)) by admit.
+      apply HH. clear HH.
+      apply~ noduplicates_filter. }
+    intros x'. rew_listx. intros; unpack.
+    on (\< Forall (fun x' => L x' = L x) stack' \>) (fun H => forwards~: Forall_mem_inv H).
+  }
   { intros x' y'. intros.
     tests: (x' <> x). now auto.
     assert (~ mem x ys).
@@ -1499,51 +1485,121 @@ Proof.
       { rewrite mem_to_set. rewrite Hys. rewrite~ out_edges_has_edge. }
       rewrite updateL_eq. case_if~. }
     rewrite updateL_eq. case_if~. }
-  { intros x' y'.
-    tests: (x' <> x).
-    { rewrite (\<< _ \in updateI _ _ _ _ _ _ <-> _ \>>). repeat case_if; tauto. }
-    assert (~ mem x ys).
-    { intro. eapply (\< acyclic _ \>) with x. constructor.
-      rewrite~ <-out_edges_has_edge. rewrite <-Hys. rewrite~ <-mem_to_set. }
-    rewrites~ (>> updateL_same x).
-    split; intros.
-    { tests: (mem y' ys).
-      { assert (has_edge G x y') by admit. splits~;[]. case_if~;[].
-        tests: (L y' < new_level).
-        { rewrite updateL_eq in *. case_if~;[]. tauto. }
-        tests: (L y' = new_level).
-        { rewrite updateL_eq in *. case_if~. }
-        assert (L y' > new_level) by math.
-        rewrite H12 in H13. unpack.
-        rewrite updateL_eq in *. case_if~;[]. case_if~. rew_logic in *.
-        rewrite updateL_eq in *. case_if~. }
 
-      { rewrite H12 in H13. unpack. splits~.
-        rewrites~ updateI_same in *. rewrites~ updateL_same in *.
-        rewrite updateL_eq in *. repeat case_if~; try tauto. rew_logic in *.
-        repeat branches; try tauto.
+  { assert (Hpreviouscase: forall x0 y : node,
+               has_edge G x0 y ->
+               ~ mem x0 stack'' -> updateL ys new_level L x0 <= updateL ys new_level L y)
+           by admit.
 
-        assert (HHH:
-        forall x0 y : node,
-          has_edge G x0 y ->
-          ~ mem x0 stack'' -> updateL ys new_level L x0 <= updateL ys new_level L y) by admit.
+    intros x' y'; intros.
+    on (\<< If _ then _ else _ \>>)
+       (fun H => specializes H x' y' __; rename H into Hlevels).
+    rew_listx in Hlevels.
+    case_if; unpack.
+    { (* L' x' = new_level /\ L' y' < new_level -> mem x' stack'' *)
+      absurds. intro. forwards~: Hpreviouscase. }
 
-        forwards~: HHH x y'. rewrites~ updateL_same in *. rewrites~ updateL_same in *.
-      }
-    }
-    { unpack. case_if~; [].
-      tests: (L y' < new_level).
-      { rewrite updateL_eq in *. case_if~; unpack; [| math]. (* bleh *)
-        rewrites~ updateI_eq. case_if~. rew_set. tauto. case_if~. rew_set. tauto. }
-      tests: (L y' = new_level).
-      { rewrite updateL_eq in *. case_if~; unpack; [math|]. rew_logic in *.
+    rew_logic in C. case_if; unpack.
+    { (* L' x' = new_level /\ L' y' = new_level *)
+      clear C.
+      repeat case_if in Hlevels; unpack.
+      { (* L x' = new_level /\ L y' < new_level *)
         assert (mem y' ys).
-        { rewrite mem_to_set. rewrite Hys. rewrite~ out_edges_has_edge. }
-        branches; [|now false~].
-        rewrites~ updateI_eq. case_if~. rew_set. tauto. }
-      assert (L y' > new_level) by math.
-      rewrite updateL_eq in *. case_if~; unpack. math.
-    }
+        { on (\< updateL _ _ _ y' = _ \>) (fun H => rewrite updateL_eq in H).
+          case_if~; [| now false~]; unpack. auto. }
+        rewrite~ updateI_eq. case_if; [ now false~ |]. case_if. rew_set.
+
+        subst stack''. unfold updateStack. rew_listx. rew_logic.
+        split; [| tauto]; intros ->. splits~. clears Hlevels C C0.
+        intro. on (\< noduplicates (x :: stack') \>) (fun H => inversion~ H). }
+
+      { (* L x' = new_level /\ L y' = new_level *)
+        clear C. rew_logic in Hlevels.
+        tests: (mem y' ys).
+        { rewrite~ updateI_eq. case_if~. rew_set.
+          subst stack''. unfold updateStack. rew_listx. rew_logic.
+          on (\< noduplicates (x :: stack') \>) (fun H => inversion H). subst.
+          split.
+          { intros [|]. splits~. tauto. splits~. subst x'. tauto. }
+          { intros; unpack. rewrite Hlevels. tests~: (x' = x). } }
+
+        { rewrite~ updateI_same. rewrite Hlevels.
+          subst stack''. unfold updateStack. rew_listx. rew_logic.
+          splits; intros; unpack; [ now autos~ |]. splits~. intros ->.
+          assert (mem y' ys) by admit. false. }
+      }
+
+      { (* L x' <> new_level \/ L y' > new_level *)
+        clears C C0.
+        branches; swap 1 2.
+        { false. on (\< updateL _ _ _ y' = _ \>) (fun H => rewrite updateL_eq in H).
+          case_if~. }
+        assert (L x' < new_level).
+        { on (\< updateL _ _ _ x' = _ \>) (fun H => rewrite updateL_eq in H).
+          case_if~. }
+        assert (mem x' ys).
+        { on (\< updateL _ _ _ x' = _ \>) (fun H => rewrite updateL_eq in H).
+          case_if~; unpack; auto. }
+        subst stack''. unfold updateStack. rew_listx. rew_logic.
+        assert ((~ L x' < new_level) = False) as -> by (extens; tauto). rew_logic.
+        assert ((~ mem x' ys) = False) as -> by (extens; tauto). rew_logic.
+        rewrite <-Logic.neg_false.
+        tests: (mem y' ys).
+        { rewrite~ updateI_eq. case_if.
+          { rew_set. rew_logic. rewrite Hlevels. splits~. tests~: (x' = x). }
+          { case_if. { rew_set. tests~: (x' = x). } { rewrite Hlevels. math. } } }
+        { rewrite~ updateI_same. rewrite Hlevels.
+          on (\< updateL _ _ _ y' = _ \>) (fun H => rewrite updateL_eq in H).
+          case_if; unpack; [false|math]. } } }
+
+    rew_logic in C0. case_if.
+    { (* L' x' <> new_level \/ L' y' > new_level *)
+      clears C C0.
+      repeat case_if in Hlevels; unpack.
+      { (* L x' = new_level /\ L y' < new_level *)
+        branches.
+        { false. on (\< updateL _ _ _ x' <> _ \>) (fun H => rewrite updateL_eq in H).
+          case_if~. }
+        false.
+        on (\< updateL _ _ _ y' > _ \>) (fun H => rewrite updateL_eq in H).
+        case_if~. }
+
+      { (* L x' = new_level /\ L y' = new_level *)
+        clear C.
+        branches.
+        { false. on (\< updateL _ _ _ x' <> _ \>) (fun H => rewrite updateL_eq in H).
+          case_if~. }
+        false.
+        on (\< updateL _ _ _ y' > _ \>) (fun H => rewrite updateL_eq in H).
+        case_if~. }
+
+      { (* L x' <> new_level \/ L y' > new_level *)
+        clears C C0.
+
+        tests: (mem y' ys).
+        { rewrite~ updateI_eq. case_if.
+          { rew_set. rewrite Hlevels. rewrite !updateL_eq.
+            rewrite !updateL_eq in C1.
+            branches; branches; split; intros; repeat case_if~.
+            rew_logic in *. branches; branches; now false~. }
+          { case_if.
+            { rew_set. rewrite !updateL_eq. rewrite !updateL_eq in C1.
+              repeat branches; split; intros; repeat case_if~;
+              rew_logic in *; unpack; repeat branches; now false~. }
+            { rewrite Hlevels. clear Hlevels.
+              rewrite !updateL_eq. rewrite !updateL_eq in C1.
+              repeat branches; split; intros; repeat case_if~;
+              rew_logic in *; unpack; repeat branches; now false~. }
+          }
+        }
+
+        { rewrite~ updateI_same. rewrite Hlevels. clear Hlevels.
+          rewrite updateL_same with (x := y'); auto.
+          rewrite !updateL_eq in C1. rewrite updateL_eq.
+           branches; branches; split; intros; repeat case_if~; case_if~. } } }
+
+    { rew_logic in C1. (* ?? *) unpack.
+      repeat ((branches; try now false); []). math. }
   }
   hpull as L'' I''. intros; unpack. hsimpl. splits~.
   intro z. rewrite <-(\<< _ <= L'' _ \>>).
@@ -1566,21 +1622,22 @@ Proof.
   xapp~. xapp~.
   xapp_spec visit_forward_spec.
   { applys~ Inv_acyclic. }
+  { constructor. rew_listx~. constructor. }
   { rew_listx~. }
   { rew_listx~. splits~. rewrite~ fupdate_same. }
   { intros x y; intros.
     on (\< ~ mem _ _ \>) (fun H => rew_listx in H; rew_logic in H).
     fupdate_case. forwards~: Inv_pseudotopo. fupdate_case. substs~. }
-  { intros x y. splits; intros.
-    - assert (Hxy: x \in I y).
-      { rewrite fupdate_eq in *. case_if~. }
-      rewrites~ Inv_incoming in Hxy. unfold incoming_edge in Hxy; unpack.
-      splits~. rew_listx. case_if~. rew_logic in *. rewrite !fupdate_eq. repeat case_if~.
-      subst. rewrite fupdate_eq in *. case_if~.
-    - unpack. rew_listx in *. case_if~; rew_logic in *.
-      rewrite !fupdate_eq in *. repeat case_if~; subst; rew_set.
-      + forwards~: Inv_pseudotopo. math.
-      + rewrites~ Inv_incoming. unfolds~ incoming_edge. }
+  { intros x y. rewrite fupdate_eq. case_if.
+    - rew_set; tauto.
+    - intros. rewrites~ Inv_incoming in *. unfolds incoming_level. tauto. }
+  { intros x y ?. rew_listx. rew_logic. rewrite !fupdate_eq.
+    forwards~: Inv_pseudotopo x y.
+    asserts HI: (x \in I y <-> L x = L y).
+    { rewrites~ Inv_incoming. unfold incoming_level. tauto. }
+    repeat case_if; rewrite ?HI in *; rew_logic in *; unpack; repeat branches; subst;
+      first [ now auto | math ].
+  }
 
   intros res. hpull as L' I'. intros. destruct res; unpack.
   { hsimpl. }
