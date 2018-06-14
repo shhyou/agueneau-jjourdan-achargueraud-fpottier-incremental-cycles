@@ -454,59 +454,6 @@ Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
 
 Hint Resolve edge_in_nodes_l edge_in_nodes_r.
 
-Ltac exploit H :=
-  match goal with HH : _ |- _ => forwards: HH H end.
-
-Ltac specw x :=
-  match goal with HH : _ |- _ => specializes HH x end.
-
-Definition diff {A B} (f g: A -> B) :=
-  \set{ a : A | f a <> g a }.
-
-Lemma diff_same : forall A B (f: A -> B),
-  diff f f = \{}.
-Proof.
-  intros. unfold diff. rew_set. intros. rew_set. tauto.
-Qed.
-
-Lemma diff_fupdate_r : forall A B (f: A -> B) a b,
-  diff f (fupdate f a b) = If f a = b then \{} else \{a}.
-Proof.
-  intros. unfold diff. rew_set. intros. rew_set.
-  rewrite fupdate_eq. repeat case_if~; subst; splits~; rew_set; tauto.
-Qed.
-
-Lemma diff_trans : forall A B (f g h: A -> B),
-  diff f h \c (diff f g \u diff g h).
-Proof.
-  intros. unfold diff. rew_set. intro. rew_set. intros.
-  tests C: (f x = g x); auto. rewrite C in *; auto.
-Qed.
-
-Lemma fupdate_f_same : forall A B (f: A -> B) a b,
-  f a = b ->
-  fupdate f a b = f.
-Proof.
-  introv H. extens. intro. rewrite fupdate_eq. case_if~; subst. auto.
-Qed.
-
-Lemma foreach_incl : forall A (s s': set A) P P',
-  s \c s' ->
-  pred_incl P' P ->
-  foreach P' s' ->
-  foreach P s.
-Proof.
-  introv Sub I H. intros ? ?. rew_set in Sub. applys~ I.
-Qed.
-
-Lemma foreach_incl' : forall A (s s': set A) P,
-  s \c s' ->
-  foreach P s' ->
-  foreach P s.
-Proof.
-  introv Sub H. intros ? ?. rew_set in Sub. applys~ H.
-Qed.
-
 Fixpoint fupdate_block A B (f: A -> B) (l: list A) (b: B) :=
   match l with
   | nil => f
