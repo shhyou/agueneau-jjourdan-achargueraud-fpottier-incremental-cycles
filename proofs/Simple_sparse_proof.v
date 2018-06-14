@@ -146,16 +146,6 @@ Qed.
 
 Hint Extern 1 (RegisterSpec push_with_fuel) => Provide push_with_fuel_spec.
 
-Definition fuel_stack_measure : (int * list node) -> nat :=
-  fun '(fuel, stack) =>
-    Z.to_nat (fuel + 1 + length stack).
-
-(* Ad-hoc Helper *)
-Ltac fuel_stack_measure :=
-  unfold measure, fuel_stack_measure;
-  rew_list; autorewrite with rew_nat_comp; (* ... *)
-  apply~ Z2Nat.inj_lt.
-
 Definition incoming_marked G L M m : binary node :=
   inter (incoming_level G L) (marked M m).
 
@@ -208,7 +198,6 @@ Ltac fupdate_case :=
 Ltac fupdate_case_in H :=
   rewrite fupdate_eq in H; case_if~.
 
-(* todo: utiliser downto au lieu de la mesure dans nat *)
 Lemma visit_backward_spec :
   forall (g: loc) G L M I E,
   forall (root target: node) (m: mark) (fuel: int) (stack: list node),
@@ -243,11 +232,11 @@ Lemma visit_backward_spec :
           ]
       ).
 Proof.
-  introv. sets_eq p: (fuel, stack). gen M fuel stack.
-  induction_wf IH: (measure fuel_stack_measure) p.
+  introv. sets_eq measure: (fuel + length stack). gen M fuel stack.
+  induction_wf IH: (downto (-1)) measure.
   introv ? Hfuel Htarget Hstack HInv Hstack_reachable Hmarked_reachable.
   introv Hmarked_next Hroot.
-  subst p.
+  subst measure.
   xcf. xmatch_no_intros.
   { clear IH.
     intros ->. xrets. xif. xrets~. xrets~.
@@ -269,7 +258,7 @@ Proof.
     { xrets~. }
     { xapps~. xapps. xif.
       { xapp~. (* Tail-recursive call *)
-        { fuel_stack_measure. }
+        { rew_list~. }
         { intros. forwards~ [|]: Hmarked_next. forwards~ [|]: mem_cons_inv.
           subst~. }
         { destruct Hroot as [Hroot|Hroot].
@@ -283,7 +272,7 @@ Proof.
         (* Tail-recursive call. *)
         xapp~; clear IH.
         { forwards~: push_with_fuel_item_conservation.
-          destruct push_post. fuel_stack_measure. }
+          destruct push_post. rew_list~. }
         { destruct~ push_post. }
         { destruct push_post as (_ & _ & -> & _). rew_listx. splits~.
           apply Forall_take. rewrite <-Forall_eq_foreach_to_set, Hincoming.
@@ -464,16 +453,6 @@ Lemma edge_in_nodes_r : forall G x y, has_edge G x y -> y \in nodes G.
 Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
 
 Hint Resolve edge_in_nodes_l edge_in_nodes_r.
-
-Definition nodes_stack_measure : (nat * int) -> nat :=
-  fun '(nodes_below, stack_len) =>
-    Z.to_nat (nodes_below + stack_len).
-
-(* Ad-hoc Helper *)
-Ltac nodes_stack_measure :=
-  unfold measure, nodes_stack_measure;
-  rew_list; autorewrite with rew_nat_comp; (* ... *)
-  apply~ Z2Nat.inj_lt.
 
 Ltac exploit H :=
   match goal with HH : _ |- _ => forwards: HH H end.
@@ -820,10 +799,9 @@ Definition visit_forward_spec :
             x \in I' y <-> incoming_level G L' y x)
          end ]).
 Proof.
-  introv. sets_eq p: (card (nodes_below G L new_level), length stack).
-  gen L M I stack. induction_wf IH: (measure nodes_stack_measure) p; hide IH.
-  introv ?.
-  subst p. xcf.
+  introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
+  gen L M I stack. induction_wf IH: (downto 0) measure; hide IH.
+  introv ?. subst measure. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xret~. hsimpl. splits~.
@@ -943,7 +921,7 @@ Proof.
   xpull; intros res I'; intros; unpack. subst res.
   (* Terminal recursive call: prove the recursive invariants *)
   xapp~; clear IH.
-  { nodes_stack_measure. }
+  { rew_list~. }
   { subst stack''. unfold updateStack.
     on (\< noduplicates (_ :: stack') \>) (fun H => inversion H). subst.
     apply~ noduplicates_app.
