@@ -791,12 +791,8 @@ Definition visit_forward_spec :
         match res with
          | F_FoundPath => True
          | F_Done =>
-           (forall x y,
-              has_edge G x y ->
-              L' x <= L' y) /\
-             (* todo: définition auxiliaire pour Inv_pseudotopo *)
-           (forall x y,
-            x \in I' y <-> incoming_level G L' y x)
+           levels_pseudotopo G L' /\
+           incoming_level_valid G L' I'
          end ]).
 Proof.
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).

@@ -28,18 +28,24 @@ Definition incoming_level G L : binary node :=
 
 Hint Unfold incoming_level : rel_crush.
 
+Definition levels_pseudotopo G L :=
+  forall x y,
+    has_edge G x y ->
+    L x <= L y.
+
+Definition incoming_level_valid G L I :=
+  forall x y,
+    x \in I y <-> incoming_level G L y x.
+
 Record Inv G L I E : Prop := {
   Inv_acyclic :
     acyclic G;
   Inv_pseudotopo :
-    forall x y,
-    has_edge G x y ->
-    L x <= L y;
+    levels_pseudotopo G L;
   Inv_levels :
     forall x, 1 <= L x;
   Inv_incoming :
-    forall x y,
-    x \in I y <-> incoming_level G L y x;
+    incoming_level_valid G L I;
   Inv_entries_domain :
     dom E = nodes G;
   Inv_entries_inj :
@@ -59,7 +65,7 @@ Lemma Inv_incoming_in_dom : forall G L I E x,
   foreach (fun y => y \in nodes G) (I x).
 Proof.
   introv HInv. intros y Hy.
-  rewrites~ Inv_incoming in Hy.
+  rewrites~ (>>Inv_incoming y x) in Hy.
   forwards: edges_in_nodes y x;
   repeat (match goal with H: _ |- _ => eapply H end; eauto).
 Qed.
@@ -70,5 +76,5 @@ Lemma Inv_pseudotopo_reachable : forall G L I E x y,
   L x <= L y.
 Proof.
   intros. applys~ rtclosure_ind_l (has_edge G) (fun x y => L x <= L y).
-  intros. forwards~: Inv_pseudotopo.
+  introv He. forwards~: Inv_pseudotopo He.
 Qed.
