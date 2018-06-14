@@ -913,14 +913,6 @@ Qed.
 
 Hint Extern 1 (RegisterSpec backward_traversal) => Provide backward_traversal_spec.
 
-Definition nodes_at G L (l: int): set node :=
-  \set{ x \in nodes G | L x = l }.
-
-Lemma finite_nodes_at : forall G L l, finite (nodes_at G L l).
-Proof.
-  eauto using finite_incl, comprehension_incl, finite_graph.
-Qed.
-
 Definition nodes_below G L (l: int): set node :=
   \set{ x \in nodes G | L x < l }.
 
@@ -928,44 +920,6 @@ Lemma finite_nodes_below : forall G L l, finite (nodes_below G L l).
 Proof.
   eauto using finite_incl, comprehension_incl, finite_graph.
 Qed.
-
-Definition pseudotopo L : binary node :=
-  fun x y => L x <= L y.
-
-Definition pseudotopo_edge G L : binary node :=
-  inter (has_edge G) (pseudotopo L).
-
-(* \notin existe déjà *)
-Definition notin (l: list node): binary node :=
-  fun x y => ~ mem x l /\ ~ mem y l.
-
-Definition pseudotopo_edge_notin G L l : binary node :=
-  inter (pseudotopo_edge G L) (notin l).
-
-Definition edge_notin G l : binary node :=
-  inter (has_edge G) (notin l).
-
-Hint Unfold
-  pseudotopo pseudotopo_edge notin
-  pseudotopo_edge_notin
-  edge_notin : rel_crush.
-
-Lemma edge_notin_nil G : edge_notin G nil = has_edge G.
-Proof.
-  extens. intros. repeat autounfold with rel_crush. rew_listx. tauto.
-Qed.
-
-Lemma pseudotopo_edge_notin_nil G L :
-  pseudotopo_edge_notin G L nil = pseudotopo_edge G L.
-Proof.
-  extens. intros. repeat autounfold with rel_crush. rew_listx. tauto.
-Qed.
-
-(* Lemma pseudotopo_edge_has_edge G L : *)
-(*   rel_incl (pseudotopo_edge G L) (has_edge G). *)
-(* Proof. rel_crush. Qed. *)
-
-(* Hint Resolve pseudotopo_edge_has_edge. *)
 
 Tactic Notation "on" constr(H) tactic(tac) :=
   tac H.
@@ -1044,20 +998,6 @@ Lemma foreach_incl' : forall A (s s': set A) P,
 Proof.
   introv Sub H. intros ? ?. rew_set in Sub. applys~ H.
 Qed.
-
-(* Lemma diff_fupdate_r' : forall A B (f g: A -> B) a b, *)
-(*   diff f (fupdate g a b) = If g a = b then diff f g else diff f g \u \{a}. *)
-(* Proof. *)
-(*   intros. case_if. *)
-(*   - rewrite~ fupdate_f_same. *)
-(*   - unfold diff. rew_set. intros. rew_set. *)
-(*     splits; intros. *)
-(*     + rewrite fupdate_eq in H. case_if~. *)
-(*     + rewrite fupdate_eq. case_if~. 2: destruct~ H. *)
-(*       destruct~ H. subst x. *)
-
-(*     rewrite fupdate_eq. repeat case_if~; subst; splits~; rew_set; intros; auto. *)
-(*   destruct H. *)
 
 Fixpoint fupdate_block A B (f: A -> B) (l: list A) (b: B) :=
   match l with
@@ -1291,15 +1231,6 @@ Lemma card_diff_incl' : forall A (s1 s2: set A),
   s2 \c s1 ->
   Z_of_nat (card (s1 \- s2)) = card s1 - card s2.
 Admitted.
-
-(* Lemma nodes_below_updateL : forall G L nodes l, *)
-(*   card (nodes_below G (updateL nodes l L) l) = *)
-(*   (card (nodes_below G L l) + LibList.length (filter (fun x => L x < l)%Z nodes))%nat. *)
-(* Proof. *)
-(*   intros. unfold nodes_below. *)
-(*   f_equal. rew_set. intros. split; intros; rew_set in *; unpack. *)
-(*   - rewrite updateL_eq in *. case_if~. *)
-(*   - splits~. admit. rewrite updateL_eq. case_if~; unpack. *)
 
 Lemma card_diff_single' : forall (A : Type) (E : set A) (x : A),
   finite E ->
