@@ -9,6 +9,8 @@ Require Import GraphImpl.
 Open Scope graph_scope.
 Open Scope Z_scope.
 
+Ltac auto_tilde ::= eauto with maths.
+
 (******************************************************************************)
 (* Functional invariants *)
 
@@ -26,14 +28,6 @@ Definition incoming_level G L : binary node :=
 
 Hint Unfold incoming_level : rel_crush.
 
-(* todo: dans TLCBuffer: injective sur les map *)
-
-(* todo: move *)
-Definition acyclic G :=
-    forall x,
-    tclosure (has_edge G) x x ->
-    False.
-
 Record Inv G L I E : Prop := {
   Inv_acyclic :
     acyclic G;
@@ -49,10 +43,7 @@ Record Inv G L I E : Prop := {
   Inv_entries_domain :
     dom E = nodes G;
   Inv_entries_inj :
-    forall x y,
-    x \indom E -> y \indom E ->
-    E[x] = E[y] ->
-    x = y;
+    injective E;
 }.
 
 Lemma Inv_incoming_extens : forall G L I E x y,
@@ -60,7 +51,7 @@ Lemma Inv_incoming_extens : forall G L I E x y,
   y \in I x ->
   incoming_level G L x y.
 Proof.
-  intros. rewrites* <-(>> Inv_incoming).
+  intros. rewrites~ <-(>> Inv_incoming).
 Qed.
 
 Lemma Inv_incoming_in_dom : forall G L I E x,
@@ -68,7 +59,7 @@ Lemma Inv_incoming_in_dom : forall G L I E x,
   foreach (fun y => y \in nodes G) (I x).
 Proof.
   introv HInv. intros y Hy.
-  rewrites* Inv_incoming in Hy.
+  rewrites~ Inv_incoming in Hy.
   forwards: edges_in_nodes y x;
   repeat (match goal with H: _ |- _ => eapply H end; eauto).
 Qed.
@@ -79,6 +70,5 @@ Lemma Inv_pseudotopo_reachable : forall G L I E x y,
   L x <= L y.
 Proof.
   intros. applys~ rtclosure_ind_l (has_edge G) (fun x y => L x <= L y).
-  { math. }
-  { intros. forwards*: Inv_pseudotopo. math. }
+  intros. forwards~: Inv_pseudotopo.
 Qed.

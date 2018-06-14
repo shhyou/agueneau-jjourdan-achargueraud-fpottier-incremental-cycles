@@ -261,7 +261,9 @@ Proof.
 
     destruct Hroot; [false|auto]. forwards~: mem_nil_inv.
   }
-  { intros x stack' ->. fold node_ in *. fold node in *. (*??*) xcleanpat.
+  { intros x stack' ->.
+    Transparent node. fold node in *. (*??*) Global Opaque node.
+    xcleanpat.
     rew_listx in Hstack. rew_listx in Hstack_reachable. unpack.
     xapps. xif.
     { xrets~. }
@@ -835,7 +837,7 @@ Proof.
       { unfold incoming_level in *. unpack. rewrite mem_nil_eq in *.
         case_if~. case_if~. tauto. case_if~. tauto. } }
   }
-  fold node in *. (* ?? *)
+  Transparent node. fold node in *. (* ?? *) Global Opaque node.
   xcleanpat. intros x stack' ->.
   rewrite Forall_cons_eq in *. unpack.
   xapps~. xapps~. xif as Is_marked.

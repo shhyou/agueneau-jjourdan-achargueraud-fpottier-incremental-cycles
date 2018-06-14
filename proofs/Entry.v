@@ -19,7 +19,7 @@ Hypothesis Entry_equal_spec : forall (x y: entry),
 
 Hint Extern 1 (RegisterSpec Entry_ml.equal) => Provide Entry_equal_spec.
 
-Opaque Entry_ml.t_.
+Global Opaque Entry_ml.t_.
 
 (******************************************************************************)
 (* Axiomatized specification for ETbl.
@@ -149,4 +149,4 @@ Axiom ETbl_keys_spec : forall A a R t M,
 
 End ETblSpecs.
 
-Opaque ETbl.
+Global Opaque ETbl.

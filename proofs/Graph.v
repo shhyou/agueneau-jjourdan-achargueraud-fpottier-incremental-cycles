@@ -1,4 +1,4 @@
-Require Import TLC.LibSet TLC.LibList TLC.LibTactics.
+From TLC Require Import LibSet LibList LibRelation LibTactics.
 
 Ltac auto_tilde ::= intuition jauto.
 
@@ -32,7 +32,10 @@ Definition out_edges {N} (G : graph N) i :=
 Definition has_edge {N} (G : graph N) x y :=
   (x,y) \in edges G.
 
+(********************************************************************)
 
+Definition acyclic {N} (G : graph N) :=
+  forall x, tclosure (has_edge G) x x -> False.
 
 (********************************************************************)
 (* ** Basic well-formedness facts on graphs *)

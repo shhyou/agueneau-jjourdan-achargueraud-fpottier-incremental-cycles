@@ -73,7 +73,7 @@ Definition GraphImpl G L M I E (r: loc): hprop :=
   ].
 
 (***********)
-Opaque entry node.
+Global Opaque entry node.
 
 Lemma get_fresh_mark_spec : forall g G L M I E,
   app get_fresh_mark [g]
@@ -235,4 +235,4 @@ Lemma check_edge_spec : forall g G L M I E (x y: node),
     POST \[= has_edge G x y ].
 Admitted.
 
-Opaque GraphImpl.
+Global Opaque GraphImpl.
