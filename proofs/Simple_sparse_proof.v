@@ -1285,6 +1285,13 @@ Proof.
   math.
 Qed.
 
+Lemma card_diff_incl' : forall A (s1 s2: set A),
+  finite s1 ->
+  finite s2 ->
+  s2 \c s1 ->
+  Z_of_nat (card (s1 \- s2)) = card s1 - card s2.
+Admitted.
+
 (* Lemma nodes_below_updateL : forall G L nodes l, *)
 (*   card (nodes_below G (updateL nodes l L) l) = *)
 (*   (card (nodes_below G L l) + LibList.length (filter (fun x => L x < l)%Z nodes))%nat. *)
@@ -1297,7 +1304,7 @@ Qed.
 Lemma card_diff_single' : forall (A : Type) (E : set A) (x : A),
   finite E ->
   x \in E ->
-  card E = (card (E \-- x) + 1)%nat.
+  Z_of_nat (card (E \-- x)) = (card E) - 1.
 Admitted.
 
 Definition visit_forward_spec :
@@ -1429,25 +1436,24 @@ Proof.
     - substs~.
     - rew_listx. subst acc.
 
-      (* rewrite nodes_below_fupdate by rewrites~ updateL_same. *)
+      rewrite nodes_below_fupdate by rewrites~ updateL_same.
+      rewrite nodes_below_updateL.
+      rewrite card_diff_single'. ring_simplify.
+      2: now auto using finite_remove, finite_nodes_below.
+      all: swap 1 2.
+      { rew_set. rew_logic. splits~. unfold nodes_below. rew_set. splits~. }
+      rewrite card_diff_incl'.
+      2: now auto using finite_nodes_below.
+      2: { applys finite_of_list_covers ys'. intros ?. rew_set. tauto. }
+      unfold updateStack. rew_list.
+      cut (length (filter (fun x => L x < new_level) ys') <= card \set{x | mem x ys' /\ L x < new_level}). math.
+      erewrite list_repr_inv_card. unfold length. reflexivity.
+      split.
+      { apply~ noduplicates_filter. admit. (* ok *) }
+      { intros x'; intros. rew_listx. rew_set. tauto. }
 
-      (* rewrite nodes_below_updateL. *)
-      (* rewrite card_diff_single' with (x := y). *)
-      (*   auto using finite_remove, finite_nodes_below; *)
-      (*   swap 1 2. *)
-      (* { rew_set. rew_logic. splits~. unfold nodes_below. rew_set. splits~. } *)
-
-      (* rewrite card_diff_incl; *)
-      (*   auto using finite_single, finite_remove, finite_nodes_below; *)
-      (*   swap 1 3. *)
-      (* { unfold nodes_below. rew_set. intro z. rew_set. intros; unpack. splits~. *)
-      (*   (* todo: lemma *) *)
-      (*   assert (mem z ys). { destruct (\< prefix _ _ \>). subst ys. rew_listx~. } *)
-      (*   rewrite mem_to_set, Hys in *. Check in_set_st_eq. unfold out_edges in *. *)
-      (*   rewrite in_set_st_eq in *. fold (has_edge G x z) in *. auto_tilde. (* ... *) } *)
-      (* { applys finite_of_list_covers ys'. intros ?. rew_set. tauto. } *)
-
-      admit.
+      rew_set. intros x'. rew_set. unfold nodes_below. rew_set.
+      intros; unpack. splits~. admit. (* ok *)
 
     - intros x' y'.
       rewrite fupdate_eq. case_if~. subst x'. rew_set. intros ->. auto.
