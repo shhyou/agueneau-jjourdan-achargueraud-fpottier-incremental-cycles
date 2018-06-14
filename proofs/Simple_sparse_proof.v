@@ -952,7 +952,7 @@ Hint Unfold
 
 Lemma edge_notin_nil G : edge_notin G nil = has_edge G.
 Proof.
-  extens. intros. autounfold with rel_crush. rew_listx. tauto.
+  extens. intros. repeat autounfold with rel_crush. rew_listx. tauto.
 Qed.
 
 Lemma pseudotopo_edge_notin_nil G L :
