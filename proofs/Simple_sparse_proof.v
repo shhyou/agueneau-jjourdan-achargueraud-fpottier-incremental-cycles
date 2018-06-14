@@ -388,7 +388,8 @@ Lemma backward_traversal_spec :
                  M' x = visited_mark ->
                  L x = L v /\ reachable (has_edge G) x v)
              /\
-             ((new_w_level = L v /\
+             ((L w < L v /\
+               new_w_level = L v /\
                forall x,
                  (L x = L v /\ reachable (has_edge G) x v) ->
                  M' x = visited_mark)
@@ -1077,3 +1078,40 @@ Proof.
     { applys~ Inv_entries_domain. }
     { applys~ Inv_entries_inj. } }
 Qed.
+
+Hint Extern 1 (RegisterSpec forward_traversal) =>
+  Provide forward_traversal_spec.
+
+Lemma exists_path_spec : forall g G L M E x y,
+  x \in nodes G ->
+  y \in nodes G ->
+  app exists_path [g x y]
+    PRE (g ~> Graph G L M E)
+    POST (fun (b:bool) =>
+      if b then
+        Hexists M' I' L', g ~> GraphImpl G L' M' I' E
+      else
+        Hexists M' L', g ~> Graph G L' M' E).
+Proof.
+  intros. xcf. xopen g. xpull; intros I ?.
+  xapps~. xapps~. xif.
+  { xclose~ g. xrets. }
+
+  asserts~: (L x <= L y). clear C.
+  xclose~ g. xapp~ L as bres. intros M' Hres. xmatch.
+  { (* B_Found *)
+    xret. xopen g. hsimpl~. }
+  { (* B_Done *)
+    xrets. }
+  { (* B_Continue *)
+    destruct Hres as [Hres1 Hres2].
+    xapp~ as fres. { branches; math. }
+    xmatch.
+    { (* F_FoundPath *)
+      xpull; intros L' I'. xrets. }
+    { (* F_Done *)
+      xpull; intros L'. xrets. } }
+Qed.
+
+Hint Extern 1 (RegisterSpec exists_path) =>
+  Provide exists_path_spec.
