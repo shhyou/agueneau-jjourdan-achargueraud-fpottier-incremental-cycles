@@ -748,8 +748,8 @@ Proof.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xret~. hsimpl. splits~.
-    { intros. applys~ (\<< L _ <= L _ \>>). rew_listx~. }
-    { intros.
+    { intros ? ?; intros. applys~ (\<< L _ <= L _ \>>). rew_listx~. }
+    { intros ? ?; intros.
       on (\<< If _ then _ else _ \>>) (fun H => specializes H x y).
       splits; intros.
       { asserts~: (has_edge G x y).
@@ -1027,14 +1027,14 @@ Proof.
   { rew_listx~. splits~. rewrite~ fupdate_same. }
   { intros x y; intros.
     on (\< ~ mem _ _ \>) (fun H => rew_listx in H; rew_logic in H).
-    fupdate_case. forwards~: Inv_pseudotopo. fupdate_case. substs~. }
+    fupdate_case. forwards~: Inv_pseudotopo x y. fupdate_case. subst~. }
   { intros x y. rewrite fupdate_eq. case_if.
     - rew_set; tauto.
-    - intros. rewrites~ Inv_incoming in *. unfolds incoming_level. tauto. }
+    - rewrites~ (>> Inv_incoming y x). unfolds incoming_level. tauto. }
   { intros x y ?. rew_listx. rew_logic. rewrite !fupdate_eq.
     forwards~: Inv_pseudotopo x y.
     asserts HI: (x \in I y <-> L x = L y).
-    { rewrites~ Inv_incoming. unfold incoming_level. tauto. }
+    { rewrites~ (>> Inv_incoming x y). unfold incoming_level. tauto. }
     repeat case_if; rewrite ?HI in *; rew_logic in *; unpack; repeat branches; subst;
       first [ now auto | math ].
   }
@@ -1046,7 +1046,7 @@ Proof.
     constructors.
     { applys~ Inv_acyclic. }
     { (* the pseudotopological ordering has been restored *)
-      intros. applys~ (\<< L' _ <= L' _ \>>). }
+      auto. }
     { (* levels can only increase so they are still bigger than 1 *)
       intro x. rewrite <-(\<< fupdate _ _ _ _ <= L' _ \>>).
       fupdate_case. rewrites~ (>> Inv_levels w). applys~ Inv_levels. }
