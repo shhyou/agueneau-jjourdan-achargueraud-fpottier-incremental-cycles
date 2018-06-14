@@ -59,3 +59,18 @@ Proof using. intros. forwards*: has_edge_nodes. Qed.
 Lemma has_edge_in_nodes_r : forall N (G : graph N) x y,
   has_edge G x y -> y \in nodes G. (* trivial *)
 Proof using. intros. forwards*: has_edge_nodes. Qed.
+
+(******************************************************************************)
+(* Hints *)
+
+Create HintDb graph.
+
+Lemma edge_in_nodes_l : forall N (G : graph N) x y,
+  has_edge G x y -> x \in nodes G.
+Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
+
+Lemma edge_in_nodes_r : forall N (G : graph N) x y,
+  has_edge G x y -> y \in nodes G.
+Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
+
+Hint Resolve edge_in_nodes_l edge_in_nodes_r : graph.

@@ -111,6 +111,28 @@ End ListZ.
 
 (******************************************************************************)
 
+Section List.
+Import LibList.
+
+(* todo: _eq variants ? *)
+Lemma noduplicates_cons_inv : forall A (l: list A) (x: A),
+  noduplicates (x :: l) ->
+  noduplicates l /\ ~ mem x l.
+Proof. introv H. inversion~ H. Qed.
+
+Lemma noduplicates_last_inv : forall A (l: list A) (x: A),
+  noduplicates (l & x) ->
+  noduplicates l /\ ~ mem x l.
+Admitted.
+
+Lemma noduplicates_rev : forall A (l: list A),
+  noduplicates (rev l) = noduplicates l.
+Admitted.
+
+End List.
+
+(******************************************************************************)
+
 Section Set_.
 
 Import TLC.LibSet.
@@ -121,3 +143,28 @@ Lemma comprehension_incl : forall A (E: set A) (P: A -> Prop),
 Admitted.
 
 End Set_.
+
+(******************************************************************************)
+
+Hint Rewrite <-Logic.neg_false : rew_logic.
+
+Lemma not_prop_eq_False : forall (P:Prop), P -> (~ P) = False.
+Proof. intros. extens; tauto. Qed.
+
+Ltac rew_logic_preprocess :=
+  (* using non-linear pattern matching here raises an anomaly *)
+  repeat
+    match goal with
+    | H : ?P |- _ =>
+      match goal with
+        |- context [ P ] => rewrite (prop_eq_True H)
+      | |- context [ ~ P ] => rewrite (not_prop_eq_False H)
+      end
+    | H : ~ ?P |- _ =>
+      match goal with
+        |- context [ P ] => rewrite (prop_eq_False H)
+      end
+    end.
+
+Ltac rew_logic' :=
+  rew_logic_preprocess; rew_logic.
