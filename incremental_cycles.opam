@@ -8,5 +8,9 @@ build: [
 ]
 depends: [
   "jbuilder" {build}
+  "coq" {>= 8.7}
+  "coq-label"
+  "coq-tlc"
+  "coq-cfml"
 ]
 available: [ ocaml-version >= "4.00.0" ]
