@@ -752,6 +752,34 @@ Axiom fold_left_spec : forall A (l: list A) B (acc: B) Inv,
 Hint Extern 1 (RegisterSpec Simple_sparse_ml.fold_left) =>
   Provide fold_left_spec.
 
+Lemma termination_lemma : forall G L new_level stack y ys,
+  noduplicates ys ->
+  Forall (fun y => y \in nodes G) ys ->
+  ~ mem y ys ->
+  y \in nodes G ->
+  L y < new_level ->
+  card (nodes_below G (fupdate (updateL ys new_level L) y new_level) new_level) +
+   (1 + length (updateStack ys new_level L stack)) <=
+  card (nodes_below G L new_level) + length stack.
+ Proof.
+  intros.
+  rewrite nodes_below_fupdate by rewrites~ updateL_same.
+  rewrite nodes_below_updateL.
+  rewrite card_diff_single'; cycle 1.
+  { now auto using finite_remove, finite_nodes_below. }
+  { rew_set. rew_logic'. unfold nodes_below. rew_set. splits~. }
+  ring_simplify. rewrite card_diff_incl'; cycle 1.
+  { now auto using finite_nodes_below. }
+  { applys finite_of_list_covers ys. intros ?. rew_set. tauto. }
+  { rew_set. intros x'. rew_set. unfold nodes_below. rew_set.
+    intros; unpack. splits~. forwards~: Forall_mem_inv. }
+  unfold updateStack. rew_list.
+  enough (length (filter (fun x => L x < new_level) ys) <= card \set{x | mem x ys /\ L x < new_level}) by math.
+  erewrite list_repr_inv_card. unfold length. reflexivity.
+  split. now apply~ noduplicates_filter.
+  intros x'; intros. rew_listx. rew_set. tauto.
+Qed.
+
 Definition visit_forward_spec :
   forall g G L M I E,
   forall (new_level: int) (visited_backward: mark) (stack: list node),
@@ -874,29 +902,13 @@ Proof.
       rewrite~ (\<< updateL _ _ _ _ <= updateL _ _ _ _ \>>).
       rewrite updateL_eq. case_if~.
     - substs~.
-    - rew_listx. subst acc.
-
-      rewrite nodes_below_fupdate by rewrites~ updateL_same.
-      rewrite nodes_below_updateL.
-      rewrite card_diff_single'; cycle 1.
-      { now auto using finite_remove, finite_nodes_below. }
-      { rew_set. rew_logic'. unfold nodes_below. rew_set. splits~. }
-      ring_simplify. rewrite card_diff_incl'; cycle 1.
-      { now auto using finite_nodes_below. }
-      { applys finite_of_list_covers ys'. intros ?. rew_set. tauto. }
-      { rew_set. intros x'. rew_set. unfold nodes_below. rew_set.
-        intros; unpack. splits~.
-        asserts~: (mem x' ys).
-        { destruct (\< prefix _ _ \>). subst ys. rew_listx~. }
-        asserts~: (has_edge G x x'). auto_tilde. }
-      unfold updateStack. rew_list.
-      enough (length (filter (fun x => L x < new_level) ys') <= card \set{x | mem x ys' /\ L x < new_level}) by math.
-      erewrite list_repr_inv_card. unfold length. reflexivity.
-      split.
-      { apply~ noduplicates_filter.
-        forwards~: noduplicates_prefix.
-        forwards~[? ?]: noduplicates_last_inv. }
-      { intros x'; intros. rew_listx. rew_set. tauto. }
+    - rew_listx. subst acc. applys~ termination_lemma.
+      { forwards~: noduplicates_prefix. forwards~[? ?]: noduplicates_last_inv. }
+      { rewrite Forall_eq_forall_mem. intros z ?.
+        asserts~: (has_edge G x z).
+        { rewrite <-out_edges_has_edge, <-Hys. rewrite <-mem_to_set.
+          destruct (\< prefix _ _ \>). subst ys. rew_listx~. }
+        auto_tilde. }
 
     - intros x' y'.
       rewrite fupdate_eq. case_if~. subst x'. rew_set. intros ->. auto.
