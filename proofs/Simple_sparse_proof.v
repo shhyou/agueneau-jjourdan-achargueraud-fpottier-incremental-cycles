@@ -1089,28 +1089,34 @@ Lemma exists_path_spec : forall g G L M E x y,
     PRE (g ~> Graph G L M E)
     POST (fun (b:bool) =>
       if b then
-        Hexists M' I' L', g ~> GraphImpl G L' M' I' E
+        Hexists M' I' L', g ~> GraphImpl G L' M' I' E \*
+        \[ reachable (has_edge G) x y ]
       else
-        Hexists M' L', g ~> Graph G L' M' E).
+        Hexists M' L', g ~> Graph G L' M' E \*
+        \[ ~ reachable (has_edge G) x y ]).
 Proof.
   intros. xcf. xopen g. xpull; intros I ?.
   xapps~. xapps~. xif.
-  { xclose~ g. xrets. }
+  { (* L x > L y *)
+    xclose~ g. xrets. intro.
+    forwards~: Inv_pseudotopo_reachable x y. math. }
 
   asserts~: (L x <= L y). clear C.
   xclose~ g. xapp~ L as bres. intros M' Hres. xmatch.
   { (* B_Found *)
     xret. xopen g. hsimpl~. }
   { (* B_Done *)
-    xrets. }
+    xrets. unpack. assumption. }
   { (* B_Continue *)
     destruct Hres as [Hres1 Hres2].
     xapp~ as fres. { branches; math. }
     xmatch.
     { (* F_FoundPath *)
-      xpull; intros L' I'. xrets. }
+      xpull; intros L' I'. xrets.
+      admit. (* TODO *) }
     { (* F_Done *)
-      xpull; intros L'. xrets. } }
+      xpull; intros L'. xrets.
+      admit. (* TODO *) } }
 Qed.
 
 Hint Extern 1 (RegisterSpec exists_path) =>
