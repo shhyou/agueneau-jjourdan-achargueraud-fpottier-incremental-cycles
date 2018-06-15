@@ -39,12 +39,6 @@ Proof.
     { (* TODO: add hint *) unfold codom. rew_set. exists~ a. }
     eapply incl_inv; eassumption. }
   { auto. }
-
-  Definition injective {A B} (M: map A B) :=
-    forall a1 a2 b,
-      binds M a1 b ->
-      binds M a2 b ->
-      a1 = a2.
 Qed.
 
 Definition id_on {A} (D: set A): map A A :=
@@ -74,6 +68,11 @@ Lemma read_const_on : forall A B `{Inhab B} (D: set A) (c: B) (x: A),
   (const_on D c)[x] = c.
 Admitted.
 
+Definition injective {A B} (M: map A B) :=
+  forall a1 a2 b,
+    binds M a1 b ->
+    binds M a2 b ->
+    a1 = a2.
 End Map.
 
 Hint Rewrite dom_id_on : rew_map.
