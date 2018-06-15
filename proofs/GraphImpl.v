@@ -232,7 +232,7 @@ Lemma check_edge_spec : forall g G L M I E (x y: node),
   y \in nodes G ->
   app check_edge [g x y]
     INV (g ~> GraphImpl G L M I E)
-    POST \[= has_edge G x y ].
+    POST \[= isTrue (has_edge G x y) ].
 Admitted.
 
 Global Opaque GraphImpl.
