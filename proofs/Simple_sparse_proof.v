@@ -292,7 +292,7 @@ Proof.
 
         (* all marked nodes are reachable through marked nodes *)
         { intros z Hz.
-          tests: (z = x); rewrite fupdate_eq in Hz; case_if~.
+          tests: (z = x); fupdate_case_in Hz.
           { apply reachable_incoming_marked_of_incoming_src_marked;
               [| apply fupdate_same].
             applys~ covariant_rtclosure. }
@@ -323,7 +323,7 @@ Proof.
             { subst root. right. rewrite~ fupdate_same. }
             { left. destruct push_post as (_&_&->&_). rew_listx.
               tauto. } }
-          { right. rewrite fupdate_eq. case_if~. } }
+          { right. fupdate_case. } }
 
         (* target is still not marked *)
         { rewrite~ fupdate_neq. }
@@ -674,7 +674,7 @@ Proof.
   intros. unfold nodes_below. rew_set. intro z.
   splits; intro; rew_set in *; unpack.
   - rewrite fupdate_eq in *. case_if~. false. math.
-  - rewrite fupdate_eq. case_if~.
+  - fupdate_case.
 Qed.
 
 Lemma nodes_below_updateL : forall G L nodes l,
@@ -881,7 +881,7 @@ Proof.
       rewrite~ updateStack_last_same.
       rewrite~ updateI_last_upd_samelevel.
        xapps~. xrets. splits~.
-       intros x' y'. unfold fupdate_add. rewrite fupdate_eq. case_if~. subst x'.
+       intros x' y'. unfold fupdate_add. fupdate_case. subst x'.
        rew_set. intros; branches; substs~. }
     xif; swap 1 2.
     { rewrite~ updateL_last_same.
@@ -910,8 +910,7 @@ Proof.
           destruct (\< prefix _ _ \>). subst ys. rew_listx~. }
         auto_tilde. }
 
-    - intros x' y'.
-      rewrite fupdate_eq. case_if~. subst x'. rew_set. intros ->. auto.
+    - intros x' y'. fupdate_case. subst x'. rew_set. intros ->. auto.
   }
 
   (* Loop precondition *)
@@ -1061,7 +1060,7 @@ Proof.
   { intros x y; intros.
     on (\< ~ mem _ _ \>) (fun H => rew_listx in H; rew_logic in H).
     fupdate_case. forwards~: Inv_pseudotopo x y. fupdate_case. subst~. }
-  { intros x y. rewrite fupdate_eq. case_if.
+  { intros x y. fupdate_case.
     - rew_set; tauto.
     - rewrites~ (>> Inv_incoming y x). unfolds incoming_level. tauto. }
   { intros x y ?. rew_listx. rew_logic. rewrite !fupdate_eq.
