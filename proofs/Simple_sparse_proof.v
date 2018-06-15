@@ -326,21 +326,14 @@ Qed.
 
 Hint Extern 1 (RegisterSpec visit_backward) => Provide visit_backward_spec.
 
-Lemma reachable_same_level : forall G L I E,
+Lemma reachable_same_level : forall G L I E x y,
   Inv G L I E ->
-  forall x y,
   reachable (has_edge G) x y ->
   L x = L y ->
   reachable (incoming_level G L) y x.
 Proof.
-  intros G L I E HInv x0 y0 ? ?.
-  (* todo: induction using rtclosure_ind_l. pour nommer: pose mark/gen until mark *)
-  forwards Ind:
-       (@rtclosure_ind_l
-          _ (reverse (has_edge G))
-          (fun x y =>
-             L x = L y ->
-             rtclosure (incoming_level G L) x y)).
+  introv HInv H. apply prove_path_reverse in H. revert x y H.
+  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
   { intros. apply rtclosure_refl. }
   { intros y x z Hedge_xy Hreachable_yz Hreachable_yz_level Hlevel_xz.
     assert (L y = L x).
@@ -348,9 +341,6 @@ Proof.
       rewrite <-rtclosure_reverse in Hreachable_yz.
       forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
     applys~ rtclosure_l y. unfolds~ incoming_level. }
-
-  { rewrite <-rtclosure_reverse. eassumption. }
-  { auto. }
 Qed.
 
 Lemma exploit_reachable_incoming_marked : forall G L M m v x,
