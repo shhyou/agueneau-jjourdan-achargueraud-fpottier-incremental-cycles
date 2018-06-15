@@ -1,5 +1,5 @@
 Set Implicit Arguments.
-From TLC Require Import LibTactics LibEqual LibLogic LibFun.
+From TLC Require Import LibTactics LibEqual LibLogic LibFun LibInt.
 From TLC Require LibSet LibMap LibList LibListZ.
 
 Section Map.
@@ -138,6 +138,42 @@ Open Scope set_scope.
 
 Lemma comprehension_incl : forall A (E: set A) (P: A -> Prop),
   incl \set{ x \in E | P x } E.
+Admitted.
+
+Lemma incl_split : forall A (s1 s2: set A),
+  s1 \c s2 ->
+  s2 = s1 \u (s2 \- s1).
+Proof.
+  intros. rew_set. intros. rew_set. splits; intros.
+  - tests~: (x \in s1).
+  - branches.
+    + eapply incl_inv; eassumption.
+    + tauto.
+Qed.
+
+Lemma card_diff_incl : forall A (s1 s2: set A),
+  finite s1 ->
+  finite s2 ->
+  s2 \c s1 ->
+  card (s1 \- s2) = (card s1 - card s2)%nat.
+Proof.
+  intros.
+  rewrite incl_split with (s1 := s2) (s2 := s1) at 2 by assumption.
+  rewrite card_disjoint_union; auto using remove_disjoint, finite_remove.
+  math.
+Qed.
+
+Lemma card_diff_incl' : forall A (s1 s2: set A),
+  finite s1 ->
+  finite s2 ->
+  s2 \c s1 ->
+  Z_of_nat (card (s1 \- s2)) = card s1 - card s2.
+Admitted.
+
+Lemma card_diff_single' : forall (A : Type) (E : set A) (x : A),
+  finite E ->
+  x \in E ->
+  Z_of_nat (card (E \-- x)) = (card E) - 1.
 Admitted.
 
 End Set_.

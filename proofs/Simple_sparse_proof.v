@@ -664,42 +664,6 @@ Proof.
   - rew_logic in *. splits~. rewrite updateL_eq. case_if~. tauto.
 Qed.
 
-Lemma incl_split : forall A (s1 s2: set A),
-  s1 \c s2 ->
-  s2 = s1 \u (s2 \- s1).
-Proof.
-  intros. rew_set. intros. rew_set. splits; intros.
-  - tests~: (x \in s1).
-  - destruct~ (\< _ \/ _ \>).
-    + eapply incl_inv; eassumption.
-    + tauto.
-Qed.
-
-Lemma card_diff_incl : forall A (s1 s2: set A),
-  finite s1 ->
-  finite s2 ->
-  s2 \c s1 ->
-  card (s1 \- s2) = (card s1 - card s2)%nat.
-Proof.
-  intros.
-  rewrite incl_split with (s1 := s2) (s2 := s1) at 2 by assumption.
-  rewrite card_disjoint_union; auto using remove_disjoint, finite_remove.
-  math.
-Qed.
-
-Lemma card_diff_incl' : forall A (s1 s2: set A),
-  finite s1 ->
-  finite s2 ->
-  s2 \c s1 ->
-  Z_of_nat (card (s1 \- s2)) = card s1 - card s2.
-Admitted.
-
-Lemma card_diff_single' : forall (A : Type) (E : set A) (x : A),
-  finite E ->
-  x \in E ->
-  Z_of_nat (card (E \-- x)) = (card E) - 1.
-Admitted.
-
 Lemma has_edge_of_mem : forall G ys x y,
   to_set ys = out_edges G x -> mem y ys -> has_edge G x y.
 Proof.
@@ -714,7 +678,7 @@ Proof.
   introv H ?. rewrite <-out_edges_has_edge in *. rewrites~ <-H in *.
 Qed.
 
-Hint Resolve has_edge_of_mem mem_of_has_edge.
+Hint Resolve mem_of_has_edge.
 
 (* TODO: move to CFML.Stdlib ? *)
 Axiom fold_left_spec : forall A (l: list A) B (acc: B) Inv,
