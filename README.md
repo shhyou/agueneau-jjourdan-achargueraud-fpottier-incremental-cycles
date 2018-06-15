@@ -21,4 +21,4 @@ then run:
 make proofs
 ```
 
-The main entry point at the moment is `proofs/Simple_sparse_proof.v.`
+The main entry point at the moment is `proofs/Simple_sparse_proof.v`.
