@@ -1,7 +1,6 @@
 Set Implicit Arguments.
-Require Import TLC.LibTactics TLC.LibEqual.
-Require Import TLC.LibLogic.
-Require TLC.LibSet TLC.LibMap TLC.LibList TLC.LibListZ.
+From TLC Require Import LibTactics LibEqual LibLogic LibFun.
+From TLC Require LibSet LibMap LibList LibListZ.
 
 Section Map.
 
@@ -167,3 +166,12 @@ Ltac rew_logic_preprocess :=
 
 Ltac rew_logic' :=
   rew_logic_preprocess; rew_logic.
+
+(******************************************************************************)
+(* fupdate *)
+
+Ltac fupdate_case :=
+  rewrite fupdate_eq; case_if~.
+
+Ltac fupdate_case_in H :=
+  rewrite fupdate_eq in H; case_if~.

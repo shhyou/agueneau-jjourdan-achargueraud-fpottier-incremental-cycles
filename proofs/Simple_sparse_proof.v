@@ -9,7 +9,7 @@ Require Import Simple_sparse_ml.
 From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
-Require Import TLCBuffer LibRelationExtra CFIteration.
+Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import Graph.
 Require Import Label.Plugin.
 
@@ -191,12 +191,6 @@ Admitted.
 Hint Resolve
      incoming_marked_fupdate_covariant
      incoming_src_marked_fupdate_covariant.
-
-Ltac fupdate_case :=
-  rewrite fupdate_eq; case_if~.
-
-Ltac fupdate_case_in H :=
-  rewrite fupdate_eq in H; case_if~.
 
 Lemma visit_backward_spec :
   forall (g: loc) G L M I E,
@@ -439,13 +433,6 @@ Lemma finite_nodes_below : forall G L l, finite (nodes_below G L l).
 Proof.
   eauto using finite_incl, comprehension_incl, finite_graph.
 Qed.
-
-Tactic Notation "on" constr(H) tactic(tac) :=
-  tac H.
-
-(* Workaround: coq-label does not seem to work as-is with clear *)
-Tactic Notation "clear" constr(H) :=
-  clear H.
 
 Fixpoint fupdate_block A B (f: A -> B) (l: list A) (b: B) :=
   match l with
@@ -774,10 +761,12 @@ Lemma termination_lemma : forall G L new_level stack y ys,
   { rew_set. intros x'. rew_set. unfold nodes_below. rew_set.
     intros; unpack. splits~. forwards~: Forall_mem_inv. }
   unfold updateStack. rew_list.
-  enough (length (filter (fun x => L x < new_level) ys) <= card \set{x | mem x ys /\ L x < new_level}) by math.
+  enough (length (filter (fun x => L x < new_level) ys)
+          <= card \set{x | mem x ys /\ L x < new_level})
+    by math.
   erewrite list_repr_inv_card. unfold length. reflexivity.
   split. now apply~ noduplicates_filter.
-  intros x'; intros. rew_listx. rew_set. tauto.
+  introx x'. rew_listx. rew_set. tauto.
 Qed.
 
 Definition visit_forward_spec :
@@ -822,8 +811,8 @@ Proof.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xret~. hsimpl. splits~.
-    { intros ? ?; intros. applys~ (\<< L _ <= L _ \>>). rew_listx~. }
-    { intros ? ?; intros.
+    { introx ? ?. applys~ (\<< L _ <= L _ \>>). rew_listx~. }
+    { introx ? ?.
       on (\<< If _ then _ else _ \>>) (fun H => specializes H x y).
       splits; intros.
       { asserts~: (has_edge G x y).
@@ -863,7 +852,7 @@ Proof.
 
   (* body of the loop *)
   { clear IH. hide Sfoldf. unfold cca_normal.
-    intros y ys' acc ?. xpull; intros I'; intros; unpack.
+    intros y ys' acc ?. xpull; introx I'; unpack.
 
     (* TODO: move into separate lemmas? *)
     assert (has_edge G x y).
@@ -896,7 +885,7 @@ Proof.
     - rew_listx~.
     - rew_listx. fupdate_case. splits~.
       applys~ Forall_pred_incl. intros ? ?. fupdate_case.
-    - intros x' y'. intros.
+    - introx x' y'.
       on (\< ~ mem x' _ \>) (fun H => rew_listx in H; rew_logic in H; destruct H).
       fupdate_case. fupdate_case. subst y.
       rewrite~ (\<< updateL _ _ _ _ <= updateL _ _ _ _ \>>).
@@ -904,7 +893,7 @@ Proof.
     - substs~.
     - rew_listx. subst acc. applys~ termination_lemma.
       { forwards~: noduplicates_prefix. forwards~[? ?]: noduplicates_last_inv. }
-      { rewrite Forall_eq_forall_mem. intros z ?.
+      { rewrite Forall_eq_forall_mem. introx z.
         asserts~: (has_edge G x z).
         { rewrite <-out_edges_has_edge, <-Hys. rewrite <-mem_to_set.
           destruct (\< prefix _ _ \>). subst ys. rew_listx~. }
@@ -921,7 +910,7 @@ Proof.
 
   (* The end of the program *)
   clear dependent foldf.
-  xpull; intros res I'; intros; unpack. subst res.
+  xpull. intros res I' ->; unpack.
 
   (* Prove beforehand that the invariant on levels holds: we will need it to
      prove the invariant on incoming edges. *)
@@ -930,7 +919,7 @@ Proof.
       has_edge G x' y' ->
       ~ mem x' stack'' ->
       updateL ys new_level L x' <= updateL ys new_level L y').
-  { intros x' y'. intros.
+  { introx x' y'.
     tests: (x' <> x); [now auto|].
     assert (~ mem x ys).
     { intro. eapply (\< acyclic _ \>) with x. constructor~. }
@@ -947,7 +936,7 @@ Proof.
     intros x'. rew_listx. intros; unpack.
     on (\< Forall (fun x' => L x' = L x) stack' \>) (fun H => forwards~: Forall_mem_inv H).
   }
-  { intros x' y'; intros.
+  { introx x' y'.
     on (\<< If _ then _ else _ \>>)
        (fun H => specializes H x' y' __; rename H into Hlevels).
     rew_listx in Hlevels.
@@ -1057,13 +1046,13 @@ Proof.
   { constructor. rew_listx~. constructor. }
   { rew_listx~. }
   { rew_listx~. splits~. rewrite~ fupdate_same. }
-  { intros x y; intros.
+  { introx x y.
     on (\< ~ mem _ _ \>) (fun H => rew_listx in H; rew_logic in H).
     fupdate_case. forwards~: Inv_pseudotopo x y. fupdate_case. subst~. }
   { intros x y. fupdate_case.
     - rew_set; tauto.
     - rewrites~ (>> Inv_incoming y x). unfolds incoming_level. tauto. }
-  { intros x y ?. rew_listx. rew_logic. rewrite !fupdate_eq.
+  { introx x y. rew_listx. rew_logic. rewrite !fupdate_eq.
     forwards~: Inv_pseudotopo x y.
     asserts HI: (x \in I y <-> L x = L y).
     { rewrites~ (>> Inv_incoming x y). unfold incoming_level. tauto. }
