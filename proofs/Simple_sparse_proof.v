@@ -878,27 +878,25 @@ Proof.
 
       rewrite nodes_below_fupdate by rewrites~ updateL_same.
       rewrite nodes_below_updateL.
-      rewrite card_diff_single'. ring_simplify.
-      2: now auto using finite_remove, finite_nodes_below.
-      all: swap 1 2.
+      rewrite card_diff_single'; cycle 1.
+      { now auto using finite_remove, finite_nodes_below. }
       { rew_set. rew_logic'. unfold nodes_below. rew_set. splits~. }
-      rewrite card_diff_incl'.
-      2: now auto using finite_nodes_below.
-      2: { applys finite_of_list_covers ys'. intros ?. rew_set. tauto. }
+      ring_simplify. rewrite card_diff_incl'; cycle 1.
+      { now auto using finite_nodes_below. }
+      { applys finite_of_list_covers ys'. intros ?. rew_set. tauto. }
+      { rew_set. intros x'. rew_set. unfold nodes_below. rew_set.
+        intros; unpack. splits~.
+        asserts~: (mem x' ys).
+        { destruct (\< prefix _ _ \>). subst ys. rew_listx~. }
+        asserts~: (has_edge G x x'). auto_tilde. }
       unfold updateStack. rew_list.
-      cut (length (filter (fun x => L x < new_level) ys') <= card \set{x | mem x ys' /\ L x < new_level}). math.
+      enough (length (filter (fun x => L x < new_level) ys') <= card \set{x | mem x ys' /\ L x < new_level}) by math.
       erewrite list_repr_inv_card. unfold length. reflexivity.
       split.
       { apply~ noduplicates_filter.
         forwards~: noduplicates_prefix.
         forwards~[? ?]: noduplicates_last_inv. }
       { intros x'; intros. rew_listx. rew_set. tauto. }
-
-      rew_set. intros x'. rew_set. unfold nodes_below. rew_set.
-      intros; unpack. splits~.
-      asserts~: (mem x' ys).
-      { destruct (\< prefix _ _ \>). subst ys. rew_listx~. }
-      asserts~: (has_edge G x x'). auto_tilde.
 
     - intros x' y'.
       rewrite fupdate_eq. case_if~. subst x'. rew_set. intros ->. auto.
