@@ -293,8 +293,8 @@ Proof.
         (* all marked nodes are reachable through marked nodes *)
         { intros z Hz.
           tests: (z = x); rewrite fupdate_eq in Hz; case_if~.
-          { apply reachable_incoming_marked_of_incoming_src_marked.
-            2: { apply fupdate_same. }
+          { apply reachable_incoming_marked_of_incoming_src_marked;
+              [| apply fupdate_same].
             applys~ covariant_rtclosure. }
           { applys~ covariant_rtclosure. } }
 
@@ -1068,8 +1068,8 @@ Proof.
     forwards~: Inv_pseudotopo x y.
     asserts HI: (x \in I y <-> L x = L y).
     { rewrites~ (>> Inv_incoming x y). unfold incoming_level. tauto. }
-    repeat case_if; rewrite ?HI in *; rew_logic in *; unpack; repeat branches; subst;
-      first [ now auto | math ].
+    repeat case_if; rewrite ?HI in *; rew_logic in *; unpack; repeat branches;
+      subst; try (split; intro); try first [ now auto | math ].
   }
 
   intros res. hpull as L' I'. intros. destruct res; unpack.
