@@ -118,6 +118,16 @@ Lemma noduplicates_cons_inv : forall A (l: list A) (x: A),
   noduplicates l /\ ~ mem x l.
 Proof. introv H. inversion~ H. Qed.
 
+Lemma noduplicates_cons_tail : forall A (l: list A) x,
+  noduplicates (x :: l) ->
+  noduplicates l.
+Proof. intros. forwards*: noduplicates_cons_inv. Qed.
+
+Lemma noduplicates_cons_nomem : forall A (l: list A) x,
+  noduplicates (x :: l) ->
+  ~ mem x l.
+Proof. intros. forwards*: noduplicates_cons_inv. Qed.
+
 Lemma noduplicates_last_inv : forall A (l: list A) (x: A),
   noduplicates (l & x) ->
   noduplicates l /\ ~ mem x l.
