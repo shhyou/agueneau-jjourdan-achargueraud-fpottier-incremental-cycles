@@ -221,8 +221,3 @@ Ltac fupdate_case :=
 
 Ltac fupdate_case_in H :=
   rewrite fupdate_eq in H; case_if~.
-
-(******************************************************************************)
-
-Tactic Notation "branches" "~" :=
-  branches; auto_tilde.
