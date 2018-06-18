@@ -755,6 +755,26 @@ Definition I_loop_inv G level L I stack :=
     else
       False.
 
+Lemma L_loop_inv_nil : forall G L,
+  L_loop_inv G L nil ->
+  levels_pseudotopo G L.
+Proof.
+  intros. unfolds L_loop_inv.
+  introx ? ?. applys~ H. rew_listx~.
+Qed.
+
+Lemma I_loop_inv_nil : forall G level L I,
+  (forall x, forall_ y \in I x, has_edge G y x) ->
+  I_loop_inv G level L I nil ->
+  incoming_level_valid G L I.
+Proof.
+  introv ? HInv. unfolds I_loop_inv. intros x y. iff HI.
+  - splits~. specializes HInv x y __. rew_listx in HInv.
+    repeat case_if~. tauto.
+  - destruct HI. specializes HInv x y __. rew_listx in HInv.
+    repeat case_if~; tauto.
+Qed.
+
 Lemma L_loop_inv_step : forall G level L x ys stack,
   L x = level ->
   to_set ys = out_edges G x ->
@@ -898,17 +918,9 @@ Proof.
   introv ?. subst measure. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
-    intros ->. xret~. hsimpl. splits~.
-    { introx ? ?. applys~ (\<< L_loop_inv _ _ _ \>>). rew_listx~. }
-    { introx ? ?.
-      on (\<< I_loop_inv _ _ _ _ _ \>>) (fun H => hnf in H; specializes H x y).
-      splits; intros.
-      { asserts~: (has_edge G x y).
-        splits~. case_if~. rewrite mem_nil_eq in *. tauto.
-        case_if~. case_if~. tauto. }
-      { unfold incoming_level in *. unpack. rewrite mem_nil_eq in *.
-        case_if~. case_if~. tauto. case_if~. tauto. } }
-  }
+    intros ->. xrets~.
+    eauto using I_loop_inv_nil, L_loop_inv_nil with maths. }
+
   Transparent node. fold node in *. (* ?? *) Global Opaque node.
   xcleanpat. intros x stack' ->.
   rewrite Forall_cons_eq in *. unpack.
