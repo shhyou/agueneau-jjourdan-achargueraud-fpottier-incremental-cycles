@@ -8,7 +8,7 @@ build: [
 ]
 depends: [
   "jbuilder" {build}
-  "coq" {>= 8.7}
+  "coq" {>= "8.7"}
   "coq-label"
   "coq-tlc"
   "coq-cfml"
