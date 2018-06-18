@@ -232,18 +232,12 @@ Proof.
   introv Hmarked_next Hroot.
   subst measure.
   xcf. xmatch_no_intros.
-  { clear IH.
-    intros ->. xrets. xif. xrets~. xrets~.
-    intros. splits~. intros.
-    pose proof (@rtclosure_ind_r _ (incoming_level G L) (fun x y => M x = m -> M y = m))
-      as HInd.
-    apply HInd with (x := root); auto.
-    { introv ? HH ? ?. specializes HH; auto.
-      forwards: Hmarked_next y z; auto. math.
-      rewrite mem_nil_eq in *. tauto. }
-
-    destruct Hroot; [false|auto]. forwards~: mem_nil_inv.
-  }
+  { intros ->. xrets. rew_listx in Hroot. rew_logic in Hroot.
+    xif. xrets~. xrets. splits~.
+    clears Hstack_reachable Hmarked_reachable.
+    lets: ltac_mark. induction 1 using rtclosure_ind_r; gen_until_mark.
+    - auto.
+    - introx y z. forwards~: Hmarked_next y z. rew_listx~ in *. tauto. }
   { intros x stack' ->.
     Transparent node. fold node in *. (*??*) Global Opaque node.
     xcleanpat.
