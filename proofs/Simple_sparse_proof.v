@@ -67,6 +67,19 @@ Qed.
 
 (******************************************************************************)
 
+(* TODO: move to CFML.Stdlib ? *)
+Axiom fold_left_spec : forall A (l: list A) B (acc: B) Inv,
+  Fold Simple_sparse_ml.fold_left
+    (@cca_normal A B)
+    (* permitted sequences of visited elements *)
+    (fun visited => prefix visited l)
+    (* complete sequences of visited elements *)
+    (fun visited => visited = l)
+    Inv (fun (_: list A) => \[]) (fun (_: list A) => \[]).
+
+Hint Extern 1 (RegisterSpec Simple_sparse_ml.fold_left) =>
+  Provide fold_left_spec.
+
 Axiom ifold_spec : forall A (l: list A) B (acc: B) Inv,
   InterruptibleFold Simple_sparse_ml.ifold
     (@ccai_normal A B)
