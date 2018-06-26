@@ -1,76 +1,31 @@
-From TLC Require Import LibSet LibList LibRelation LibTactics.
+Set Implicit Arguments.
+(* Load the CFML library. *)
+Require Import CFML.CFLib.
 
-Ltac auto_tilde ::= intuition jauto.
-
-(********************************************************************)
-(* ** Representation of graphs with oriented, unlabeled edges *)
-
-(** Axiomatization of a graph structure *)
-
-Parameter graph : Type -> Type.
-Parameter nodes : forall {N}, graph N -> set N.
-Parameter edges : forall {N}, graph N -> set (N * N).
-
-Parameter edges_in_nodes : forall N (G : graph N) x y,
-  (x,y) \in edges G -> x \in nodes G /\ y \in nodes G.
-
-Parameter graph_add_node : forall {N}, graph N -> N -> graph N.
-Parameter graph_add_edge : forall {N}, graph N -> N * N -> graph N.
-
-Parameter finite_graph : forall N (G : graph N), finite (nodes G).
-
-Notation "G \++ x" := (@graph_add_node _ G x)
-  (at level 0, x at level 200) : graph_scope.
-Notation "G \+> e" := (@graph_add_edge _ G e)
-  (at level 0, e at level 200) : graph_scope.
-
-(** Derived definition for working with graphs *)
-
-Definition out_edges {N} (G : graph N) i :=
-  set_st (fun j => (i,j) \in edges G).
-
-Definition has_edge {N} (G : graph N) x y :=
-  (x,y) \in edges G.
-
-(********************************************************************)
-
-Definition acyclic {N} (G : graph N) :=
-  forall x, tclosure (has_edge G) x x -> False.
-
-(********************************************************************)
-(* ** Basic well-formedness facts on graphs *)
-
-Lemma out_edges_has_edge : forall N (G : graph N) i j,
-  j \in out_edges G i <-> has_edge G i j.
-Proof using.
-  intros. unfold has_edge, out_edges. rewrite~ in_set_st_eq.
-Qed.
-
-Lemma has_edge_nodes : forall N (G : graph N) x y,
-  has_edge G x y -> x \in nodes G /\ y \in nodes G.
-Proof using.
-  =>> M. rewrite <- out_edges_has_edge in M. applys* edges_in_nodes.
-Qed.
-
-Lemma has_edge_in_nodes_l : forall N (G : graph N) x y,
-  has_edge G x y -> x \in nodes G. (* trivial *)
-Proof using. intros. forwards*: has_edge_nodes. Qed.
-
-Lemma has_edge_in_nodes_r : forall N (G : graph N) x y,
-  has_edge G x y -> y \in nodes G. (* trivial *)
-Proof using. intros. forwards*: has_edge_nodes. Qed.
+Require Import GraphModel GraphImpl GraphInv.
 
 (******************************************************************************)
-(* Hints *)
+(* The representation predicate for the whole graph with invariants. *)
 
-Create HintDb graph.
+Definition Graph G L M E (r: loc): hprop :=
+  Hexists I,
+  r ~> GraphImpl G L M I E
+  \* \[ Inv G L I E ].
 
-Lemma edge_in_nodes_l : forall N (G : graph N) x y,
-  has_edge G x y -> x \in nodes G.
-Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
+(* Boilerplate lemmas for folding/unfolding the predicate *)
 
-Lemma edge_in_nodes_r : forall N (G : graph N) x y,
-  has_edge G x y -> y \in nodes G.
-Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
+Lemma Graph_open : forall r G L M E,
+  r ~> Graph G L M E ==>
+  Hexists I, r ~> GraphImpl G L M I E \* \[ Inv G L I E ].
+Proof. intros. xunfolds~ Graph. Qed.
 
-Hint Resolve edge_in_nodes_l edge_in_nodes_r : graph.
+Lemma Graph_close : forall r G L M I E,
+  Inv G L I E ->
+  r ~> GraphImpl G L M I E ==> r ~> Graph G L M E.
+Proof. intros. xunfolds~ Graph. Qed.
+
+Arguments Graph_close : clear implicits.
+Hint Extern 1 (RegisterOpen (Graph _ _ _ _)) =>
+  Provide Graph_open.
+Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _ _)) =>
+  Provide Graph_close.

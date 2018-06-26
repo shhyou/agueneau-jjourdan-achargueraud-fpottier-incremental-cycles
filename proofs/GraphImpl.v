@@ -8,7 +8,7 @@ Require Import Simple_sparse_ml.
 
 From TLC Require Import LibFun.
 Require Import TLCBuffer.
-Require Import Graph.
+Require Import GraphModel.
 Require Import Entry.
 
 Open Scope graph_scope.
@@ -30,7 +30,7 @@ Definition ESetL : set entry -> list entry -> hprop :=
 (******************************************************************************)
 
 Definition node := Simple_sparse_ml.node_.
-Notation "'mark'" := int (only parsing).
+Definition mark := int.
 
 Implicit Types x y z : node.
 Implicit Types G : graph node.

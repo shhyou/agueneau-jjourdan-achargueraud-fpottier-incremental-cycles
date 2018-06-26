@@ -10,12 +10,10 @@ From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import Graph.
+Require Import GraphModel.
 Require Import Label.Plugin.
 
-Require Import Entry.
-Require Import GraphImpl.
-Require Import GraphInv.
+Require Import Entry GraphImpl GraphInv Graph.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -28,31 +26,6 @@ Implicit Types I : node -> set node. (* incoming nodes *)
 Implicit Types E : map node entry.
 
 Ltac auto_tilde ::= eauto with graph maths.
-
-(******************************************************************************)
-(* The representation predicate for the whole graph with invariants. *)
-
-Definition Graph G L M E (r: loc): hprop :=
-  Hexists I,
-  r ~> GraphImpl G L M I E
-  \* \[ Inv G L I E ].
-
-
-Lemma Graph_open : forall r G L M E,
-  r ~> Graph G L M E ==>
-  Hexists I, r ~> GraphImpl G L M I E \* \[ Inv G L I E ].
-Proof. intros. xunfolds~ Graph. Qed.
-
-Lemma Graph_close : forall r G L M I E,
-  Inv G L I E ->
-  r ~> GraphImpl G L M I E ==> r ~> Graph G L M E.
-Proof. intros. xunfolds~ Graph. Qed.
-
-Arguments Graph_close : clear implicits.
-Hint Extern 1 (RegisterOpen (Graph _ _ _ _)) =>
-  Provide Graph_open.
-Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _ _)) =>
-  Provide Graph_close.
 
 (******************************************************************************)
 

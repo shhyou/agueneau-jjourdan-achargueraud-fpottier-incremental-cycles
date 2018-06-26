@@ -1,7 +1,7 @@
 Set Implicit Arguments.
 
 From TLC Require Import LibInt LibRelation LibSet LibMap LibTactics.
-Require Import Graph.
+Require Import GraphModel.
 
 Require Import Entry.
 Require Import GraphImpl.
