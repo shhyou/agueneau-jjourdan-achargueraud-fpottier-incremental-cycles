@@ -64,10 +64,6 @@ Definition marked M (m: mark) : binary node :=
 
 Hint Unfold src_marked marked : rel_crush.
 
-Lemma marked_incl_src_marked : forall M m,
-  rel_incl (marked M m) (src_marked M m).
-Proof. rel_crush. Qed.
-
 Lemma marked_fupdate_covariant : forall M m x,
   rel_incl (marked M m) (marked (fupdate M x m) m).
 Proof.
