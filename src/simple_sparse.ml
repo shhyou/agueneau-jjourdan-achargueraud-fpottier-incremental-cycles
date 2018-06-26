@@ -73,6 +73,15 @@ end
 let fold_left f l acc =
   List.fold_left (fun acc x -> f x acc) acc l
 
+(* Interruptible fold_left *)
+let rec ifold f l acc =
+  match l with
+  | [] -> (acc, true)
+  | x :: xs ->
+    let ret = f x acc in
+    if snd ret then ifold f xs (fst ret)
+    else ret
+
 (******************************************************************************)
 (* The graph structure.
 
@@ -257,16 +266,6 @@ type visit_backward_result =
   | VB_Timeout
   | VB_Found
 
-let rec push_with_fuel
-    (fuel: int) (items: 'a list) (stack: 'a list):
-  'a list * int
-  =
-  match items with
-  | [] -> stack, fuel
-  | x::xs ->
-    if fuel > 0 then push_with_fuel (fuel - 1) xs (x :: stack)
-    else stack, (-1)
-
 (* Traverse the graph backwards from entries in [stack], looking for [target],
    and marking explored nodes with [mark].
 
@@ -275,23 +274,38 @@ let rec push_with_fuel
    If [fuel] runs out, report a timeout.
 
    Otherwise, report that the search was complete. *)
+
 let rec visit_backward
     (g: graph) (target: node) (mark: mark)
     (fuel: int) (stack: node list):
   visit_backward_result
   =
+  (* fuel >= 0 *)
   match stack with
-  | [] -> if fuel = -1 then VB_Timeout else VB_Complete
+  | [] -> VB_Complete
   | node :: stack' ->
-    if node_eq node target then VB_Found
-    else if mark_eq (get_mark g node) mark then
-      visit_backward g target mark fuel stack'
-    else begin
-      set_mark g node mark;
-      let (stack'', fuel') =
-        push_with_fuel fuel (incoming g node) stack' in
+    let (stack'', fuel'), continue = ifold (fun y (stack, fuel) ->
+      if fuel > 0 then begin
+        let fuel = fuel - 1 in
+        if node_eq y target then
+          (* A path to [target] has been found, stop the traversal *)
+          ((stack, fuel), false)
+        else if mark_eq (get_mark g y) mark then
+          ((stack, fuel), true)
+        else begin
+          set_mark g y mark;
+          ((y :: stack, fuel), true)
+        end
+      end else
+        (* There is no fuel left, stop the traversal *)
+        ((stack, -1), false)
+    ) (incoming g node) (stack', fuel)
+    in
+    if not continue then
+      if fuel' = -1 then VB_Timeout
+      else VB_Found
+    else
       visit_backward g target mark fuel' stack''
-    end
 
 type backward_traversal_result =
   | B_Continue of int * mark
@@ -318,6 +332,7 @@ let backward_traversal
   =
   let mark = get_fresh_mark g in
   let v_level = get_level g v in
+  set_mark g v mark;
   match visit_backward g w mark v_level [v] with
   | VB_Found -> B_Found
   | VB_Timeout ->
@@ -392,7 +407,8 @@ let forward_traversal
    This efficiently checks if there is a path from [x] to [y].
    If there is none, then it is safe to add the edge [(y, x)] to the graph. *)
 let exists_path (g: graph) (x: node) (y: node): bool =
-  if (get_level g x) > (get_level g y) then
+  if node_eq x y then true
+  else if (get_level g x) > (get_level g y) then
     (* There cannot be a path from [x] to [y], as levels form a
        pseudo-lexicographic ordering: edges always go to equal or increasing
        levels. *)

@@ -33,10 +33,6 @@ Definition levels_pseudotopo G L :=
     has_edge G x y ->
     L x <= L y.
 
-Definition incoming_level_valid G L I :=
-  forall x y,
-    x \in I y <-> incoming_level G L y x.
-
 Record Inv G L I E : Prop := {
   Inv_acyclic :
     acyclic G;
@@ -45,7 +41,7 @@ Record Inv G L I E : Prop := {
   Inv_levels :
     forall x, 1 <= L x;
   Inv_incoming :
-    incoming_level_valid G L I;
+    I = incoming_level G L;
   Inv_entries_domain :
     dom E = nodes G;
   Inv_entries_inj :
@@ -65,7 +61,7 @@ Lemma Inv_incoming_in_dom : forall G L I E x,
   foreach (fun y => y \in nodes G) (I x).
 Proof.
   introv HInv. intros y Hy.
-  rewrites~ (>>Inv_incoming y x) in Hy.
+  rewrites~ (>>Inv_incoming) in Hy.
   forwards: edges_in_nodes y x;
   repeat (match goal with H: _ |- _ => eapply H end; eauto).
 Qed.
