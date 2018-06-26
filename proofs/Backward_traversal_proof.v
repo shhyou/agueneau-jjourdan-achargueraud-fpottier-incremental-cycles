@@ -13,6 +13,7 @@ Require Import Label.Plugin.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
+Require Import IFold_proof.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -25,20 +26,6 @@ Implicit Types I : node -> set node. (* incoming nodes *)
 Implicit Types E : map node entry.
 
 Ltac auto_tilde ::= eauto with graph maths.
-
-(******************************************************************************)
-
-Axiom ifold_spec : forall A (l: list A) B (acc: B) Inv,
-  InterruptibleFold Simple_sparse_ml.ifold
-    (@ccai_normal A B)
-    (* permitted sequences of visited elements *)
-    (fun visited => prefix visited l)
-    (* complete sequences of visited elements *)
-    (fun visited => visited = l)
-    Inv (fun (_: list A) => \[]) (fun (_: list A) => \[]).
-
-Hint Extern 1 (RegisterSpec Simple_sparse_ml.ifold) =>
-  Provide ifold_spec.
 
 (******************************************************************************)
 
@@ -247,7 +234,7 @@ Proof.
   xfun as ifoldf. hide Sifoldf. xlet as [[stack'' fuel'] continue].
 
   (* Loop invariant for ifold *)
-  xapp ys (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
+  xapp~ ys (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
     Hexists M', g ~> GraphImpl G L M' I E \*
     \[ invb G L M' m root target stack'' (without continue ys' ys) /\
        fuel' + length stack'' <= fuel + length stack' /\
@@ -258,11 +245,10 @@ Proof.
          fuel' = -1 \/ (0 <= fuel' /\ mem target ys)
        ) ]
   ).
-  exact (@nil node, 0). (* ? *)
 
   (* body of the loop *)
   { intros y ys' [stack'' fuel'] Hys.
-    xpull. intros M' (Hinvb' & Hmeasure & Hx & Hfuel'). unfold ccai_normal. xapp.
+    xpull. intros _ M' (Hinvb' & Hmeasure & Hx & Hfuel'). unfold ccai_normal. xapp.
     xmatch. xif.
     { assert (0 < fuel') by math. clear C.
       xrets. xapps. xif.
@@ -271,19 +257,19 @@ Proof.
       xapps~. xapps.
       xif.
       { (* M y = m *)
-        xrets. splits~. applys~ invb_skip_marked. }
+        xrets~. splits~. applys~ invb_skip_marked. }
       { (* Mark y and add it to the stack *)
-        xapps~. xrets. splits~.
+        xapps~. xrets~. splits~.
         { applys~ invb_mark. }
         { rew_listx. math. }
         { fupdate_case. } } }
-    { xrets. splits~. applys~ invb_without_weaken. } }
+    { xrets~. splits~. applys~ invb_without_weaken. } }
 
   (* entering the loop *)
   { splits~. applys~ invb_stack_pop. }
 
   (* the rest of the program *)
-  xpull. intros ys' M' (Hinvb' & Hmeasure & Hx & Hacc) Hys'.
+  xpull. intros ys' _ M' (Hinvb' & Hmeasure & Hx & Hacc) Hys'.
   xmatch. xif. xrets. xif.
   { (* VB_Timeout *)
     xrets. case_if~; []. splits~; apply Hinvb'. }
