@@ -1,6 +1,6 @@
 Set Implicit Arguments.
 From TLC Require Import LibTactics LibEqual LibLogic LibFun LibInt.
-From TLC Require LibSet LibMap LibList LibListZ.
+From TLC Require LibSet LibMap LibList LibListZ LibListSub.
 
 Section Map.
 
@@ -110,7 +110,7 @@ End ListZ.
 (******************************************************************************)
 
 Section List.
-Import LibList.
+Import LibList LibListSub.
 
 (* todo: _eq variants ? *)
 Lemma noduplicates_cons_inv : forall A (l: list A) (x: A),
@@ -137,7 +137,16 @@ Lemma noduplicates_rev : forall A (l: list A),
   noduplicates (rev l) = noduplicates l.
 Admitted.
 
+Lemma prefix_last_mem : forall A (x:A) xs xs',
+  prefix (xs' & x) xs ->
+  mem x xs.
+Proof.
+  introv H. destruct H. subst xs. rew_listx~.
+Qed.
+
 End List.
+
+Hint Resolve prefix_last_mem.
 
 (******************************************************************************)
 
