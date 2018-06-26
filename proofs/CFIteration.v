@@ -360,3 +360,45 @@ Proof.
     rewrite delta_star_charac_nil. intros.
     xsimpl*. }
 Qed.
+
+(* -------------------------------------------------------------------------- *)
+
+Definition calling_convention_accu_interruptible A B :=
+  func -> A -> B -> ~~(B * bool).
+
+Definition ccai_normal A B : calling_convention_accu_interruptible A B :=
+  fun f x accu =>
+    app f [x accu].
+
+Definition ccai_unboxed A1 A2 B : calling_convention_accu_interruptible (A1 * A2) B :=
+  fun f x accu =>
+    app f [(fst x) (snd x) accu].
+
+
+Section InterruptibleFold.
+
+Variable ifold : func.
+Variables A B C : Type.
+Variable call : calling_convention_accu_interruptible A B.
+Variable permitted : list A -> Prop.
+Variable complete : list A -> Prop.
+Variable I : list A -> B -> bool -> hprop.
+Variable S : C -> hprop.
+Variable S' : C -> hprop.
+
+Definition InterruptibleFold :=
+  forall f c,
+  (
+    forall x xs accu,
+    permitted (xs & x) ->
+    call f x accu
+      PRE  (                         S' c \* I  xs      accu true)
+      POST (fun '(accu, continue) => S' c \* I (xs & x) accu continue)
+  ) ->
+  forall accu,
+  app ifold [f c accu]
+    PRE  (S c \* I nil accu true)
+    POST (fun '(accu, continue) => Hexists xs,
+      S c \* I xs accu continue \* \[ if continue then complete xs else permitted xs ]).
+
+End InterruptibleFold.
