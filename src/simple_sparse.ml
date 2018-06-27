@@ -68,11 +68,6 @@ module ETbl = struct
     sort_uniq (List.map fst !r)
 end
 
-(* Simple wrapper to accomodate the order of arguments required by the generic
-   [Fold] spec defined in CFIteration.v *)
-let fold_left f l acc =
-  List.fold_left (fun acc x -> f x acc) acc l
-
 (* Interruptible fold_left *)
 let rec ifold f l acc =
   match l with
@@ -368,24 +363,24 @@ let rec visit_forward
   match stack with
   | [] -> F_Done
   | x :: stack' ->
-    if mark_eq visited_backward (get_mark g x) then
-        F_FoundPath
-    else begin
-      let stack'' = fold_left (fun y stack ->
+    let stack'', continue = ifold (fun y stack ->
+      if mark_eq visited_backward (get_mark g x) then
+        stack, false
+      else
         let y_level = get_level g y in
         if y_level = new_level then begin
           add_incoming g y x;
-          stack
+          (stack, true)
         end else if y_level < new_level then begin
           set_level g y new_level;
           set_incoming_singleton g y x;
-          y :: stack
-        end else begin
-          stack
-        end) (outgoing g x) stack'
-      in
-      visit_forward g new_level visited_backward stack''
-    end
+          (y :: stack, true)
+        end else
+          (stack, true)
+    ) (outgoing g x) stack'
+    in
+    if not continue then F_FoundPath
+    else visit_forward g new_level visited_backward stack''
 
 (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
    graph forwards starting from [w], updating the levels and incoming edges
