@@ -13,7 +13,7 @@ Require Import Label.Plugin.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
-Require Import IFold_proof.
+Require Import IFold_proof Without.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -26,39 +26,6 @@ Implicit Types I : node -> set node. (* incoming nodes *)
 Implicit Types E : map node entry.
 
 Ltac auto_tilde ::= eauto with graph maths.
-
-(******************************************************************************)
-
-Definition without (continue: bool) (ys' ys: list node): set node :=
-  if continue then
-    \set{ y | mem y ys /\ ~ mem y ys' }
-  else
-    to_set ys.
-
-Lemma without_false_incl : forall continue ys' ys'' ys,
-  without continue ys' ys \c without false ys'' ys.
-Proof.
-  intros. unfold without. case_if.
-  { rew_set. intro. rew_set. tauto. }
-  { apply incl_refl. }
-Qed.
-
-Hint Resolve without_false_incl.
-
-Lemma without_step : forall x ys' y ys,
-  x <> y ->
-  x \in without true ys' ys ->
-  x \in without true (ys' & y) ys.
-Proof.
-  introv Hxy HW. unfold without in *. rew_set in *. rew_listx.
-  rew_logic. tauto.
-Qed.
-
-Lemma without_everything : forall ys,
-  without true ys ys = \{}.
-Proof.
-  intros. unfold without. rew_set. intro. rew_set. tauto.
-Qed.
 
 (******************************************************************************)
 
