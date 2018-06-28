@@ -13,7 +13,7 @@ Require Import Label.Plugin.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
-Require Import IFold_proof Without.
+Require Import IFold_proof.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -30,24 +30,27 @@ Ltac auto_tilde ::= eauto with graph maths.
 (******************************************************************************)
 
 Record invf
-       G L0 L M I (new_level: int) (root target: node)
-       (visited: set node) (stack: list node) (without: set node) :=
+       G L0 L M I (new_level: int) (source target: node)
+       (visited: set node) (stack: list node) (processing: list node) :=
 {
   invf_visited_reachable: forall x,
-    x \in visited -> reachable (has_edge G) root x;
+    x \in visited -> reachable (has_edge G) source x;
   invf_visited_level: forall x,
     x \in visited -> new_level <= L x;
   invf_notvisited_level: forall x,
     x \notin visited -> L x = L0 x;
 
-  invf_stack_node: Forall (fun x => x \in nodes G) stack;
-  invf_stack_visited: Forall (fun x => x \in visited) stack;
-  invf_stack_level: Forall (fun x => L x = new_level) stack;
+  invf_stack: Forall (fun x =>
+       x \in nodes G
+    /\ x \in visited
+    /\ L x = new_level
+  ) stack;
+
   invf_stack_nodup: noduplicates stack;
 
   invf_visited_edge: forall x y,
     visited x -> has_edge G x y ->
-    mem x stack \/ y \in visited \/ y \in without;
+    y \in visited \/ mem x stack \/ mem y processing;
 
   invf_level_increases: forall x,
     L0 x <= L x;
@@ -79,16 +82,17 @@ Proof.
   - fupdate_case.
 Qed.
 
-Lemma nodes_below_updateL : forall G L nodes l,
-  nodes_below G (updateL nodes l L) l =
-  (nodes_below G L l) \- \set{ x | mem x nodes /\ L x < l }.
-Proof.
-  intros. unfold nodes_below. rew_set. intro x. rew_set.
-  split; intros H; unpack.
-  - rewrite updateL_eq in *. case_if~; unpack. false. math.
-  - rew_logic in *. splits~. rewrite updateL_eq. case_if~. tauto.
-Qed.
+(* Lemma nodes_below_updateL : forall G L nodes l, *)
+(*   nodes_below G (updateL nodes l L) l = *)
+(*   (nodes_below G L l) \- \set{ x | mem x nodes /\ L x < l }. *)
+(* Proof. *)
+(*   intros. unfold nodes_below. rew_set. intro x. rew_set. *)
+(*   split; intros H; unpack. *)
+(*   - rewrite updateL_eq in *. case_if~; unpack. false. math. *)
+(*   - rew_logic in *. splits~. rewrite updateL_eq. case_if~. tauto. *)
+(* Qed. *)
 
+(*
 Lemma termination_lemma : forall G L new_level stack y ys,
   noduplicates ys ->
   Forall (fun y => y \in nodes G) ys ->
@@ -118,6 +122,7 @@ Lemma termination_lemma : forall G L new_level stack y ys,
   split. now apply~ noduplicates_filter.
   introx x'. rew_listx. rew_set. tauto.
 Qed.
+*)
 
 (******************************************************************************)
 
@@ -276,63 +281,62 @@ Qed.
 *)
 Hint Resolve noduplicates_cons_tail noduplicates_cons_nomem.
 
-Lemma invf_in_stack_node : forall G L0 L M I new_level root target visited x stack W,
-  invf G L0 L M I new_level root target visited stack W ->
+Lemma invf_in_stack_node : forall G L0 L M I new_level source target visited x stack P,
+  invf G L0 L M I new_level source target visited stack P ->
   mem x stack -> x \in nodes G.
 Admitted.
 
 Hint Resolve invf_in_stack_node.
 
-Lemma invf_empty : forall G L0 L M I new_level root target visited,
-  invf G L0 L M I new_level root target visited nil \{} ->
+Lemma invf_empty : forall G L0 L M I new_level source target visited,
+  invf G L0 L M I new_level source target visited nil nil ->
   levels_pseudotopo G L /\ I = incoming_level G L.
 Admitted.
 
-Lemma invf_without_weaken : forall G L0 L M I new_level root target visited stack W W',
-  W \c W' ->
-  invf G L0 L M I new_level root target visited stack W ->
-  invf G L0 L M I new_level root target visited stack W'.
+Lemma invf_processing_weaken : forall G L0 L M I new_level source target visited stack P P',
+  suffix P' P ->
+  invf G L0 L M I new_level source target visited stack P' ->
+  invf G L0 L M I new_level source target visited stack P.
 Admitted.
 
 Lemma invf_already_at_level :
-  forall G L0 L M I new_level root target visited stack x y ys' ys,
-  to_set ys = out_edges G x ->
+  forall G L0 L M I new_level source target visited stack x y ys,
+  (* has_edge G x y -> *)
   L y = new_level ->
-  invf G L0 L M I new_level root target visited stack (without true ys' ys) ->
-  invf G L0 L M (fupdate_add I y x) new_level root target
-    (visited \u \{y}) stack (without true (ys' & y) ys).
+  invf G L0 L M I new_level source target visited stack (y :: ys) ->
+  invf G L0 L M (fupdate_add I y x) new_level source target
+    (visited \u \{y}) stack ys.
 Admitted.
 
 Lemma invf_bump_lower_level :
-  forall G L0 L M I new_level root target visited stack x y ys' ys,
-  to_set ys = out_edges G x ->
+  forall G L0 L M I new_level source target visited stack x y ys,
+  (* has_edge G x y -> *)
   L y < new_level ->
-  invf G L0 L M I new_level root target visited stack (without true ys' ys) ->
-  invf G L0 (fupdate L y new_level) M (fupdate I y \{x}) new_level root target
-    (visited \u \{y}) (y :: stack) (without true (ys' & y) ys).
+  invf G L0 L M I new_level source target visited stack (y :: ys) ->
+  invf G L0 (fupdate L y new_level) M (fupdate I y \{x}) new_level source target
+    (visited \u \{y}) (y :: stack) ys.
 Admitted.
 
 Lemma invf_skip_higher_level :
-  forall G L0 L M I new_level root target visited stack x y ys' ys,
-  to_set ys = out_edges G x ->
+  forall G L0 L M I new_level source target visited stack x y ys,
+  (* has_edge G x y -> *)
   L y > new_level ->
-  invf G L0 L M I new_level root target visited stack (without true ys' ys) ->
-  invf G L0 L M I new_level root target (visited \u \{y})
-    stack (without true (ys' & y) ys).
+  invf G L0 L M I new_level source target visited stack (y :: ys) ->
+  invf G L0 L M I new_level source target (visited \u \{y}) stack ys.
 Admitted.
 
 Lemma invf_stack_pop :
-  forall G L0 L M I new_level root target visited stack x y ys,
-  invf G L0 L M I new_level root target visited (x :: stack) \{} ->
+  forall G L0 L M I new_level source target visited stack x y ys,
   to_set ys = out_edges G x ->
-  invf G L0 L M I new_level root target visited stack (without true nil ys).
+  invf G L0 L M I new_level source target visited (x :: stack) nil ->
+  invf G L0 L M I new_level source target visited stack ys.
 Admitted.
 
-Opaque without.
+(******************************************************************************)
 
 Definition visit_forward_spec :
   forall g G L0 L M I E,
-  forall (new_level: int) (root target: node)
+  forall (new_level: int) (source target: node)
          (visited_backward: mark) (stack: list node) (visited: set node),
   acyclic G ->
   (* noduplicates stack -> *)
@@ -342,7 +346,7 @@ Definition visit_forward_spec :
   (* L_loop_inv G L stack -> *)
   (* I_loop_inv G new_level L I stack -> *)
 
-  invf G L0 L M I new_level root target visited stack \{} ->
+  invf G L0 L M I new_level source target visited stack nil ->
 
   app visit_forward [g new_level visited_backward stack]
     PRE (g ~> GraphImpl G L M I E)
@@ -359,7 +363,7 @@ Definition visit_forward_spec :
 Proof.
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
   gen L M I visited stack. induction_wf IH: (downto 0) measure; hide IH.
-  introv ?. subst measure. xcf.
+  introv ->. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~. eauto using invf_empty with maths. }
@@ -371,10 +375,12 @@ Proof.
   xfun as foldf. hide Sfoldf. xlet as [stack'' continue].
 
   (* Loop invariant for fold *)
-  xapp~ ys (fun (ys': list node) (stack'': list node) (continue: bool) =>
-    Hexists L' I' visited, g ~> GraphImpl G L' M I' E \*
-    \[ invf G L0 L' M I' new_level root target visited stack'' (without continue ys' ys)
-  ]).
+  xapp_spec~ ifold_remaining_spec
+    (fun (ys': list node) (stack'': list node) (continue: bool) =>
+      Hexists L' I' visited, g ~> GraphImpl G L' M I' E \*
+      \[ invf G L0 L' M I' new_level source target visited stack''
+           (if continue then ys' else ys)
+    ]).
 
   (* xapp ys (fun (visited: list node) (acc: list node) => *)
   (*   let L' := updateL visited new_level L in *)
@@ -390,30 +396,32 @@ Proof.
   (* ). exact nil. *)
 
   (* body of the loop *)
-  { intros y ys' stack'' Hys'. xpull. intros _ L' I' visited' Hinv.
+  { intros y ys' stack'' Hys'. xpull. intros L' I' visited' Hinv.
     unfold ccai_normal. xapp.
     xapps~. xapps~. xif.
     { (* we found a cycle; stop the traversal *)
-      xrets~. applys~ invf_without_weaken. }
-    xapps~. xrets~. xif.
-    { (* L' y = new_level *)
-      xapps~. xrets~. applys~ invf_already_at_level. }
-    xif.
+      xbreak~. applys~ invf_processing_weaken. }
+    xapps~. xif.
     { (* L' y < new_level *)
-      xapps~. xapps~. xrets~. applys~ invf_bump_lower_level. }
-    xrets~. applys~ invf_skip_higher_level. }
+      xapps~. xapps~. xcontinue~. applys~ invf_bump_lower_level. }
+    xrets~. xif.
+    { (* L' y = new_level *)
+      xapps~. xcontinue~. applys~ invf_already_at_level. }
+    { (* L' y > new_level *)
+      asserts~: (L' y > new_level).
+      xcontinue~. applys~ invf_skip_higher_level. } }
 
   (* entering the loop *)
   { applys~ invf_stack_pop. }
 
   (* the rest of the program. *)
-  xpull. intros ys' _ L' I' visited' Hinv' Hcontinue.
+  xpull. intros ys' L' I' visited' Hinv' Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
     case_if~;[]. xrets~. }
 
+  case_if~;[]. subst ys'.
   (* Tail-recursive call. *)
-  case_if~;[]. subst ys'. rewrite without_everything in Hinv'.
   xapp~ Hinv'.
   { admit. }
 Qed.

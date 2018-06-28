@@ -144,9 +144,27 @@ Proof.
   introv H. destruct H. subst xs. rew_listx~.
 Qed.
 
+Definition suffix {A} (ys xs : list A) :=
+  exists zs, zs ++ ys = xs.
+
+Lemma suffix_cons_mem : forall A (x:A) xs xs',
+  suffix (x :: xs') xs ->
+  mem x xs.
+Proof.
+  introv H. destruct H. subst xs. rew_listx~.
+Qed.
+
+Lemma suffix_mem : forall A x (xs xs': list A),
+  suffix xs' xs ->
+  mem x xs' ->
+  mem x xs.
+Proof.
+  introv H1 H2. destruct H1. subst xs. rew_listx~.
+Qed.
+
 End List.
 
-Hint Resolve prefix_last_mem.
+Hint Resolve prefix_last_mem suffix_cons_mem.
 
 (******************************************************************************)
 

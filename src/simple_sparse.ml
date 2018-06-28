@@ -77,6 +77,12 @@ let rec ifold f l acc =
     if snd ret then ifold f xs (fst ret)
     else ret
 
+let continue_with (x: 'a): 'a * bool =
+  (x, true)
+
+let break_with (x: 'a): 'a * bool =
+  (x, false)
+
 (******************************************************************************)
 (* The graph structure.
 
@@ -280,20 +286,21 @@ let rec visit_backward
   | [] -> VB_Complete
   | node :: stack' ->
     let (stack'', fuel'), continue = ifold (fun y (stack, fuel) ->
-      if fuel > 0 then begin
-        let fuel = fuel - 1 in
+      if fuel = 0 then
+        (* There is no fuel left *)
+        break_with (stack, -1)
+      else begin
         if node_eq y target then
-          (* A path to [target] has been found, stop the traversal *)
-          ((stack, fuel), false)
+          (* A path to [target] has been found *)
+          break_with (stack, fuel - 1)
         else if mark_eq (get_mark g y) mark then
-          ((stack, fuel), true)
+          (* This node has already been visited, skip it *)
+          continue_with (stack, fuel - 1)
         else begin
           set_mark g y mark;
-          ((y :: stack, fuel), true)
+          continue_with (y :: stack, fuel - 1)
         end
-      end else
-        (* There is no fuel left, stop the traversal *)
-        ((stack, -1), false)
+      end
     ) (incoming g node) (stack', fuel)
     in
     if not continue then
@@ -331,14 +338,14 @@ let backward_traversal
   match visit_backward g w mark v_level [v] with
   | VB_Found -> B_Found
   | VB_Timeout ->
-    (* assert ((get_level g w) < (get_level g v) + 1); *)
+    (* w_level < v_level + 1 *)
     B_Continue (v_level + 1, mark)
   | VB_Complete ->
     let w_level = get_level g w in
     if w_level = v_level then
       B_Done
     else begin
-      (* assert (w_level < v_level); *)
+      (* w_level < v_level *)
       B_Continue (v_level, mark)
     end
 
@@ -365,18 +372,20 @@ let rec visit_forward
   | x :: stack' ->
     let stack'', continue = ifold (fun y stack ->
       if mark_eq visited_backward (get_mark g x) then
-        stack, false
-      else
+        (* We found a path to a marked node *)
+        break_with stack
+      else begin
         let y_level = get_level g y in
-        if y_level = new_level then begin
-          add_incoming g y x;
-          (stack, true)
-        end else if y_level < new_level then begin
+        if y_level < new_level then begin
           set_level g y new_level;
           set_incoming_singleton g y x;
-          (y :: stack, true)
-        end else
-          (stack, true)
+          continue_with (y :: stack)
+        end else if y_level = new_level then begin
+          add_incoming g y x;
+          continue_with stack
+        end else (* y_level > new_level *)
+          continue_with stack
+      end
     ) (outgoing g x) stack'
     in
     if not continue then F_FoundPath

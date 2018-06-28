@@ -44,5 +44,73 @@ Proof.
     { xrets~. applys* prove_prefix_snoc. } }
 Qed.
 
-Hint Extern 1 (RegisterSpec Simple_sparse_ml.ifold) =>
+Hint Extern 1 (RegisterSpec ifold) =>
   Provide ifold_spec.
+
+
+(* Derived spec, where the invariant takes the list of *remaining* elements,
+   instead of the list of already visited ones.
+*)
+Lemma ifold_remaining_spec : forall A B Inv (l: list A) (f:func),
+  (forall x xs (accu:B),
+     suffix (x :: xs) l ->
+     app f [x accu]
+       PRE (Inv (x :: xs) accu true)
+       POST (fun '(accu, continue) => Inv xs accu continue)) ->
+  forall accu,
+  app ifold [f l accu]
+    PRE (Inv l accu true)
+    POST (fun '(accu, continue) => Hexists xs,
+      Inv xs accu continue \* \[ if continue then xs = nil else suffix xs l ]).
+Proof.
+  introv S. intros. xapp~ l (fun xs accu continue =>
+    Hexists xs', Inv xs' accu continue \* \[ xs ++ xs' = l ]
+  ).
+
+  { introv HP. xpull. intros _ xs' <-. unfold ccai_normal.
+    forwards~ [xs'' ?]: use_prefix_snoc HP. subst xs'.
+    xapp xs''. now exists*. intros [? ?]. hsimpl; rew_list~. }
+
+  intros [? ?]. hsimpl. case_if; subst.
+  { forwards*: self_eq_app_l_inv. }
+  { exists*. }
+Qed.
+
+(******************************************************************************)
+
+Lemma continue_with_spec : forall A (x: A),
+  app continue_with [x]
+    PRE \[]
+    POST (fun '(y, b) => \[ y = x /\ b = true ]).
+Proof. intros. xcf_go~. Qed.
+
+Hint Extern 1 (RegisterSpec continue_with) =>
+  Provide continue_with_spec.
+
+Lemma break_with_spec : forall A (x: A),
+  app break_with [x]
+    PRE \[]
+    POST (fun '(y, b) => \[ y = x /\ b = false ]).
+Proof. intros. xcf_go~. Qed.
+
+Hint Extern 1 (RegisterSpec break_with) =>
+  Provide break_with_spec.
+
+Ltac xbreakcontinue_core :=
+  let b := fresh in
+  let H := fresh in
+  xapp; intros [? b]; xpull; intros [-> H];
+  first [ rewrite <-isTrue_eq_false_eq, isTrue_istrue in H
+        | rewrite istrue_eq_eq_true in H ];
+  subst b;
+  hsimpl.
+
+Tactic Notation "xcontinue" :=
+  xbreakcontinue_core.
+Tactic Notation "xbreak" :=
+  xbreakcontinue_core.
+
+Tactic Notation "xcontinue" "~" :=
+  xcontinue; auto_tilde.
+Tactic Notation "xbreak" "~" :=
+  xbreak; auto_tilde.
