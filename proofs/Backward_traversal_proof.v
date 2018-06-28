@@ -298,11 +298,11 @@ Proof.
     { (* L w = L v *)
       xclose~ g. xrets~. splits~.
       intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres.
-      applys~ reachable_same_level. }
+      applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
       xclose~ g. xrets~. splits~.
       { intros. applys~ exploit_reachable_incoming_src_marked. }
-      { left. splits~. intros. forwards~: reachable_same_level. } } }
+      { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 Qed.
 
 Hint Extern 1 (RegisterSpec backward_traversal) => Provide backward_traversal_spec.

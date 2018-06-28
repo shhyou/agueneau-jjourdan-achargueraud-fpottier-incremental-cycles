@@ -5,7 +5,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation LibTactics.
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 
-Require Import GraphModel GraphImpl GraphInv.
+Require Import GraphModel GraphImpl.
 
 Implicit Types x y z : node.
 Implicit Types G : graph node.
@@ -14,6 +14,22 @@ Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
 
 Ltac auto_tilde ::= eauto with graph maths.
+
+(******************************************************************************)
+
+Definition incoming_level G L : binary node :=
+  fun x y => has_edge G y x /\ L y = L x.
+
+Hint Unfold incoming_level : rel_crush.
+
+Definition outgoing_level G L : binary node :=
+  fun x y => has_edge G x y /\ L y = L x.
+
+Hint Unfold outgoing_level : rel_crush.
+
+(******************************************************************************)
+
+Notation reachable := rtclosure.
 
 (******************************************************************************)
 
@@ -118,23 +134,6 @@ Proof.
 Qed.
 
 Hint Resolve has_edge_of_incoming_level.
-
-Lemma reachable_same_level : forall G L I E x y,
-  Inv G L I E ->
-  reachable (has_edge G) x y ->
-  L x = L y ->
-  reachable (incoming_level G L) y x.
-Proof.
-  introv HInv H. apply prove_path_reverse in H. revert x y H.
-  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
-  { intros. apply rtclosure_refl. }
-  { intros y x z Hedge_xy Hreachable_yz Hreachable_yz_level Hlevel_xz.
-    assert (L y = L x).
-    { forwards~: Inv_pseudotopo Hedge_xy.
-      rewrite <-rtclosure_reverse in Hreachable_yz.
-      forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
-    applys~ rtclosure_l y. unfolds~ incoming_level. }
-Qed.
 
 Lemma exploit_reachable_incoming_src_marked : forall G L M m v x,
   M x = m ->

@@ -1,7 +1,8 @@
 Set Implicit Arguments.
 
 From TLC Require Import LibInt LibRelation LibSet LibMap LibTactics.
-Require Import GraphModel.
+Require Import LibRelationExtra.
+Require Import GraphModel Paths.
 
 Require Import Entry.
 Require Import GraphImpl.
@@ -14,19 +15,12 @@ Ltac auto_tilde ::= eauto with maths.
 (******************************************************************************)
 (* Functional invariants *)
 
-Notation reachable := rtclosure.
-
 Implicit Types x y z : node.
 Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
 Implicit Types E : map node entry.
-
-Definition incoming_level G L : binary node :=
-  fun x y => has_edge G y x /\ L y = L x.
-
-Hint Unfold incoming_level : rel_crush.
 
 Definition levels_pseudotopo G L :=
   forall x y,
@@ -73,4 +67,21 @@ Lemma Inv_pseudotopo_reachable : forall G L I E x y,
 Proof.
   intros. applys~ rtclosure_ind_l (has_edge G) (fun x y => L x <= L y).
   introv He. forwards~: Inv_pseudotopo He.
+Qed.
+
+Lemma Inv_reachable_same_level : forall G L I E x y,
+  Inv G L I E ->
+  reachable (has_edge G) x y ->
+  L x = L y ->
+  reachable (incoming_level G L) y x.
+Proof.
+  introv HInv H. apply prove_path_reverse in H. revert x y H.
+  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
+  { intros. apply rtclosure_refl. }
+  { intros y x z Hedge_xy Hreachable_yz Hreachable_yz_level Hlevel_xz.
+    assert (L y = L x).
+    { forwards~: Inv_pseudotopo Hedge_xy.
+      rewrite <-rtclosure_reverse in Hreachable_yz.
+      forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
+    applys~ rtclosure_l y. unfolds~ incoming_level. }
 Qed.
