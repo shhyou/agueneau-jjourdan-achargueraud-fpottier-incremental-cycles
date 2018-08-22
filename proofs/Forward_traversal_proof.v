@@ -57,10 +57,6 @@ Record invf
 
   invf_level_increases: forall x,
     L0 x = L x \/ (L0 x < L x /\ L x = new_level);
-  invf_visited_edge_levels: forall x y,
-    x \in visited -> y \in visited ->
-    has_edge G x y ->
-    L x <= L y;
 }.
 
 (******************************************************************************)
@@ -300,16 +296,18 @@ Lemma invf_empty : forall G L0 L M I new_level source target visited,
 Proof.
   introv HI. split.
   { unfold levels_pseudotopo. intros x y Hxy.
-    tests: (x \in visited); [| rewrites~ (>> invf_notvisited_level HI x)].
-    { tests: (y \in visited).
-      { apply~ (>> invf_visited_edge_levels HI x y). }
-      { forwards~ ->: invf_notvisited_level HI y.
-        forwards~: invf_visited_edge HI. rew_listx in *.
-        branches; try tauto.
-        forwards~ [?|?]: invf_level_increases HI x;[].
-        forwards~: invf_levels_pseudotopo HI x y. } }
-    { forwards~: invf_level_increases HI y.
-      forwards~: invf_levels_pseudotopo HI x y. branches~. } }
+    forwards~ HL0: invf_levels_pseudotopo HI x y.
+    forwards~ [<-|(Ix1&Ix2)]: invf_level_increases HI x.
+    { forwards~ [?|?]: invf_level_increases HI y. }
+    { rewrite Ix2 in *.
+      forwards~ [Ey|(Iy1&Iy2)]: invf_level_increases HI y;[].
+      rewrite <-Ey in *.
+      tests: (x \in visited).
+      { tests: (y \in visited).
+        { forwards~: invf_visited_level HI y. }
+        { forwards~: invf_visited_edge HI x y. rew_listx in *.
+          branches~; now false. } }
+      { forwards~: invf_notvisited_level HI x. } } }
   { admit. (* TODO *) }
 Admitted.
 
@@ -350,14 +348,6 @@ Proof.
       tests: (y \in visited).
       { forwards~: invf_visited_edge HI y y'. rew_listx in *. tauto. }
       { forwards~: invf_notvisited_level. } } }
-  { intros x' y' Hx' Hy' Hx'y'. rew_set in *. do 2 branches.
-    { forwards~: invf_visited_edge_levels HI x' y'. }
-    { subst x'. forwards~: invf_visited_level HI y'. }
-    { subst y'.
-      forwards~ [<-|?]: invf_level_increases HI x'.
-      forwards~: HL0 x' y.
-      forwards~ [?|?]: invf_level_increases HI y. }
-    { subst x' y'. math. } }
 Qed.
 
 Lemma invf_bump_lower_level :
@@ -391,15 +381,6 @@ Proof.
   { intros z. fupdate_case.
     { subst z. forwards~ [->|?]: invf_level_increases HI y. }
     { applys~ HI. } }
-  { intros x' y' Hx' Hy' Hx'y'. rew_set in *.
-    fupdate_case.
-    { subst x'. clear Hx'. fupdate_case. branches;[|now false]. applys~ HI. }
-    { branches Hx';[|now false]. fupdate_case.
-      { subst y'. clear Hy'.
-        forwards~ [<-|?]: invf_level_increases HI x';[].
-        forwards~ [?|?]: invf_level_increases HI y;[].
-        forwards~: HL0 x' y. }
-      { branches;[|now false]. applys~ HI. } } }
 Qed.
 
 Lemma invf_skip_higher_level :
@@ -423,16 +404,6 @@ Proof.
   { intros x' y' Hx' Hx'y'. rew_set in *. branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
     { subst x'. forwards~ [?|?]: invf_level_increases HI y. } }
-  { intros x' y' Hx' Hy' Hx'y'. rew_set in *.
-    forwards~: HL0 x' y'. do 2 branches.
-    { applys~ HI. }
-    { subst x'.
-      forwards~ [?|?]: invf_level_increases HI y;[].
-      forwards~ [?|?]: invf_level_increases HI y'. }
-    { subst y'.
-      forwards~ [?|?]: invf_level_increases HI x';[].
-      forwards~ [?|?]: invf_level_increases HI y. }
-    { subst x' y'. math. } }
 Qed.
 
 Lemma invf_stack_pop :
