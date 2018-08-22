@@ -35,9 +35,12 @@ Definition edge_to_upd G L0 new_level :=
 Hint Unfold edge_to_upd : rel_crush.
 
 Record invf
-       G L0 L M I (new_level: int) (source: node)
+       G L0 L M I (new_level: int) (source: node) (target: set node)
        (visited: set node) (stack: list node) (processing: list node) :=
 {
+  invf_source: source \in visited;
+  invf_target: target \# visited;
+
   invf_visited_level: forall x,
     x \in visited -> new_level <= L x;
   invf_notvisited_level: forall x,
@@ -287,8 +290,9 @@ Qed.
 *)
 Hint Resolve noduplicates_cons_tail noduplicates_cons_nomem.
 
-Lemma invf_in_stack_node : forall G L0 L M I new_level source visited x stack P,
-  invf G L0 L M I new_level source visited stack P ->
+Lemma invf_in_stack_node :
+  forall G L0 L M I new_level source target visited x stack P,
+  invf G L0 L M I new_level source target visited stack P ->
   mem x stack -> x \in nodes G.
 Proof.
   introv HI HM. forwards~: Forall_mem_inv HI HM. tauto.
@@ -296,8 +300,8 @@ Qed.
 
 Hint Resolve invf_in_stack_node.
 
-Lemma invf_empty : forall G L0 L M I new_level source visited,
-  invf G L0 L M I new_level source visited nil nil ->
+Lemma invf_empty : forall G L0 L M I new_level source target visited,
+  invf G L0 L M I new_level source target visited nil nil ->
   levels_pseudotopo G L /\ I = incoming_level G L.
 Proof.
   introv HI. split.
@@ -316,10 +320,10 @@ Proof.
   { admit. (* TODO *) }
 Admitted.
 
-Lemma invf_processing_weaken : forall G L0 L M I new_level source visited stack P P',
+Lemma invf_processing_weaken : forall G L0 L M I new_level source target visited stack P P',
   suffix P' P ->
-  invf G L0 L M I new_level source visited stack P' ->
-  invf G L0 L M I new_level source visited stack P.
+  invf G L0 L M I new_level source target visited stack P' ->
+  invf G L0 L M I new_level source target visited stack P.
 Proof.
   introv HS HI.
   constructor; try solve[apply HI].
@@ -328,17 +332,20 @@ Proof.
 Qed.
 
 Lemma invf_already_at_level :
-  forall G L0 L M I new_level source visited stack x y ys,
+  forall G L0 L M I new_level source target visited stack x y ys,
   x \in visited ->
+  ~ y \in target ->
   L0 x < new_level ->
   has_edge G x y ->
   L y = new_level ->
-  invf G L0 L M I new_level source visited stack (y :: ys) ->
-  invf G L0 L M (fupdate_add I y x) new_level source
+  invf G L0 L M I new_level source target visited stack (y :: ys) ->
+  invf G L0 L M (fupdate_add I y x) new_level source target
     (visited \u \{y}) stack ys.
 Proof.
-  introv Hx HL0x Hxy Hy HI.
+  introv Hx HTy HL0x Hxy Hy HI.
   constructor; try solve[apply HI].
+  { rew_set. left. applys~ HI. }
+  { applys~ disj_union_singl. applys HI. }
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
     math. }
   { intros z Hz. rew_set in Hz. rew_logic in Hz. unpack.
@@ -356,17 +363,20 @@ Proof.
 Qed.
 
 Lemma invf_bump_lower_level :
-  forall G L0 L M I new_level source visited stack x y ys,
+  forall G L0 L M I new_level source target visited stack x y ys,
   x \in visited ->
+  ~ y \in target ->
   L0 x < new_level ->
   has_edge G x y ->
   L y < new_level ->
-  invf G L0 L M I new_level source visited stack (y :: ys) ->
-  invf G L0 (fupdate L y new_level) M (fupdate I y \{x}) new_level source
+  invf G L0 L M I new_level source target visited stack (y :: ys) ->
+  invf G L0 (fupdate L y new_level) M (fupdate I y \{x}) new_level source target
     (visited \u \{y}) (y :: stack) ys.
 Proof.
-  introv Hx HL0x Hxy Hy HI.
+  introv Hx HTy HL0x Hxy Hy HI.
   constructor; try solve[apply HI].
+  { rew_set. left. apply HI. }
+  { applys~ disj_union_singl. applys HI. }
   { intros z Hz. rew_set in Hz. fupdate_case.
     branches; [now applys~ HI | subst z]. false~. }
   { intros z Hz. rew_set in Hz. rew_logic in Hz. unpack.
@@ -390,16 +400,19 @@ Proof.
 Qed.
 
 Lemma invf_skip_higher_level :
-  forall G L0 L M I new_level source visited stack x y ys,
+  forall G L0 L M I new_level source target visited stack x y ys,
   x \in visited ->
+  ~ y \in target ->
   L0 x < new_level ->
   has_edge G x y ->
   L y > new_level ->
-  invf G L0 L M I new_level source visited stack (y :: ys) ->
-  invf G L0 L M I new_level source (visited \u \{y}) stack ys.
+  invf G L0 L M I new_level source target visited stack (y :: ys) ->
+  invf G L0 L M I new_level source target (visited \u \{y}) stack ys.
 Proof.
-  introv Hx HL0x Hxy Hy HI.
+  introv Hx HTy HL0x Hxy Hy HI.
   constructor; try solve[apply HI].
+  { rew_set. left. apply HI. }
+  { apply~ disj_union_singl. apply HI. }
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
     math. }
   { intros z Hz. rew_set in Hz. rew_logic in Hz. unpack. applys~ HI. }
@@ -414,10 +427,10 @@ Proof.
 Qed.
 
 Lemma invf_stack_pop :
-  forall G L0 L M I new_level source visited stack x ys,
+  forall G L0 L M I new_level source target visited stack x ys,
   to_set ys = out_edges G x ->
-  invf G L0 L M I new_level source visited (x :: stack) nil ->
-  invf G L0 L M I new_level source visited stack ys.
+  invf G L0 L M I new_level source target visited (x :: stack) nil ->
+  invf G L0 L M I new_level source target visited stack ys.
 Proof.
   introv Hys HI.
   constructor; try solve[apply HI].
@@ -432,10 +445,13 @@ Qed.
 
 (******************************************************************************)
 
+Definition marked M m : set node :=
+  \set{ x | M x = m }.
+
 Definition visit_forward_spec :
   forall g G L0 L M I E,
   forall (new_level: int) (source: node)
-         (visited_backward: mark) (stack: list node) (visited: set node),
+         (m: mark) (stack: list node) (visited: set node),
   acyclic G ->
   (* noduplicates stack -> *)
   (* Forall (fun x => x \in nodes G) stack -> *)
@@ -444,9 +460,9 @@ Definition visit_forward_spec :
   (* L_loop_inv G L stack -> *)
   (* I_loop_inv G new_level L I stack -> *)
 
-  invf G L0 L M I new_level source visited stack nil ->
+  invf G L0 L M I new_level source (marked M m) visited stack nil ->
 
-  app visit_forward [g new_level visited_backward stack]
+  app visit_forward [g new_level m stack]
     PRE (g ~> GraphImpl G L M I E)
     POST (fun (res: forward_traversal_result_) =>
       Hexists L' I', g ~> GraphImpl G L' M I' E \*
@@ -481,7 +497,7 @@ Proof.
   xapp_spec~ ifold_remaining_spec
     (fun (ys': list node) (stack'': list node) (continue: bool) =>
       Hexists L' I' visited, g ~> GraphImpl G L' M I' E \*
-      \[ invf G L0 L' M I' new_level source visited stack''
+      \[ invf G L0 L' M I' new_level source (marked M m) visited stack''
            (if continue then ys' else ys)
          /\ x \in visited
     ]).
@@ -505,6 +521,7 @@ Proof.
     xapps~. xapps~. xif.
     { (* we found a cycle; stop the traversal *)
       xbreak~. splits~. applys~ invf_processing_weaken. }
+    assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
     xapps~. xif.
     { (* L' y < new_level *)
       xapps~. xapps~. xcontinue~. split.
@@ -540,14 +557,18 @@ Qed.
 
 (******************************************************************************)
 
-Lemma invf_init : forall G L M I E w new_w_level,
+Lemma invf_init : forall G L M I E w new_w_level m,
   w \in nodes G ->
+  M w <> m ->
   L w < new_w_level ->
   Inv G L I E ->
-  invf G L (fupdate L w new_w_level) M (fupdate I w \{}) new_w_level w \{w} (w :: nil) nil.
+  invf G L (fupdate L w new_w_level) M (fupdate I w \{})
+       new_w_level w (marked M m) \{w} (w :: nil) nil.
 Proof.
-  introv Nw Hw HI.
+  introv Nw Tw Hw HI.
   constructor.
+  { rew_set. tauto. }
+  { rew_set. intros. rew_set in *. substs~. }
   { intros. rew_set in *. subst x. fupdate_case. }
   { intros. fupdate_case. }
   { rew_listx. rew_set. repeat splits~. fupdate_case. }
@@ -562,6 +583,7 @@ Definition forward_traversal_spec :
   forall g G L M E (w: node) (new_w_level: int) (visited_backward: mark),
   w \in nodes G ->
   L w < new_w_level ->
+  M w <> visited_backward ->
   app forward_traversal [g w new_w_level visited_backward]
     PRE (g ~> Graph G L M E)
     POST (fun (res: forward_traversal_result_) =>

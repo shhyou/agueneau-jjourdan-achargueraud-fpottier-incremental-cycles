@@ -371,7 +371,7 @@ let rec visit_forward
   | [] -> F_Done
   | x :: stack' ->
     let stack'', continue = ifold (fun y stack ->
-      if mark_eq visited_backward (get_mark g x) then
+      if mark_eq visited_backward (get_mark g y) then
         (* We found a path to a marked node *)
         break_with stack
       else begin

@@ -259,6 +259,8 @@ Lemma backward_traversal_spec :
            | B_Found => reachable (has_edge G) w v
            | B_Done => L v = L w /\ ~ reachable (has_edge G) w v
            | B_Continue new_w_level visited_mark =>
+             M' w <> visited_mark
+             /\
              (forall x,
                  M' x = visited_mark ->
                  L x = L v /\ reachable (has_edge G) x v)

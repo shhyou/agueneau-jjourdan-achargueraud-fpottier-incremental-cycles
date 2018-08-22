@@ -213,6 +213,16 @@ Lemma card_diff_single' : forall (A : Type) (E : set A) (x : A),
   Z_of_nat (card (E \-- x)) = (card E) - 1.
 Admitted.
 
+Lemma disj_union_singl : forall A (E1 E2: set A) (x: A),
+  ~ x \in E1 ->
+  E1 \# E2 ->
+  E1 \# E2 \u '{x}.
+Proof.
+  introv Hx HD. rew_set in *.
+  intros z ? ?. rew_set in *. specializes HD z.
+  branches~. subst z. false.
+Qed.
+
 End Set_.
 
 (******************************************************************************)

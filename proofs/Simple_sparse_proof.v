@@ -60,7 +60,7 @@ Proof.
   { (* B_Done *)
     xrets. unpack. assumption. }
   { (* B_Continue *)
-    destruct Hres as [Hres1 Hres2].
+    destruct Hres as (Hres1 & Hres2 & Hres3).
     xapp~ as fres. { branches; math. }
     xmatch.
     { (* F_FoundPath *)
