@@ -29,6 +29,11 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 (******************************************************************************)
 
+Definition edge_to_upd G L0 new_level :=
+  fun x y => has_edge G x y /\ L0 x < new_level.
+
+Hint Unfold edge_to_upd : rel_crush.
+
 Record invf
        G L0 L M I (new_level: int) (source target: node)
        (visited: set node) (stack: list node) (processing: list node) :=
@@ -42,6 +47,7 @@ Record invf
        x \in nodes G
     /\ x \in visited
     /\ L x = new_level
+    /\ L0 x < new_level
   ) stack;
 
   invf_stack_nodup: noduplicates stack;
@@ -49,8 +55,8 @@ Record invf
   invf_visited_reachable: forall x,
     x \in visited -> reachable (edge_to_upd G L0 new_level) source x;
   invf_visited_edge: forall x y,
-    x \in visited -> has_edge G x y ->
-    y \in visited \/ mem x stack \/ mem y processing \/ new_level <= L0 x;
+    x \in visited -> edge_to_upd G L0 new_level x y ->
+    y \in visited \/ mem x stack \/ mem y processing;
 
   invf_levels_pseudotopo:
     levels_pseudotopo G L0;
@@ -303,10 +309,9 @@ Proof.
       forwards~ [Ey|(Iy1&Iy2)]: invf_level_increases HI y;[].
       rewrite <-Ey in *.
       tests: (x \in visited).
-      { tests: (y \in visited).
-        { forwards~: invf_visited_level HI y. }
-        { forwards~: invf_visited_edge HI x y. rew_listx in *.
-          branches~; now false. } }
+      { forwards~: invf_visited_edge HI x y. now unfolds~ edge_to_upd.
+        rew_listx in *. branches~; try (now false).
+        forwards~: invf_visited_level HI y. }
       { forwards~: invf_notvisited_level HI x. } } }
   { admit. (* TODO *) }
 Admitted.
@@ -325,6 +330,7 @@ Qed.
 Lemma invf_already_at_level :
   forall G L0 L M I new_level source target visited stack x y ys,
   x \in visited ->
+  L0 x < new_level ->
   has_edge G x y ->
   L y = new_level ->
   levels_pseudotopo G L0 ->
@@ -332,7 +338,7 @@ Lemma invf_already_at_level :
   invf G L0 L M (fupdate_add I y x) new_level source target
     (visited \u \{y}) stack ys.
 Proof.
-  introv Hx Hxy Hy HL0 HI.
+  introv Hx HL0x Hxy Hy HL0 HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
     math. }
@@ -341,18 +347,19 @@ Proof.
   { applys Forall_pred_incl. now applys~ invf_stack.
     intros z (?&?&?). rew_set. tauto. }
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
-    applys~ (>> rtclosure_r x). now applys~ HI. }
+    applys~ (>> rtclosure_r x). now applys~ HI. unfolds~ edge_to_upd. }
   { intros x' y' Hx' Hx'y'. rew_set in *. branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
     { subst x'.
       tests: (y \in visited).
       { forwards~: invf_visited_edge HI y y'. rew_listx in *. tauto. }
-      { forwards~: invf_notvisited_level. } } }
+      { forwards~: invf_notvisited_level. unfolds edge_to_upd. math. } } }
 Qed.
 
 Lemma invf_bump_lower_level :
   forall G L0 L M I new_level source target visited stack x y ys,
   x \in visited ->
+  L0 x < new_level ->
   has_edge G x y ->
   L y < new_level ->
   levels_pseudotopo G L0 ->
@@ -360,7 +367,7 @@ Lemma invf_bump_lower_level :
   invf G L0 (fupdate L y new_level) M (fupdate I y \{x}) new_level source target
     (visited \u \{y}) (y :: stack) ys.
 Proof.
-  introv Hx Hxy Hy HL0 HI.
+  introv Hx HL0x Hxy Hy HL0 HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. fupdate_case.
     branches; [now applys~ HI | subst z]. false~. }
@@ -368,12 +375,13 @@ Proof.
     fupdate_case. applys~ HI. }
   { rew_listx. rew_set. repeat splits~.
     { fupdate_case. }
+    { forwards~ [?|?]: invf_level_increases HI y. }
     { eapply Forall_pred_incl. now applys~ HI. intros ? ?. unpack.
       rew_set. fupdate_case. } }
   { applys~ noduplicates_cons; [| now applys~ HI]. intro My.
     forwards~: Forall_mem_inv HI My. math. }
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
-    applys~ (>> rtclosure_r x). now applys~ HI. }
+    applys~ (>> rtclosure_r x). now applys~ HI. unfolds~ edge_to_upd. }
   { intros x' y' Hx' Hx'y'. rew_set in *. rew_listx in *.
     branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
@@ -386,13 +394,14 @@ Qed.
 Lemma invf_skip_higher_level :
   forall G L0 L M I new_level source target visited stack x y ys,
   x \in visited ->
+  L0 x < new_level ->
   has_edge G x y ->
   L y > new_level ->
   levels_pseudotopo G L0 ->
   invf G L0 L M I new_level source target visited stack (y :: ys) ->
   invf G L0 L M I new_level source target (visited \u \{y}) stack ys.
 Proof.
-  introv Hx Hxy Hy HL0 HI.
+  introv Hx HL0x Hxy Hy HL0 HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
     math. }
@@ -400,10 +409,11 @@ Proof.
   { eapply Forall_pred_incl. applys~ HI. intros z (?&?&?).
     rew_set. tauto. }
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
-    applys~ (>> rtclosure_r x). applys~ HI. }
+    applys~ (>> rtclosure_r x). applys~ HI. unfolds~ edge_to_upd. }
   { intros x' y' Hx' Hx'y'. rew_set in *. branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
-    { subst x'. forwards~ [?|?]: invf_level_increases HI y. } }
+    { subst x'. unfolds edge_to_upd.
+      forwards~ [?|?]: invf_level_increases HI y; math. } }
 Qed.
 
 Lemma invf_stack_pop :
@@ -419,7 +429,7 @@ Proof.
   { intros x' y' Hx' Hx'y'.
     forwards~: invf_visited_edge HI x' y'. rew_listx in *.
     repeat branches~; try (now false);[].
-    subst x'. forwards~: mem_of_has_edge. }
+    subst x'. forwards~: mem_of_has_edge Hx'y'. }
 Qed.
 
 
@@ -465,6 +475,10 @@ Proof.
   xapp~ as ys. intros [ys_nodup Hys].
 
   xfun as foldf. hide Sfoldf. xlet as [stack'' continue].
+
+  (* TODO: lemma? *)
+  assert (L0 x < new_level).
+  { forwards~: invf_stack __. rew_listx~ in *. }
 
   (* Loop invariant for fold *)
   xapp_spec~ ifold_remaining_spec
