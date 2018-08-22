@@ -33,8 +33,6 @@ Record invf
        G L0 L M I (new_level: int) (source target: node)
        (visited: set node) (stack: list node) (processing: list node) :=
 {
-  invf_visited_reachable: forall x,
-    x \in visited -> reachable (has_edge G) source x;
   invf_visited_level: forall x,
     x \in visited -> new_level <= L x;
   invf_notvisited_level: forall x,
@@ -48,6 +46,8 @@ Record invf
 
   invf_stack_nodup: noduplicates stack;
 
+  invf_visited_reachable: forall x,
+    x \in visited -> reachable (edge_to_upd G L0 new_level) source x;
   invf_visited_edge: forall x y,
     x \in visited -> has_edge G x y ->
     y \in visited \/ mem x stack \/ mem y processing \/ new_level <= L0 x;
@@ -335,13 +335,13 @@ Proof.
   introv Hx Hxy Hy HL0 HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
-    applys~ (>> rtclosure_r x). now applys~ HI. }
-  { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
     math. }
   { intros z Hz. rew_set in Hz. rew_logic in Hz. unpack.
     applys~ HI. }
   { applys Forall_pred_incl. now applys~ invf_stack.
     intros z (?&?&?). rew_set. tauto. }
+  { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
+    applys~ (>> rtclosure_r x). now applys~ HI. }
   { intros x' y' Hx' Hx'y'. rew_set in *. branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
     { subst x'.
@@ -362,8 +362,6 @@ Lemma invf_bump_lower_level :
 Proof.
   introv Hx Hxy Hy HL0 HI.
   constructor; try solve[apply HI].
-  { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
-    applys~ (>> rtclosure_r x). now applys~ HI. }
   { intros z Hz. rew_set in Hz. fupdate_case.
     branches; [now applys~ HI | subst z]. false~. }
   { intros z Hz. rew_set in Hz. rew_logic in Hz. unpack.
@@ -374,6 +372,8 @@ Proof.
       rew_set. fupdate_case. } }
   { applys~ noduplicates_cons; [| now applys~ HI]. intro My.
     forwards~: Forall_mem_inv HI My. math. }
+  { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
+    applys~ (>> rtclosure_r x). now applys~ HI. }
   { intros x' y' Hx' Hx'y'. rew_set in *. rew_listx in *.
     branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
@@ -395,12 +395,12 @@ Proof.
   introv Hx Hxy Hy HL0 HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
-    applys~ (>> rtclosure_r x). applys~ HI. }
-  { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
     math. }
   { intros z Hz. rew_set in Hz. rew_logic in Hz. unpack. applys~ HI. }
   { eapply Forall_pred_incl. applys~ HI. intros z (?&?&?).
     rew_set. tauto. }
+  { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
+    applys~ (>> rtclosure_r x). applys~ HI. }
   { intros x' y' Hx' Hx'y'. rew_set in *. branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
     { subst x'. forwards~ [?|?]: invf_level_increases HI y. } }
