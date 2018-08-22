@@ -42,7 +42,7 @@ Record invb
   invb_stack: Forall (fun x => x \in nodes G /\ M x = m) stack;
 
   invb_marked_reachable: forall x,
-    M x = m -> reachable (incoming_src_marked G L M m) source x;
+    M x = m -> reachable (incoming_level G L) source x;
   invb_marked_edges: forall x y,
     M x = m -> incoming_level G L x y ->
     M y = m \/ mem x stack \/ mem y processing;
@@ -117,9 +117,8 @@ Proof.
     applys~ Forall_pred_incl (invb_stack HI). intros ? [? ?]. fupdate_case. }
   { intros z Hz. fupdate_case_in Hz.
     { subst z.
-      applys~ rtclosure_r x. now applys~ covariant_rtclosure HI.
-      unfold incoming_src_marked, inter, src_marked. splits~. fupdate_case. }
-    { applys~ covariant_rtclosure HI. } }
+      applys~ rtclosure_r x. now applys~ covariant_rtclosure HI. }
+    { applys~ HI. } }
   { intros x' y' Hx' Hx'y'. rew_listx. fupdate_case_in Hx'.
     fupdate_case.
     forwards~: invb_marked_edges HI x' y'. repeat branches; try tauto.
@@ -166,11 +165,11 @@ Lemma visit_backward_spec :
       PRE (g ~> GraphImpl G L M I E)
       POST (fun (res: visit_backward_result_) =>
         Hexists M', g ~> GraphImpl G L M' I E \*
-        \[ (forall x, M' x = m -> reachable (incoming_src_marked G L M' m) source x) /\
+        \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
            M' target <> m /\
            match res with
            | VB_Found =>
-             reachable (incoming_src_marked G L M' m) source target
+             reachable (incoming_level G L) source target
            | VB_Complete =>
              forall x, reachable (incoming_level G L) source x -> M' x = m
            | VB_Timeout =>
@@ -235,7 +234,7 @@ Proof.
   { (* VB_Found *)
     xrets. case_if~; []. splits; try solve [apply Hinvb'].
     branches; [| false; math ]; unpack.
-    applys rtclosure_r x. applys~ Hinvb'. unfolds~ incoming_src_marked, inter. }
+    applys~ rtclosure_r x. applys~ Hinvb'. }
 
   case_if~; []. subst ys'.
   (* Tail-recursive call *)
@@ -286,13 +285,11 @@ Proof.
   intros M' (Hmarked & Hw_nomark & Hres). xmatch.
   { (* visit_res = VB_Found *)
     xclose~ g. xrets.
-    unfold incoming_marked in *.
-    forwards~ [HH _]: rtclosure_inter.
-    apply use_path_reverse. eapply covariant_rtclosure; [| apply HH].
+    apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
     rel_crush. }
   { (* visit_res = VB_Timeout *)
     xcleanpat. xclose~ g. xrets~. splits~.
-    intros. applys~ exploit_reachable_incoming_src_marked. }
+    intros. applys~ exploit_reachable_incoming_level. }
   { (* visit_res = VB_Complete *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
@@ -301,7 +298,7 @@ Proof.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
       xclose~ g. xrets~. splits~.
-      { intros. applys~ exploit_reachable_incoming_src_marked. }
+      { intros. applys~ exploit_reachable_incoming_level. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 Qed.
 

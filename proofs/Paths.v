@@ -71,40 +71,6 @@ Qed.
 
 (******************************************************************************)
 
-Definition incoming_marked G L M m : binary node :=
-  inter (incoming_level G L) (marked M m).
-
-Definition incoming_src_marked G L M m : binary node :=
-  inter (incoming_level G L) (src_marked M m).
-
-Hint Unfold incoming_marked incoming_src_marked : rel_crush.
-
-Lemma incoming_marked_fupdate_covariant : forall G L M m x,
-  rel_incl (incoming_marked G L M m) (incoming_marked G L (fupdate M x m) m).
-Proof.
-  intros. unfold rel_incl, incoming_marked, inter. intros; unpack.
-  splits~. applys~ marked_fupdate_covariant.
-Qed.
-
-Lemma incoming_src_marked_fupdate_covariant : forall G L M m x,
-  rel_incl (incoming_src_marked G L M m) (incoming_src_marked G L (fupdate M x m) m).
-Proof.
-  intros. unfold rel_incl, incoming_src_marked, inter. intros; unpack.
-  splits~. applys~ src_marked_fupdate_covariant.
-Qed.
-
-Lemma reachable_incoming_marked_of_incoming_src_marked : forall G L M m x y,
-  reachable (incoming_src_marked G L M m) x y ->
-  M y = m ->
-  reachable (incoming_marked G L M m) x y.
-Proof.
-  introv. pose ltac_mark. induction 1 using rtclosure_ind_r; gen_until_mark.
-  - intros. apply rtclosure_refl.
-  - intros y x z Rxy Eyz Ind Mz.
-    unfold incoming_src_marked, inter, src_marked in Eyz. unpack.
-    applys~ rtclosure_r y. unfolds~ incoming_marked, inter, marked.
-Qed.
-
 Lemma reachable_incoming_level : forall G L x y,
   reachable (incoming_level G L) x y ->
   L x = L y.
@@ -113,10 +79,6 @@ Proof.
   - auto.
   - intros y x z Exy Ryz Lyz. unfold incoming_level in Exy. math.
 Qed.
-
-Hint Resolve
-     incoming_marked_fupdate_covariant
-     incoming_src_marked_fupdate_covariant.
 
 Lemma incoming_level_of_mem_incoming_level : forall G L ys x y,
   to_set ys = incoming_level G L x -> mem y ys -> incoming_level G L x y.
@@ -135,17 +97,14 @@ Qed.
 
 Hint Resolve has_edge_of_incoming_level.
 
-Lemma exploit_reachable_incoming_src_marked : forall G L M m v x,
-  M x = m ->
-  reachable (incoming_src_marked G L M m) v x ->
+Lemma exploit_reachable_incoming_level : forall G L v x,
+  reachable (incoming_level G L) v x ->
   L x = L v /\ reachable (has_edge G) x v.
 Proof.
-  introv Hmarked HR.
-  apply reachable_incoming_marked_of_incoming_src_marked in HR; autos~.
-  splits.
-  { symmetry. applys reachable_incoming_level G.
-    applys~ covariant_rtclosure. rel_crush. }
-  { apply use_path_reverse. applys~ covariant_rtclosure. rel_crush. }
+  introv HR.
+  splits. now forwards~: reachable_incoming_level.
+  applys covariant_rtclosure; cycle 1.
+  now apply use_path_reverse, HR. rel_crush.
 Qed.
 
 Lemma has_edge_of_mem_outgoing : forall G ys x y,
