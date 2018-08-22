@@ -35,7 +35,7 @@ Definition edge_to_upd G L0 new_level :=
 Hint Unfold edge_to_upd : rel_crush.
 
 Record invf
-       G L0 L M I (new_level: int) (source target: node)
+       G L0 L M I (new_level: int) (source: node)
        (visited: set node) (stack: list node) (processing: list node) :=
 {
   invf_visited_level: forall x,
@@ -287,8 +287,8 @@ Qed.
 *)
 Hint Resolve noduplicates_cons_tail noduplicates_cons_nomem.
 
-Lemma invf_in_stack_node : forall G L0 L M I new_level source target visited x stack P,
-  invf G L0 L M I new_level source target visited stack P ->
+Lemma invf_in_stack_node : forall G L0 L M I new_level source visited x stack P,
+  invf G L0 L M I new_level source visited stack P ->
   mem x stack -> x \in nodes G.
 Proof.
   introv HI HM. forwards~: Forall_mem_inv HI HM. tauto.
@@ -296,8 +296,8 @@ Qed.
 
 Hint Resolve invf_in_stack_node.
 
-Lemma invf_empty : forall G L0 L M I new_level source target visited,
-  invf G L0 L M I new_level source target visited nil nil ->
+Lemma invf_empty : forall G L0 L M I new_level source visited,
+  invf G L0 L M I new_level source visited nil nil ->
   levels_pseudotopo G L /\ I = incoming_level G L.
 Proof.
   introv HI. split.
@@ -316,10 +316,10 @@ Proof.
   { admit. (* TODO *) }
 Admitted.
 
-Lemma invf_processing_weaken : forall G L0 L M I new_level source target visited stack P P',
+Lemma invf_processing_weaken : forall G L0 L M I new_level source visited stack P P',
   suffix P' P ->
-  invf G L0 L M I new_level source target visited stack P' ->
-  invf G L0 L M I new_level source target visited stack P.
+  invf G L0 L M I new_level source visited stack P' ->
+  invf G L0 L M I new_level source visited stack P.
 Proof.
   introv HS HI.
   constructor; try solve[apply HI].
@@ -328,17 +328,16 @@ Proof.
 Qed.
 
 Lemma invf_already_at_level :
-  forall G L0 L M I new_level source target visited stack x y ys,
+  forall G L0 L M I new_level source visited stack x y ys,
   x \in visited ->
   L0 x < new_level ->
   has_edge G x y ->
   L y = new_level ->
-  levels_pseudotopo G L0 ->
-  invf G L0 L M I new_level source target visited stack (y :: ys) ->
-  invf G L0 L M (fupdate_add I y x) new_level source target
+  invf G L0 L M I new_level source visited stack (y :: ys) ->
+  invf G L0 L M (fupdate_add I y x) new_level source
     (visited \u \{y}) stack ys.
 Proof.
-  introv Hx HL0x Hxy Hy HL0 HI.
+  introv Hx HL0x Hxy Hy HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
     math. }
@@ -357,17 +356,16 @@ Proof.
 Qed.
 
 Lemma invf_bump_lower_level :
-  forall G L0 L M I new_level source target visited stack x y ys,
+  forall G L0 L M I new_level source visited stack x y ys,
   x \in visited ->
   L0 x < new_level ->
   has_edge G x y ->
   L y < new_level ->
-  levels_pseudotopo G L0 ->
-  invf G L0 L M I new_level source target visited stack (y :: ys) ->
-  invf G L0 (fupdate L y new_level) M (fupdate I y \{x}) new_level source target
+  invf G L0 L M I new_level source visited stack (y :: ys) ->
+  invf G L0 (fupdate L y new_level) M (fupdate I y \{x}) new_level source
     (visited \u \{y}) (y :: stack) ys.
 Proof.
-  introv Hx HL0x Hxy Hy HL0 HI.
+  introv Hx HL0x Hxy Hy HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. fupdate_case.
     branches; [now applys~ HI | subst z]. false~. }
@@ -392,16 +390,15 @@ Proof.
 Qed.
 
 Lemma invf_skip_higher_level :
-  forall G L0 L M I new_level source target visited stack x y ys,
+  forall G L0 L M I new_level source visited stack x y ys,
   x \in visited ->
   L0 x < new_level ->
   has_edge G x y ->
   L y > new_level ->
-  levels_pseudotopo G L0 ->
-  invf G L0 L M I new_level source target visited stack (y :: ys) ->
-  invf G L0 L M I new_level source target (visited \u \{y}) stack ys.
+  invf G L0 L M I new_level source visited stack (y :: ys) ->
+  invf G L0 L M I new_level source (visited \u \{y}) stack ys.
 Proof.
-  introv Hx HL0x Hxy Hy HL0 HI.
+  introv Hx HL0x Hxy Hy HI.
   constructor; try solve[apply HI].
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
     math. }
@@ -417,10 +414,10 @@ Proof.
 Qed.
 
 Lemma invf_stack_pop :
-  forall G L0 L M I new_level source target visited stack x ys,
+  forall G L0 L M I new_level source visited stack x ys,
   to_set ys = out_edges G x ->
-  invf G L0 L M I new_level source target visited (x :: stack) nil ->
-  invf G L0 L M I new_level source target visited stack ys.
+  invf G L0 L M I new_level source visited (x :: stack) nil ->
+  invf G L0 L M I new_level source visited stack ys.
 Proof.
   introv Hys HI.
   constructor; try solve[apply HI].
@@ -437,7 +434,7 @@ Qed.
 
 Definition visit_forward_spec :
   forall g G L0 L M I E,
-  forall (new_level: int) (source target: node)
+  forall (new_level: int) (source: node)
          (visited_backward: mark) (stack: list node) (visited: set node),
   acyclic G ->
   (* noduplicates stack -> *)
@@ -447,15 +444,14 @@ Definition visit_forward_spec :
   (* L_loop_inv G L stack -> *)
   (* I_loop_inv G new_level L I stack -> *)
 
-  levels_pseudotopo G L0 ->
-  invf G L0 L M I new_level source target visited stack nil ->
+  invf G L0 L M I new_level source visited stack nil ->
 
   app visit_forward [g new_level visited_backward stack]
     PRE (g ~> GraphImpl G L M I E)
     POST (fun (res: forward_traversal_result_) =>
       Hexists L' I', g ~> GraphImpl G L' M I' E \*
       \[
-        (* (forall x, L0 x <= L' x) /\ *)
+        (forall x, L0 x = L' x \/ (L0 x < L' x /\ L' x = new_level)) /\
         match res with
          | F_FoundPath => True
          | F_Done =>
@@ -468,7 +464,8 @@ Proof.
   introv ->. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
-    intros ->. xrets~. eauto using invf_empty with maths. }
+    intros ->. xrets~.
+    eauto using invf_empty, invf_level_increases with maths. }
 
   Transparent node. fold node in *. (* ?? *) Global Opaque node.
   xcleanpat. intros x stack' ->.
@@ -484,7 +481,7 @@ Proof.
   xapp_spec~ ifold_remaining_spec
     (fun (ys': list node) (stack'': list node) (continue: bool) =>
       Hexists L' I' visited, g ~> GraphImpl G L' M I' E \*
-      \[ invf G L0 L' M I' new_level source target visited stack''
+      \[ invf G L0 L' M I' new_level source visited stack''
            (if continue then ys' else ys)
          /\ x \in visited
     ]).
@@ -532,7 +529,7 @@ Proof.
   xpull. intros ys' L' I' visited' (Hinv'&?) Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
-    case_if~;[]. xrets~. }
+    case_if~;[]. xrets~. splits~. applys~ invf_level_increases. }
 
   case_if~;[]. subst ys'.
   (* Tail-recursive call. *)
@@ -542,6 +539,61 @@ Qed.
 
 
 (******************************************************************************)
+
+Lemma invf_init : forall G L M I E w new_w_level,
+  w \in nodes G ->
+  L w < new_w_level ->
+  Inv G L I E ->
+  invf G L (fupdate L w new_w_level) M (fupdate I w \{}) new_w_level w \{w} (w :: nil) nil.
+Proof.
+  introv Nw Hw HI.
+  constructor.
+  { intros. rew_set in *. subst x. fupdate_case. }
+  { intros. fupdate_case. }
+  { rew_listx. rew_set. repeat splits~. fupdate_case. }
+  { apply noduplicates_one. }
+  { intros. rew_set in *. subst x. apply rtclosure_refl. }
+  { intros. rew_set in *. subst x. rew_listx. tauto. }
+  { apply HI. }
+  { intros. fupdate_case. substs~. }
+Qed.
+
+Definition forward_traversal_spec :
+  forall g G L M E (w: node) (new_w_level: int) (visited_backward: mark),
+  w \in nodes G ->
+  L w < new_w_level ->
+  app forward_traversal [g w new_w_level visited_backward]
+    PRE (g ~> Graph G L M E)
+    POST (fun (res: forward_traversal_result_) =>
+      match res with
+      | F_FoundPath => Hexists L' I', g ~> GraphImpl G L' M I' E
+      | F_Done => Hexists L', g ~> Graph G L' M E
+      end).
+Proof.
+  intros. xcf. xopen g. xpull; intros I HInv.
+  xapp~. xapp~.
+  xapp_spec visit_forward_spec (>> L w (\{w}:set node)).
+  { applys~ Inv_acyclic. }
+  { applys~ invf_init. }
+
+  intros res. hpull as L' I'. intros (HL & ?). destruct res; unpack.
+  { hsimpl. }
+  { xclose~ g.
+    (* Prove [Inv] on the updated graph. *)
+    constructors.
+    { applys~ Inv_acyclic. }
+    { (* the pseudotopological ordering has been restored *)
+      auto. }
+    { (* levels can only increase so they are still bigger than 1 *)
+      intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
+    { (* incoming edges are valid *)
+      auto. }
+    { applys~ Inv_entries_domain. }
+    { applys~ Inv_entries_inj. } }
+Qed.
+
+Hint Extern 1 (RegisterSpec forward_traversal) =>
+  Provide forward_traversal_spec.
 
 (*
 Fixpoint fupdate_block A B (f: A -> B) (l: list A) (b: B) :=
@@ -845,62 +897,3 @@ Qed.
 (*   intro z. rewrite <-(\<< _ <= L'' _ \>>). *)
 (*   rewrite updateL_eq. case_if~. *)
 (* Qed. *)
-
-(*
-Definition forward_traversal_spec :
-  forall g G L M E (w: node) (new_w_level: int) (visited_backward: mark),
-  w \in nodes G ->
-  L w < new_w_level ->
-  app forward_traversal [g w new_w_level visited_backward]
-    PRE (g ~> Graph G L M E)
-    POST (fun (res: forward_traversal_result_) =>
-      match res with
-      | F_FoundPath => Hexists L' I', g ~> GraphImpl G L' M I' E
-      | F_Done => Hexists L', g ~> Graph G L' M E
-      end).
-Proof.
-  intros. xcf. xopen g. xpull; intros I HInv.
-  xapp~. xapp~.
-  xapp_spec visit_forward_spec.
-  { applys~ Inv_acyclic. }
-  { constructor. rew_listx~. constructor. }
-  { rew_listx~. }
-  { rew_listx~. splits~. rewrite~ fupdate_same. }
-  { intros x y. fupdate_case.
-    - rew_set; tauto.
-    - rewrites~ (>>Inv_incoming).
-      change (y \in incoming_level G L x) with (incoming_level G L x y). autos~.
-      (* sketchy *) }
-  { introx x y.
-    on (\< ~ mem _ _ \>) (fun H => rew_listx in H; rew_logic in H).
-    fupdate_case. forwards~: Inv_pseudotopo x y. fupdate_case. subst~. }
-  { introx x y. rew_listx. rew_logic. rewrite !fupdate_eq.
-    forwards~: Inv_pseudotopo x y.
-    asserts HI: (x \in I y <-> L x = L y).
-    { rewrites~ (>>Inv_incoming).
-      change (x \in incoming_level G L y) with (incoming_level G L y x). (* sketchy *)
-      unfold incoming_level. tauto. }
-    repeat case_if; rewrite ?HI in *; rew_logic in *; unpack; repeat branches;
-      subst; try (split; intro); try first [ now auto | math ].
-  }
-
-  intros res. hpull as L' I'. intros. destruct res; unpack.
-  { hsimpl. }
-  { xclose~ g.
-    (* Prove [Inv] on the updated graph. *)
-    constructors.
-    { applys~ Inv_acyclic. }
-    { (* the pseudotopological ordering has been restored *)
-      auto. }
-    { (* levels can only increase so they are still bigger than 1 *)
-      intro x. rewrite <-(\<< fupdate _ _ _ _ <= L' _ \>>).
-      fupdate_case. rewrites~ (>> Inv_levels w). applys~ Inv_levels. }
-    { (* incoming edges are valid *)
-      auto. }
-    { applys~ Inv_entries_domain. }
-    { applys~ Inv_entries_inj. } }
-Qed.
-
-Hint Extern 1 (RegisterSpec forward_traversal) =>
-  Provide forward_traversal_spec.
-*)
