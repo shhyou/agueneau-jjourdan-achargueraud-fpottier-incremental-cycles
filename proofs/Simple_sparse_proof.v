@@ -64,8 +64,8 @@ Proof.
     xapp~ as fres. { branches; math. }
     xmatch.
     { (* F_FoundPath *)
-      xpull; intros L' I'. xrets.
-      admit. (* TODO *) }
+      xpull. intros (t&Ht1&Ht2) L' I'. xrets.
+      applys~ (>> rtclosure_trans t). applys~ Hres2. }
     { (* F_Done *)
       xpull; intros L'. xrets.
       admit. (* TODO *) } }

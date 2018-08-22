@@ -469,7 +469,9 @@ Definition visit_forward_spec :
       \[
         (forall x, L0 x = L' x \/ (L0 x < L' x /\ L' x = new_level)) /\
         match res with
-         | F_FoundPath => True
+         | F_FoundPath =>
+           exists t, M t = m /\
+                     reachable (edge_to_upd G L0 new_level) source t
          | F_Done =>
            levels_pseudotopo G L' /\
            I' = incoming_level G L'
@@ -500,6 +502,9 @@ Proof.
       \[ invf G L0 L' M I' new_level source (marked M m) visited stack''
            (if continue then ys' else ys)
          /\ x \in visited
+         /\ (if continue then True else
+               exists t, M t = m /\
+               reachable (edge_to_upd G L0 new_level) source t)
     ]).
 
   (* xapp ys (fun (visited: list node) (acc: list node) => *)
@@ -516,11 +521,16 @@ Proof.
   (* ). exact nil. *)
 
   (* body of the loop *)
-  { intros y ys' stack'' Hys'. xpull. intros L' I' visited' (Hinv&Hxv).
+  { intros y ys' stack'' Hys'. xpull. intros L' I' visited' (Hinv&Hxv&Hstop).
     unfold ccai_normal. xapp.
     xapps~. xapps~. xif.
     { (* we found a cycle; stop the traversal *)
-      xbreak~. splits~. applys~ invf_processing_weaken. }
+      xbreak~. splits.
+      { applys~ invf_processing_weaken. }
+      { autos. }
+      { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv.
+        unfolds~. } }
+
     assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
     xapps~. xif.
     { (* L' y < new_level *)
@@ -543,10 +553,10 @@ Proof.
     forwards~: invf_stack __. rew_listx in *. tauto. }
 
   (* the rest of the program. *)
-  xpull. intros ys' L' I' visited' (Hinv'&?) Hcontinue.
+  xpull. intros ys' L' I' visited' (Hinv'&?&?) Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
-    case_if~;[]. xrets~. splits~. applys~ invf_level_increases. }
+    case_if~;[]. xrets~. splits~;[]. applys~ invf_level_increases. }
 
   case_if~;[]. subst ys'.
   (* Tail-recursive call. *)
@@ -588,7 +598,10 @@ Definition forward_traversal_spec :
     PRE (g ~> Graph G L M E)
     POST (fun (res: forward_traversal_result_) =>
       match res with
-      | F_FoundPath => Hexists L' I', g ~> GraphImpl G L' M I' E
+      | F_FoundPath =>
+        \[ exists t,
+           M t = visited_backward /\ reachable (has_edge G) w t ] \*
+        Hexists L' I', g ~> GraphImpl G L' M I' E
       | F_Done => Hexists L', g ~> Graph G L' M E
       end).
 Proof.
@@ -598,9 +611,10 @@ Proof.
   { applys~ Inv_acyclic. }
   { applys~ invf_init. }
 
-  intros res. hpull as L' I'. intros (HL & ?). destruct res; unpack.
-  { hsimpl. }
-  { xclose~ g.
+  intros res. hpull as L' I'. intros (HL & Hres). destruct res.
+  { hsimpl. destruct Hres as (t&Ht1&Ht2). exists t. splits~.
+    applys~ covariant_rtclosure. rel_crush. }
+  { destruct Hres. xclose~ g.
     (* Prove [Inv] on the updated graph. *)
     constructors.
     { applys~ Inv_acyclic. }
