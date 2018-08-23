@@ -34,6 +34,8 @@ Definition edge_to_upd G L0 new_level :=
 
 Hint Unfold edge_to_upd : rel_crush.
 
+(* Hint Extern => unfolds~ ? *)
+
 Record invf
        G L0 L M I (new_level: int) (source: node) (target: set node)
        (visited: set node) (stack: list node) (processing: list node) :=
@@ -53,6 +55,7 @@ Record invf
     /\ L0 x < new_level
   ) stack;
 
+  (* currently useless *)
   invf_stack_nodup: noduplicates stack;
 
   invf_visited_reachable: forall x,
@@ -65,7 +68,8 @@ Record invf
     levels_pseudotopo G L0;
 
   invf_level_increases: forall x,
-    L0 x = L x \/ (L0 x < L x /\ L x = new_level);
+    L0 x = L x
+    \/ (L0 x < L x /\ L x = new_level);
 }.
 
 (******************************************************************************)
@@ -300,26 +304,6 @@ Qed.
 
 Hint Resolve invf_in_stack_node.
 
-Lemma invf_empty : forall G L0 L M I new_level source target visited,
-  invf G L0 L M I new_level source target visited nil nil ->
-  levels_pseudotopo G L /\ I = incoming_level G L.
-Proof.
-  introv HI. split.
-  { unfold levels_pseudotopo. intros x y Hxy.
-    forwards~ HL0: invf_levels_pseudotopo HI x y.
-    forwards~ [<-|(Ix1&Ix2)]: invf_level_increases HI x.
-    { forwards~ [?|?]: invf_level_increases HI y. }
-    { rewrite Ix2 in *.
-      forwards~ [Ey|(Iy1&Iy2)]: invf_level_increases HI y;[].
-      rewrite <-Ey in *.
-      tests: (x \in visited).
-      { forwards~: invf_visited_edge HI x y. now unfolds~ edge_to_upd.
-        rew_listx in *. branches~; try (now false).
-        forwards~: invf_visited_level HI y. }
-      { forwards~: invf_notvisited_level HI x. } } }
-  { admit. (* TODO *) }
-Admitted.
-
 Lemma invf_processing_weaken : forall G L0 L M I new_level source target visited stack P P',
   suffix P' P ->
   invf G L0 L M I new_level source target visited stack P' ->
@@ -442,11 +426,50 @@ Proof.
     subst x'. forwards~: mem_of_has_edge Hx'y'. }
 Qed.
 
+Lemma invf_complete : forall G L0 L M I new_level source target visited,
+  invf G L0 L M I new_level source target visited nil nil ->
+  levels_pseudotopo G L /\
+  I = incoming_level G L /\
+  (forall t, reachable (edge_to_upd G L0 new_level) source t ->
+             t \in visited).
+Proof.
+  introv HI. splits.
+  { unfold levels_pseudotopo. intros x y Hxy.
+    forwards~ HL0: invf_levels_pseudotopo HI x y.
+    forwards~ [<-|(Ix1&Ix2)]: invf_level_increases HI x.
+    { forwards~ [?|?]: invf_level_increases HI y. }
+    { rewrite Ix2 in *.
+      forwards~ [Ey|(Iy1&Iy2)]: invf_level_increases HI y;[].
+      rewrite <-Ey in *.
+      tests: (x \in visited).
+      { forwards~: invf_visited_edge HI x y. now unfolds~ edge_to_upd.
+        rew_listx in *. branches~; try (now false).
+        forwards~: invf_visited_level HI y. }
+      { forwards~: invf_notvisited_level HI x. } } }
+  { admit. (* TODO *) }
+  { lets: ltac_mark. induction 1 using rtclosure_ind_r; gen_until_mark.
+    - applys~ invf_source.
+    - intros y z ? ? ?. lets Hedge: invf_visited_edge HI y z.
+      rew_listx in Hedge. tauto. }
+Admitted.
 
 (******************************************************************************)
 
 Definition marked M m : set node :=
   \set{ x | M x = m }.
+
+Lemma invf_complete' : forall G L0 L M I new_level source m visited,
+  invf G L0 L M I new_level source (marked M m) visited nil nil ->
+  levels_pseudotopo G L /\
+  I = incoming_level G L /\
+  (forall t, reachable (edge_to_upd G L0 new_level) source t ->
+             M t <> m).
+Proof.
+  introv HI.
+  forwards (?&?&HR): invf_complete HI. splits~.
+  intros t Rt. specializes HR t Rt.
+  forwards~ HT: invf_target HI. rew_set in HT. specializes HT t. tauto.
+Qed.
 
 Definition visit_forward_spec :
   forall g G L0 L M I E,
@@ -474,7 +497,9 @@ Definition visit_forward_spec :
                      reachable (edge_to_upd G L0 new_level) source t
          | F_Done =>
            levels_pseudotopo G L' /\
-           I' = incoming_level G L'
+           I' = incoming_level G L' /\
+           (forall t, reachable (edge_to_upd G L0 new_level) source t ->
+                      M t <> m)
          end ]).
 Proof.
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
@@ -482,8 +507,8 @@ Proof.
   introv ->. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
-    intros ->. xrets~.
-    eauto using invf_empty, invf_level_increases with maths. }
+    intros ->. xrets~. split. now applys~ invf_level_increases.
+    applys~ invf_complete'. }
 
   Transparent node. fold node in *. (* ?? *) Global Opaque node.
   xcleanpat. intros x stack' ->.
@@ -602,7 +627,9 @@ Definition forward_traversal_spec :
         \[ exists t,
            M t = visited_backward /\ reachable (has_edge G) w t ] \*
         Hexists L' I', g ~> GraphImpl G L' M I' E
-      | F_Done => Hexists L', g ~> Graph G L' M E
+      | F_Done =>
+        \[ forall t, reachable (edge_to_upd G L new_w_level) w t -> M t <> visited_backward ] \*
+        Hexists L', g ~> Graph G L' M E
       end).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
@@ -614,18 +641,18 @@ Proof.
   intros res. hpull as L' I'. intros (HL & Hres). destruct res.
   { hsimpl. destruct Hres as (t&Ht1&Ht2). exists t. splits~.
     applys~ covariant_rtclosure. rel_crush. }
-  { destruct Hres. xclose~ g.
-    (* Prove [Inv] on the updated graph. *)
-    constructors.
-    { applys~ Inv_acyclic. }
-    { (* the pseudotopological ordering has been restored *)
-      auto. }
-    { (* levels can only increase so they are still bigger than 1 *)
-      intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
-    { (* incoming edges are valid *)
-      auto. }
-    { applys~ Inv_entries_domain. }
-    { applys~ Inv_entries_inj. } }
+  { destruct Hres as (?&?&?). xclose~ g.
+    { (* Prove [Inv] on the updated graph. *)
+      constructors.
+      { applys~ Inv_acyclic. }
+      { (* the pseudotopological ordering has been restored *)
+        auto. }
+      { (* levels can only increase so they are still bigger than 1 *)
+        intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
+      { (* incoming edges are valid *)
+        auto. }
+      { applys~ Inv_entries_domain. }
+      { applys~ Inv_entries_inj. } } }
 Qed.
 
 Hint Extern 1 (RegisterSpec forward_traversal) =>

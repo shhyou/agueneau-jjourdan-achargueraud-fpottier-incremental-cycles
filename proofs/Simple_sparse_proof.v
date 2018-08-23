@@ -31,6 +31,48 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 (******************************************************************************)
 
+Lemma path_crossing_edge : forall G L x y,
+  levels_pseudotopo G L ->
+  L x < L y ->
+  reachable (has_edge G) x y ->
+  exists z1 z2,
+    reachable (has_edge G) x z1 /\
+    has_edge G z1 z2 /\
+    reachable (has_edge G) z2 y /\
+    L z1 < L y /\
+    L z2 = L y.
+Proof.
+  introv LP Lxy.
+  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
+  { false. math. }
+  { rename z into y. (* ?? *)
+    intros z Exz Rzy Hind.
+    tests: (L z < L y).
+    { forwards~ (z1&z2&?): Hind. unpack.
+      exists z1 z2. splits~. apply~ (>>rtclosure_l z). }
+    { asserts: (L z = L y). { forwards~: pseudotopo_reachable. }
+      clear C.
+      exists x z. splits~. apply rtclosure_refl. } }
+Qed.
+
+Lemma reachable_edge_to_upd_below : forall G L new_level x y,
+  levels_pseudotopo G L ->
+  L x < new_level ->
+  L y < new_level ->
+  reachable (has_edge G) x y ->
+  reachable (edge_to_upd G L new_level) x y.
+Proof.
+  introv LP Lx Ly.
+  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
+  { apply rtclosure_refl. }
+  { intros y Hxy Ryz Hind.
+    forwards~: LP x y.
+    forwards~: pseudotopo_reachable y z.
+    forwards~: Hind. applys~ rtclosure_l. unfolds~. }
+Qed.
+
+Hint Resolve Inv_pseudotopo.
+
 Lemma exists_path_spec : forall g G L M E x y,
   x \in nodes G ->
   y \in nodes G ->
@@ -44,7 +86,7 @@ Lemma exists_path_spec : forall g G L M E x y,
         Hexists M' L', g ~> Graph G L' M' E \*
         \[ ~ reachable (has_edge G) x y ]).
 Proof.
-  intros. xcf. xopen g. xpull; intros I ?.
+  intros. xcf. xopen g. xpull; intros I HInv.
   xapps~. xif.
   { (* x = y *)
     subst y. xrets. apply rtclosure_refl. }
@@ -60,15 +102,20 @@ Proof.
   { (* B_Done *)
     xrets. unpack. assumption. }
   { (* B_Continue *)
-    destruct Hres as (Hres1 & Hres2 & Hres3).
+    destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xapp~ as fres. { branches; math. }
     xmatch.
     { (* F_FoundPath *)
       xpull. intros (t&Ht1&Ht2) L' I'. xrets.
-      applys~ (>> rtclosure_trans t). applys~ Hres2. }
+      applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
-      xpull; intros L'. xrets.
-      admit. (* TODO *) } }
+      xpull. intros Rnomark L'. xrets. intro Rxy.
+      destruct Hres4 as [(Lxy & Ly & RLy) | Ly].
+      { forwards~ (z1&z2&?): path_crossing_edge x y.
+        unpack. forwards~: Rnomark z2.
+        { applys (>> rtclosure_r z1); [| now unfolds~].
+          applys~ reachable_edge_to_upd_below. } }
+      { forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. } } }
 Qed.
 
 Hint Extern 1 (RegisterSpec exists_path) =>

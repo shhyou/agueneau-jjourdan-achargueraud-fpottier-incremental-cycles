@@ -60,13 +60,22 @@ Proof.
   repeat (match goal with H: _ |- _ => eapply H end; eauto).
 Qed.
 
+Lemma pseudotopo_reachable : forall G L x y,
+  levels_pseudotopo G L ->
+  reachable (has_edge G) x y ->
+  L x <= L y.
+Proof.
+  introv LP R. intros.
+  applys~ rtclosure_ind_l (has_edge G) (fun x y => L x <= L y).
+  introv He. forwards~: LP.
+Qed.
+
 Lemma Inv_pseudotopo_reachable : forall G L I E x y,
   Inv G L I E ->
   reachable (has_edge G) x y ->
   L x <= L y.
 Proof.
-  intros. applys~ rtclosure_ind_l (has_edge G) (fun x y => L x <= L y).
-  introv He. forwards~: Inv_pseudotopo He.
+  intros. forwards~: pseudotopo_reachable. applys~ Inv_pseudotopo.
 Qed.
 
 Lemma Inv_reachable_same_level : forall G L I E x y,

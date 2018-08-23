@@ -167,6 +167,7 @@ Lemma visit_backward_spec :
         Hexists M', g ~> GraphImpl G L M' I E \*
         \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
            M' target <> m /\
+           M' source = m /\
            match res with
            | VB_Found =>
              reachable (incoming_level G L) source target
@@ -259,20 +260,19 @@ Lemma backward_traversal_spec :
            | B_Found => reachable (has_edge G) w v
            | B_Done => L v = L w /\ ~ reachable (has_edge G) w v
            | B_Continue new_w_level visited_mark =>
-             M' w <> visited_mark
-             /\
-             (forall x,
-                 M' x = visited_mark ->
-                 L x = L v /\ reachable (has_edge G) x v)
-             /\
-             ((L w < L v /\
-               new_w_level = L v /\
-               (forall x,
-                 L x = L v ->
-                 reachable (has_edge G) x v ->
-                 M' x = visited_mark))
-              \/
-              (new_w_level = L v + 1))
+             M' v = visited_mark
+             /\ M' w <> visited_mark
+             /\ (forall x,
+                    M' x = visited_mark ->
+                    L x = L v /\ reachable (has_edge G) x v)
+             /\ ((L w < L v /\
+                  new_w_level = L v /\
+                  (forall x,
+                      L x = L v ->
+                      reachable (has_edge G) x v ->
+                      M' x = visited_mark))
+                 \/
+                 (new_w_level = L v + 1))
            end
         ]
     ).
@@ -284,7 +284,7 @@ Proof.
   { forwards~: Inv_levels HInv v. }
   { apply~ invb_init. intro x. fupdate_case. tauto.
     iff HH; now false~. }
-  intros M' (Hmarked & Hw_nomark & Hres). xmatch.
+  intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VB_Found *)
     xclose~ g. xrets.
     apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
@@ -296,7 +296,7 @@ Proof.
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
       xclose~ g. xrets~. splits~.
-      intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres.
+      intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres w.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
       xclose~ g. xrets~. splits~.
