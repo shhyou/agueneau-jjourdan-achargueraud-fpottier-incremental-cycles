@@ -33,8 +33,7 @@ Definition edge_to_upd G L0 new_level :=
   fun x y => has_edge G x y /\ L0 x < new_level.
 
 Hint Unfold edge_to_upd : rel_crush.
-
-(* Hint Extern => unfolds~ ? *)
+Hint Extern 1 (edge_to_upd _ _ _ _ _) => now unfolds~ edge_to_upd.
 
 Record invf
        G L0 L M I (new_level: int) (source: node) (target: set node)
@@ -337,7 +336,7 @@ Proof.
   { applys Forall_pred_incl. now applys~ invf_stack.
     intros z (?&?&?). rew_set. tauto. }
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
-    applys~ (>> rtclosure_r x). now applys~ HI. unfolds~ edge_to_upd. }
+    applys~ (>> rtclosure_r x). now applys~ HI. }
   { intros x' y' Hx' Hx'y'. rew_set in *. branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
     { subst x'.
@@ -373,7 +372,7 @@ Proof.
   { applys~ noduplicates_cons; [| now applys~ HI]. intro My.
     forwards~: Forall_mem_inv HI My. math. }
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
-    applys~ (>> rtclosure_r x). now applys~ HI. unfolds~ edge_to_upd. }
+    applys~ (>> rtclosure_r x). now applys~ HI. }
   { intros x' y' Hx' Hx'y'. rew_set in *. rew_listx in *.
     branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
@@ -403,7 +402,7 @@ Proof.
   { eapply Forall_pred_incl. applys~ HI. intros z (?&?&?).
     rew_set. tauto. }
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
-    applys~ (>> rtclosure_r x). applys~ HI. unfolds~ edge_to_upd. }
+    applys~ (>> rtclosure_r x). applys~ HI. }
   { intros x' y' Hx' Hx'y'. rew_set in *. branches.
     { forwards~: invf_visited_edge HI x' y'. rew_listx in *. tauto. }
     { subst x'. unfolds edge_to_upd.
@@ -442,7 +441,7 @@ Proof.
       forwards~ [Ey|(Iy1&Iy2)]: invf_level_increases HI y;[].
       rewrite <-Ey in *.
       tests: (x \in visited).
-      { forwards~: invf_visited_edge HI x y. now unfolds~ edge_to_upd.
+      { forwards~: invf_visited_edge HI x y.
         rew_listx in *. branches~; try (now false).
         forwards~: invf_visited_level HI y. }
       { forwards~: invf_notvisited_level HI x. } } }
