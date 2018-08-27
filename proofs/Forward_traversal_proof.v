@@ -457,8 +457,10 @@ Lemma mem_mkedge_of_has_edge : forall G (ys: list node) x y,
   has_edge G x y ->
   mem (x, y) (mkedges x ys).
 Proof.
-  introv H E. rewrite <-out_edges_has_edge in E.
-Admitted.
+  introv H E.
+  forwards~ M: mem_of_has_edge H.
+  unfold mkedges. apply~ mem_map.
+Qed.
 
 Lemma invf_stack_pop :
   forall G L0 L M I0 I new_level source target visited visited_edge stack x ys,
@@ -480,7 +482,7 @@ Lemma double_inclusion : forall A (s1 s2 : set A),
   s1 \c s2 ->
   s2 \c s1 ->
   s1 = s2.
-Admitted.
+Proof. introv H1 H2. rew_set in *. firstorder. Qed.
 
 Lemma invf_complete : forall G L0 L M I0 I new_level source target visited visited_edge,
   invf G L0 L M I0 I new_level source target visited visited_edge nil nil ->
@@ -584,7 +586,11 @@ Qed.
 Lemma mkedges_suffix : forall x ys ys',
   suffix ys ys' ->
   suffix (mkedges x ys) (mkedges x ys').
-Admitted.
+Proof.
+  introv (zs & Hzs).
+  exists (mkedges x zs). unfold mkedges. rewrite <-Hzs.
+  rew_listx~.
+Qed.
 
 Hint Resolve mkedges_suffix.
 
