@@ -68,7 +68,7 @@ Proof.
   { intros y Hxy Ryz Hind.
     forwards~: LP x y.
     forwards~: pseudotopo_reachable y z.
-    forwards~: Hind. applys~ rtclosure_l. unfolds~. }
+    forwards~: Hind. applys~ rtclosure_l. }
 Qed.
 
 Hint Resolve Inv_pseudotopo.
