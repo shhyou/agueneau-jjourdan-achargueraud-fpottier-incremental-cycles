@@ -562,9 +562,7 @@ Definition visit_forward_spec :
   forall (new_level: int) (source: node)
          (m: mark) (stack: list node) (visited: set node) (visited_edge: set (node * node)),
   acyclic G ->
-
   invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
-
   app visit_forward [g new_level m stack]
     PRE (g ~> GraphImpl G L M I E)
     POST (fun (res: forward_traversal_result_) =>
@@ -628,26 +626,23 @@ Proof.
     assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
     xapps~. xif.
     { (* L' y < new_level *)
-      xapps~. xapps~. xcontinue~. split.
-      { apply invf_bump_lower_level; [..|now apply Hinv]; autos. }
-      { rew_set. splits~;[].
-        rew_listx. rewrite~ nodes_below_fupdate. rewrite~ card_diff_single'.
-        now apply finite_nodes_below.
-        { unfold nodes_below. rew_set. splits~. } } }
+      xapps~. xapps~. xcontinue~. split. now apply~ invf_bump_lower_level.
+      rew_set. rew_listx. splits~;[].
+      rewrite~ nodes_below_fupdate. rewrite~ card_diff_single'.
+      { apply finite_nodes_below. }
+      { unfold nodes_below. rew_set. splits~. } }
     xrets~. xif.
     { (* L' y = new_level *)
-      xapps~. xcontinue~. split.
-      { apply invf_already_at_level; [..|now apply Hinv]; autos. }
-      { rew_set. tauto. } }
+      xapps~. xcontinue~. split. now apply~ invf_already_at_level.
+      rew_set. tauto. }
     { (* L' y > new_level *)
       asserts~: (L' y > new_level).
-      xcontinue~. split.
-      { apply invf_skip_higher_level; [..|now apply Hinv]; autos. }
-      { rew_set. tauto. } } }
+      xcontinue~. split. now apply~ invf_skip_higher_level.
+      rew_set. tauto. } }
 
   (* entering the loop *)
   { split. now applys~ invf_stack_pop.
-    forwards~: invf_stack __. rew_listx in *. splits~. tauto. }
+    splits~. forwards~: invf_stack __. rew_listx in *. tauto. }
 
   (* the rest of the program. *)
   xpull. intros ys' L' I' visited' visited_edge' (Hinv'&?&?&?) Hcontinue.
