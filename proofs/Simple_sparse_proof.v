@@ -73,10 +73,10 @@ Qed.
 
 Hint Resolve Inv_pseudotopo.
 
-Lemma exists_path_spec : forall g G L M E x y,
+Lemma check_path_spec : forall g G L M E x y,
   x \in nodes G ->
   y \in nodes G ->
-  app exists_path [g x y]
+  app check_path [g x y]
     PRE (g ~> Graph G L M E)
     POST (fun (b:bool) =>
       if b then
@@ -118,5 +118,5 @@ Proof.
       { forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. } } }
 Qed.
 
-Hint Extern 1 (RegisterSpec exists_path) =>
-  Provide exists_path_spec.
+Hint Extern 1 (RegisterSpec check_path) =>
+  Provide check_path_spec.

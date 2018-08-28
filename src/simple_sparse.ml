@@ -410,7 +410,7 @@ let forward_traversal
 
    This efficiently checks if there is a path from [x] to [y].
    If there is none, then it is safe to add the edge [(y, x)] to the graph. *)
-let exists_path (g: graph) (x: node) (y: node): bool =
+let check_path (g: graph) (x: node) (y: node): bool =
   if node_eq x y then true
   else if (get_level g x) > (get_level g y) then
     (* There cannot be a path from [x] to [y], as levels form a
@@ -449,7 +449,7 @@ let add_edge (g: graph) (e1: Entry.t) (e2: Entry.t) =
   if check_edge g v w then
     (* The edge is already present in the graph *)
     Ok
-  else if exists_path g w v then
+  else if check_path g w v then
     (* Adding the edge [(v, w)] would create a cycle *)
     Cycle
   else begin
