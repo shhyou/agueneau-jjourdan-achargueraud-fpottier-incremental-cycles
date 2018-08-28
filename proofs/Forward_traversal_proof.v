@@ -39,6 +39,9 @@ Definition incoming_partial G L (visited_edge: set (node * node)) I y :=
      I y \c incoming_level G L y
   /\ (forall x, incoming_level G L y x -> ~ x \in I y -> ~ (x, y) \in visited_edge).
 
+(* par contraposée *)
+(* (incoming_level G L y \n dom visited_edge) \c I y \c incoming_level G L y *)
+
 Record invf
        G L0 L M I0 I (new_level: int) (source: node) (target: set node)
        (visited: set node) (visited_edge: set (node * node))
@@ -89,16 +92,12 @@ Record invf
   invf_incoming_visited: forall y,
     y \in visited ->
     incoming_partial G L visited_edge I y;
+    (* couper incoming_partial en deux invariants *)
 
   invf_incoming_monotonic_above_level: forall y,
     new_level <= L0 y ->
     I0 y \c I y;
 }.
-
-(******************************************************************************)
-
-Definition fupdate_add A B (f: A -> set B) a b :=
-  fupdate f a (f a \u \{b}).
 
 (******************************************************************************)
 (* Auxiliary definitions for the termination argument: the function terminates
@@ -569,6 +568,8 @@ Definition visit_forward_spec :
       Hexists L' I', g ~> GraphImpl G L' M I' E \*
       \[
         (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
+        (new_level <= L' source) /\
+        (forall x, M x = m -> L' x = L0 x) /\
         match res with
          | F_FoundPath =>
            exists t, M t = m /\
@@ -585,7 +586,11 @@ Proof.
   introv ->. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
-    intros ->. xrets~. split. now applys~ invf_level_increases.
+    intros ->. xrets~.
+    split. now applys~ invf_level_increases.
+    split. { applys~ invf_visited_level. applys~ invf_source. }
+    split. { intros x Hx. applys~ invf_notvisited_level.
+             forwards~ HT: invf_target. rew_set in HT. specializes~ HT x. }
     applys~ invf_complete'. }
 
   Transparent node. fold node in *. (* ?? *) Global Opaque node.
@@ -648,7 +653,11 @@ Proof.
   xpull. intros ys' L' I' visited' visited_edge' (Hinv'&?&?&?) Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
-    case_if~;[]. xrets~. splits~;[]. applys~ invf_level_increases. }
+    case_if~;[]. xrets~. splits~.
+    now apply~ invf_level_increases.
+    { apply~ invf_visited_level. apply~ invf_source. }
+    { intros x' Hx'. applys~ invf_notvisited_level.
+      forwards~ HT: invf_target. rew_set in HT. specializes~ HT x'. (* lemma *)} }
 
   case_if~;[]. subst ys'.
   (* Tail-recursive call. *)
@@ -695,14 +704,17 @@ Definition forward_traversal_spec :
   app forward_traversal [g w new_w_level visited_backward]
     PRE (g ~> Graph G L M E)
     POST (fun (res: forward_traversal_result_) =>
+      Hexists L',
+      \[    L' w = new_w_level
+         /\ (forall x, M x = visited_backward -> L' x = L x) ] \*
       match res with
       | F_FoundPath =>
-        \[ exists t,
-           M t = visited_backward /\ reachable (has_edge G) w t ] \*
-        Hexists L' I', g ~> GraphImpl G L' M I' E
+        Hexists I', g ~> GraphImpl G L' M I' E \*
+        \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
       | F_Done =>
-        \[ forall t, reachable (edge_to_upd G L new_w_level) w t -> M t <> visited_backward ] \*
-        Hexists L', g ~> Graph G L' M E
+        \[ forall t, reachable (edge_to_upd G L new_w_level) w t ->
+                     M t <> visited_backward ] \*
+        g ~> Graph G L' M E
       end).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
@@ -711,9 +723,11 @@ Proof.
   { applys~ Inv_acyclic. }
   { applys~ invf_init. }
 
-  intros res. hpull as L' I'. intros (HL & Hres). destruct res.
-  { hsimpl. destruct Hres as (t&Ht1&Ht2). exists t. splits~.
-    applys~ covariant_rtclosure. rel_crush. }
+  intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). destruct res.
+  { hsimpl; try splits~.
+    { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
+      applys~ covariant_rtclosure. rel_crush. }
+    { forwards~ [?|?]: HL w. } }
   { destruct Hres as (?&?&?). xclose~ g.
     { (* Prove [Inv] on the updated graph. *)
       constructors.
@@ -725,7 +739,8 @@ Proof.
       { (* incoming edges are valid *)
         auto. }
       { applys~ Inv_entries_domain. }
-      { applys~ Inv_entries_inj. } } }
+      { applys~ Inv_entries_inj. } }
+    { hsimpl~. splits~;[]. forwards~ [?|?]: HL w. } }
 Qed.
 
 Hint Extern 1 (RegisterSpec forward_traversal) =>

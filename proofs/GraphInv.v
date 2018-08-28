@@ -1,6 +1,7 @@
 Set Implicit Arguments.
 
-From TLC Require Import LibInt LibRelation LibSet LibMap LibTactics.
+From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics.
+Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
 
@@ -93,4 +94,39 @@ Proof.
       rewrite <-rtclosure_reverse in Hreachable_yz.
       forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
     applys~ rtclosure_l y. unfolds~ incoming_level. }
+Qed.
+
+Lemma Inv_add_edge : forall G L I E x y,
+  x \in nodes G ->
+  y \in nodes G ->
+  Inv G L I E ->
+  ~ reachable (has_edge G) y x ->
+  L x <= L y ->
+  Inv (G \+> (x, y)) L (If L x = L y then fupdate_add I y x else I) E.
+Proof.
+  introv Hx Hy HInv Hpath. constructor; try (now apply HInv).
+  { admit. }
+  { unfold levels_pseudotopo. intros x' y' Hx'y'.
+    rewrite has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
+    unpack; substs~. }
+  { (* blerg *)
+    assert (HEQ: forall (X Y: node -> set node), (forall x y, X x y <-> Y x y) -> X = Y).
+    { introv HH. apply LibEqual.fun_ext_1. intro. rew_set. apply HH. }
+    assert (HIL: forall G L x y, y \in (incoming_level G L x:set node) = incoming_level G L x y).
+    { intros. reflexivity. }
+
+   rewrites~ (>> Inv_incoming HInv).
+   case_if.
+   { apply LibEqual.fun_ext_1. intro x'. rew_set. intro y'.
+     unfold fupdate_add. fupdate_case.
+     { subst x'. rew_set. rewrite !HIL. unfold incoming_level.
+       rewrite has_edge_add_edge. (* tauto ? *)
+       split; intro; repeat first [ branches~ | progress unpack | substs~ ]. }
+     { rewrite !HIL. unfold incoming_level. rewrite has_edge_add_edge.
+       split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
+   { apply HEQ. intros x' y'. unfold incoming_level. rewrite has_edge_add_edge.
+     split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
+
+  { assert (nodes (G \+> (x, y)) = nodes G) as -> by admit.
+    apply HInv. }
 Qed.

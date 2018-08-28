@@ -60,6 +60,9 @@ Lemma has_edge_in_nodes_r : forall N (G : graph N) x y,
   has_edge G x y -> y \in nodes G. (* trivial *)
 Proof using. intros. forwards*: has_edge_nodes. Qed.
 
+Parameter has_edge_add_edge : forall N (G: graph N) x y x' y',
+  has_edge (graph_add_edge G (x, y)) x' y' = (has_edge G x' y' \/ (x = x' /\ y = y')).
+
 (******************************************************************************)
 (* Hints *)
 

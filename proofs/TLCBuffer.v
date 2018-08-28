@@ -223,6 +223,9 @@ Proof.
   branches~. subst z. false.
 Qed.
 
+Definition fupdate_add A B (f: A -> set B) a b :=
+  fupdate f a (f a \u \{b}).
+
 End Set_.
 
 (******************************************************************************)

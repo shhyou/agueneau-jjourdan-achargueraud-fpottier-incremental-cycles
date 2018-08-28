@@ -165,7 +165,7 @@ Lemma add_incoming_spec : forall g G L M I E (x y: node),
   y \in nodes G ->
   app add_incoming [g x y]
     PRE (g ~> GraphImpl G L M I E)
-    POST (# g ~> GraphImpl G L M (fupdate I x (I x \u \{y})) E).
+    POST (# g ~> GraphImpl G L M (fupdate_add I x y) E).
 Admitted.
 
 Hint Extern 1 (RegisterSpec add_incoming) => Provide add_incoming_spec.
@@ -224,7 +224,9 @@ Lemma unsafe_add_edge_spec : forall g G L M I E (x y: node),
   y \in nodes G ->
   app unsafe_add_edge [g x y]
     PRE (g ~> GraphImpl G L M I E)
-    POST (fun (_:unit) => g ~> GraphImpl (G \+> (x, y)) L M I E).
+    POST (fun (_:unit) =>
+      let I' := If L x = L y then fupdate_add I y x else I in
+      g ~> GraphImpl (G \+> (x, y)) L M I' E).
 Admitted.
 
 Lemma check_edge_spec : forall g G L M I E (x y: node),
