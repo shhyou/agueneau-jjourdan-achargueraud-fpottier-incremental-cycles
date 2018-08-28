@@ -100,6 +100,11 @@ Record invf
 Definition fupdate_add A B (f: A -> set B) a b :=
   fupdate f a (f a \u \{b}).
 
+(******************************************************************************)
+(* Auxiliary definitions for the termination argument: the function terminates
+   because it consumes the stack, or decreases the number of nodes below the new
+   level (and there is a finite number of nodes). *)
+
 Definition nodes_below G L (l: int): set node :=
   \set{ x \in nodes G | L x < l }.
 
@@ -110,55 +115,13 @@ Qed.
 
 Lemma nodes_below_fupdate : forall G L x l,
   L x < l ->
-  nodes_below G (fupdate L x l) l = nodes_below G L l \- \{x}.
+  nodes_below G (fupdate L x l) l = nodes_below G L l \-- x.
 Proof.
   intros. unfold nodes_below. rew_set. intro z.
   splits; intro; rew_set in *; unpack.
   - rewrite fupdate_eq in *. case_if~. false. math.
   - fupdate_case.
 Qed.
-
-(* Lemma nodes_below_updateL : forall G L nodes l, *)
-(*   nodes_below G (updateL nodes l L) l = *)
-(*   (nodes_below G L l) \- \set{ x | mem x nodes /\ L x < l }. *)
-(* Proof. *)
-(*   intros. unfold nodes_below. rew_set. intro x. rew_set. *)
-(*   split; intros H; unpack. *)
-(*   - rewrite updateL_eq in *. case_if~; unpack. false. math. *)
-(*   - rew_logic in *. splits~. rewrite updateL_eq. case_if~. tauto. *)
-(* Qed. *)
-
-(*
-Lemma termination_lemma : forall G L new_level stack y ys,
-  noduplicates ys ->
-  Forall (fun y => y \in nodes G) ys ->
-  ~ mem y ys ->
-  y \in nodes G ->
-  L y < new_level ->
-  card (nodes_below G (fupdate (updateL ys new_level L) y new_level) new_level) +
-   (1 + length (updateStack ys new_level L stack)) <=
-  card (nodes_below G L new_level) + length stack.
- Proof.
-  intros.
-  rewrite nodes_below_fupdate by rewrites~ updateL_same.
-  rewrite nodes_below_updateL.
-  rewrite card_diff_single'; cycle 1.
-  { now auto using finite_remove, finite_nodes_below. }
-  { rew_set. rew_logic'. unfold nodes_below. rew_set. splits~. }
-  ring_simplify. rewrite card_diff_incl'; cycle 1.
-  { now auto using finite_nodes_below. }
-  { applys finite_of_list_covers ys. intros ?. rew_set. tauto. }
-  { rew_set. intros x'. rew_set. unfold nodes_below. rew_set.
-    intros; unpack. splits~. forwards~: Forall_mem_inv. }
-  unfold updateStack. rew_list.
-  enough (length (filter (fun x => L x < new_level) ys)
-          <= card \set{x | mem x ys /\ L x < new_level})
-    by math.
-  erewrite list_repr_inv_card. unfold length. reflexivity.
-  split. now apply~ noduplicates_filter.
-  introx x'. rew_listx. rew_set. tauto.
-Qed.
-*)
 
 (******************************************************************************)
 
@@ -647,16 +610,18 @@ Proof.
          /\ (if continue then True else
                exists t, M t = m /\
                reachable (edge_to_upd G L0 new_level) source t)
+         /\ (card (nodes_below G L' new_level) + length stack'' <=
+             card (nodes_below G L new_level) + length stack')
     ]).
 
   (* body of the loop *)
-  { intros y ys' stack'' Hys'. xpull. intros L' I' visited' visited_edge' (Hinv&Hxv&Hstop).
+  { intros y ys' stack'' Hys'. xpull.
+    intros L' I' visited' visited_edge' (Hinv&Hxv&Hstop&Hcard).
     unfold ccai_normal. xapp.
     xapps~. xapps~. xif.
     { (* we found a cycle; stop the traversal *)
-      xbreak~. splits.
+      xbreak~. splits~.
       { applys~ invf_processing_weaken. }
-      { autos. }
       { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv.
         unfolds~. } }
 
@@ -665,7 +630,10 @@ Proof.
     { (* L' y < new_level *)
       xapps~. xapps~. xcontinue~. split.
       { apply invf_bump_lower_level; [..|now apply Hinv]; autos. }
-      { rew_set. tauto. } }
+      { rew_set. splits~;[].
+        rew_listx. rewrite~ nodes_below_fupdate. rewrite~ card_diff_single'.
+        now apply finite_nodes_below.
+        { unfold nodes_below. rew_set. splits~. } } }
     xrets~. xif.
     { (* L' y = new_level *)
       xapps~. xcontinue~. split.
@@ -679,19 +647,17 @@ Proof.
 
   (* entering the loop *)
   { split. now applys~ invf_stack_pop.
-    forwards~: invf_stack __. rew_listx in *. tauto. }
+    forwards~: invf_stack __. rew_listx in *. splits~. tauto. }
 
   (* the rest of the program. *)
-  xpull. intros ys' L' I' visited' visited_edge' (Hinv'&?&?) Hcontinue.
+  xpull. intros ys' L' I' visited' visited_edge' (Hinv'&?&?&?) Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
     case_if~;[]. xrets~. splits~;[]. applys~ invf_level_increases. }
 
   case_if~;[]. subst ys'.
   (* Tail-recursive call. *)
-  assert (mkedges x nil = nil) as HH by reflexivity. rewrite HH in Hinv'. clear HH.
-  xapp~ Hinv'.
-  { rew_list. splits~. admit. }
+  xapp~ Hinv'. now rew_list~.
 Qed.
 
 
