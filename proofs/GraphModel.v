@@ -18,6 +18,7 @@ Parameter graph_add_node : forall {N}, graph N -> N -> graph N.
 Parameter graph_add_edge : forall {N}, graph N -> N * N -> graph N.
 
 Parameter finite_graph : forall N (G : graph N), finite (nodes G).
+Parameter finite_graph_edges : forall N (G : graph N), finite (edges G).
 
 Notation "G \++ x" := (@graph_add_node _ G x)
   (at level 0, x at level 200) : graph_scope.

@@ -46,7 +46,11 @@ Record invb
   invb_stack: Forall (fun x => x \in nodes G /\ M x = m) stack;
   invb_stack_nodup: noduplicates stack;
 
-  invb_processing: Forall (fun '(x, y) => M x = m /\ incoming_level G L x y) processing;
+  invb_processing: Forall (fun '(x, y) =>
+         M x = m
+      /\ incoming_level G L x y
+    ) processing;
+
   invb_processing_nodup: noduplicates processing;
 
   invb_marked_reachable: forall x,
@@ -56,6 +60,9 @@ Record invb
     xor3 ((x, y) \in visited_edge)
          (mem x stack)
          (mem (x, y) processing);
+
+  invb_visited_edge: forall x y,
+    (x, y) \in visited_edge -> incoming_level G L x y;
 
   invb_visited_edge_marked: forall x y,
     (x, y) \in visited_edge -> M x = m /\ M y = m;
@@ -191,6 +198,8 @@ Proof.
     rew_set. rew_listx in *. branchx. now xor3.
     { xor3. rew_logic~. }
     { branches; subst; [invp;subst|]; xor3. rew_logic. splits~. congruence. } }
+  { intros x' y' ?. rew_set in *. branches~. now apply~ HI. invp. substs.
+    forwards~ [? ?]: Forall_cons_inv (invb_processing HI). tauto. }
   { intros x' y' ?. rew_set in *. branches~. now apply~ HI. invp. substs~. }
   { apply finite_union; [ apply HI | apply finite_single]. }
 Qed.
@@ -232,6 +241,8 @@ Proof.
           { forwards~ [? ?]: noduplicates_cons_inv HI.
             intro EQ. rewrite EQ in *. false. }
           apply~ xor3_right; rew_logic~. } } } }
+  { intros x' y' Hx'y'. rew_set in *. branches. now apply~ HI. invp; subst.
+    forwards~ [? ?]: Forall_cons_inv (invb_processing HI). }
   { intros x' y' Hx'y'. rew_set in *. branches.
     { forwards~(?&?): invb_visited_edge_marked HI x' y'. fupdate_case; fupdate_case. }
     { invp. substs~. fupdate_case; fupdate_case. } }
@@ -257,6 +268,7 @@ Proof.
   { intros x y Hx Iy. rewrite HM in Hx. subst x.
     apply~ xor3_middle. rew_listx~. }
   { intros x y Hxy. rew_set in Hxy. false~. }
+  { intros. rew_set in *. false~. }
   { apply finite_empty. }
 Qed.
 
@@ -285,6 +297,38 @@ Qed.
 
 Hint Resolve invb_processing_notvisited.
 
+Definition edges_at_level G L (l: int) : set (node * node) :=
+  set_st (fun '(x, y) => has_edge G x y /\ L x = l /\ L y = l).
+
+Lemma edges_at_level_finite : forall G L l,
+  finite (edges_at_level G L l).
+Proof.
+  intros.
+  assert (edges_at_level G L l \c edges G).
+  { rew_set. intros [x y]. unfold edges_at_level. rew_set. tauto. }
+  eauto using finite_incl, finite_graph_edges.
+Qed.
+
+Hint Resolve edges_at_level_finite.
+
+Definition edges_rev (S: set (node * node)) :=
+  set_st (fun '(x, y) => (y, x) \in S).
+
+Lemma edges_rev_card : forall S, card (edges_rev S) = card S.
+Admitted. (* TODO: how? *)
+
+Lemma invb_visited_edge_at_level : forall G L M m source target visited_edge stack processing,
+  invb G L M m source target visited_edge stack processing ->
+  (edges_rev visited_edge) \c edges_at_level G L (L source).
+Proof.
+  introv HI. rew_set. intros [x y].
+  unfold edges_at_level, edges_rev. rew_set. intro Hxy.
+  forwards~ [Hx Hy]: invb_visited_edge_marked HI y x.
+  forwards~: exploit_reachable_incoming_level (invb_marked_reachable HI x).
+  forwards~: exploit_reachable_incoming_level (invb_marked_reachable HI y).
+  forwards~ [? ?]: invb_visited_edge HI y x.
+Qed.
+
 (******************************************************************************)
 
 Lemma mkedges_cons : forall x y ys,
@@ -311,7 +355,7 @@ Lemma visit_backward_spec :
            | VB_Complete =>
              forall x, reachable (incoming_level G L) source x -> M' x = m
            | VB_Timeout =>
-             True
+             card visited_edge + fuel <= card (edges_at_level G L (L source))
            end
         ]
       ).
@@ -342,7 +386,7 @@ Proof.
          invfuel continue fuel' /\
          fuel' + length stack'' <= fuel + length stack' /\
          (If fuel' = -1 then
-            (Z_of_nat(card visited_edge') = card visited_edge + fuel)
+            (nat_to_Z(card visited_edge') = card visited_edge + fuel)
           else
             (card visited_edge' + fuel' = card visited_edge + fuel)) /\
          M' x = m
@@ -379,18 +423,25 @@ Proof.
 
   (* the rest of the program *)
   xpull. intros ys' M' visited_edge' ys''.
-  intros (Hinvb' & Hys'' & Hfuel' & Hmeasure & Hx) Hys'.
+  intros (Hinvb' & Hys'' & Hfuel' & Hmeasure & Hvis & Hx) Hys'.
   xmatch. xif. xrets. xif.
   { (* VB_Timeout *)
-    xrets. case_if~; []. splits~; apply Hinvb'. }
+    xrets. case_if~;[]. case_if~;[]. splits~; try now apply Hinvb'.
+    rewrite <-Hvis.
+    rewrites~ <-(>> edges_rev_card visited_edge').
+    forwards~: card_le_of_incl. applys~ invb_visited_edge_at_level.
+    math.
+  }
   { (* VB_Found *)
-    xrets. case_if~; []. splits; try solve [apply Hinvb'].
+    xrets. case_if~;[]. case_if~;[]. splits; try solve [apply Hinvb'].
     branches; [| false; math ]; unpack.
     applys~ rtclosure_r x. applys~ Hinvb'. }
 
   case_if~; []. subst ys'.
   (* Tail-recursive call *)
-  xapp~. rew_list~.
+  xapp~. now rew_list~.
+  intros res. hpull; intros M'' (? & ? & ? & ?). hsimpl~. splits~.
+  destruct~ res. case_if~.
 Qed.
 
 Hint Extern 1 (RegisterSpec visit_backward) => Provide visit_backward_spec.
@@ -423,7 +474,8 @@ Lemma backward_traversal_spec :
                       reachable (has_edge G) x v ->
                       M' x = visited_mark))
                  \/
-                 (new_w_level = L v + 1))
+                 (new_w_level = L v + 1 /\
+                  L v <= card (edges_at_level G L (L v))))
            end
         ]
     ).
