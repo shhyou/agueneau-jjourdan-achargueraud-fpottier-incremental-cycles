@@ -29,9 +29,13 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 (******************************************************************************)
 
+Definition xor3 (P Q R: Prop) :=
+  (P /\ ~ Q /\ ~ R) \/ (Q /\ ~ P /\ ~ R) \/ (R /\ ~ P /\ ~ Q).
+
 Record invb
        G L M (m: mark) (source target: node)
-       (stack: list node) (processing: list node) :=
+       (visited_edge: set (node * node))
+       (stack: list node) (processing: list (node * node)) :=
 {
   invb_source_node: source \in nodes G;
   invb_source: M source = m;
@@ -40,16 +44,28 @@ Record invb
   invb_target: M target <> m;
 
   invb_stack: Forall (fun x => x \in nodes G /\ M x = m) stack;
+  invb_stack_nodup: noduplicates stack;
+
+  invb_processing: Forall (fun '(x, y) => M x = m /\ incoming_level G L x y) processing;
+  invb_processing_nodup: noduplicates processing;
 
   invb_marked_reachable: forall x,
     M x = m -> reachable (incoming_level G L) source x;
   invb_marked_edges: forall x y,
     M x = m -> incoming_level G L x y ->
-    M y = m \/ mem x stack \/ mem y processing;
+    xor3 ((x, y) \in visited_edge)
+         (mem x stack)
+         (mem (x, y) processing);
+
+  invb_visited_edge_marked: forall x y,
+    (x, y) \in visited_edge -> M x = m /\ M y = m;
+
+  invb_visited_edge_finite:
+    finite visited_edge;
 }.
 
-Lemma invb_in_stack_node : forall G L M m source target x stack P,
-  invb G L M m source target stack P ->
+Lemma invb_in_stack_node : forall G L M m source target visited_edge x stack P,
+  invb G L M m source target visited_edge stack P ->
   mem x stack ->
   x \in nodes G.
 Proof.
@@ -59,8 +75,8 @@ Qed.
 
 Hint Resolve invb_in_stack_node.
 
-Lemma invb_in_stack_marked : forall G L M m source target x stack P,
-  invb G L M m source target stack P ->
+Lemma invb_in_stack_marked : forall G L M m source target visited_edge x stack P,
+  invb G L M m source target visited_edge stack P ->
   mem x stack ->
   M x = m.
 Proof.
@@ -70,59 +86,156 @@ Qed.
 
 Hint Resolve invb_in_stack_marked.
 
-Lemma invb_processing_weaken : forall G L M m source target stack P P',
-  suffix P' P ->
-  invb G L M m source target stack P' ->
-  invb G L M m source target stack P.
-Proof.
-  introv HP HI. constructor; try apply HI.
-  intros x y ? ?. forwards~ Hedge: invb_marked_edges HI.
-  lets: suffix_mem y HP. tauto.
-Qed.
+Lemma not_mem_mkedges : forall x x' y ys,
+  x <> x' ->
+  ~ mem (x', y) (mkedges x ys).
+Admitted.
 
-Lemma invb_stack_pop : forall G L M m source target x ys stack,
+Hint Resolve not_mem_mkedges.
+
+Lemma mem_mkedges : forall x y ys,
+  mem y ys ->
+  mem (x, y) (mkedges x ys).
+Admitted.
+
+Hint Resolve mem_mkedges.
+
+(* TODO: generalize *)
+Lemma mem_to_set_incoming : forall G L x y ys,
   to_set ys = incoming_level G L x ->
-  invb G L M m source target (x :: stack) nil ->
-  invb G L M m source target stack ys.
+  incoming_level G L x y ->
+  mem y ys.
+Admitted.
+
+Hint Resolve mem_to_set_incoming.
+
+Lemma xor3_left : forall (P Q R: Prop),
+  P -> ~ Q -> ~R ->
+  xor3 P Q R.
+Proof. unfold xor3. tauto. Qed.
+
+Lemma xor3_middle : forall (P Q R: Prop),
+  Q -> ~ P -> ~ R ->
+  xor3 P Q R.
+Proof. unfold xor3. tauto. Qed.
+
+Lemma xor3_right : forall (P Q R: Prop),
+  R -> ~ P -> ~ Q ->
+  xor3 P Q R.
+Proof. unfold xor3. tauto. Qed.
+
+Lemma noduplicates_mkedges : forall x ys,
+  noduplicates ys ->
+  noduplicates (mkedges x ys).
+Admitted.
+
+Hint Resolve noduplicates_mkedges.
+
+Ltac branchx H :=
+  let HH := fresh in
+  destruct H as [HH | [HH | HH]]; (
+    let H0 := fresh in
+    let N1 := fresh in
+    let N2 := fresh in
+    destruct HH as (H0 & N1 & N2);
+    rew_logic in N1; rew_logic in N2;
+    unpack N1; unpack N2
+  ).
+
+Tactic Notation "branchx" :=
+  match goal with H: xor3 _ _ _ |- _ => branchx H end.
+
+Ltac xor3 :=
+  match goal with
+  | _: ~ ?Q, _: ~ ?R |- xor3 ?P ?Q ?R => apply~ xor3_left
+  | _: ~ ?P, _: ~ ?R |- xor3 ?P ?Q ?R => apply~ xor3_middle
+  | _: ~ ?P, _: ~ ?Q |- xor3 ?P ?Q ?R => apply~ xor3_right
+  | _: ?P |- xor3 ?P ?Q ?R => apply~ xor3_left
+  | _: ?Q |- xor3 ?P ?Q ?R => apply~ xor3_middle
+  | _: ?R |- xor3 ?P ?Q ?R => apply~ xor3_right
+  end.
+
+Lemma invb_stack_pop : forall G L M m source target visited_edge x ys stack,
+  to_set ys = incoming_level G L x ->
+  noduplicates ys ->
+  invb G L M m source target visited_edge (x :: stack) nil ->
+  invb G L M m source target visited_edge stack (mkedges x ys).
 Proof.
-  introv Hys HI. lets HI': HI. destruct HI.
-  rew_listx in *. unpack. constructor~.
+  introv Hys NDys HI. lets HI': HI. destruct HI.
+  rew_listx in *. unpack.
+  forwards~ [? ?]: noduplicates_cons_inv stack.
+  constructor~.
+  { unfold mkedges.
+    enough (Forall (fun y => M x = m /\ incoming_level G L x y) ys) by admit.
+    rewrite~ Forall_eq_forall_mem. }
   intros x' y ? ?. forwards~: invb_marked_edges0 x' y.
-  rew_listx in *. repeat branches; try tauto.
-  { subst x'. right. right. rewrites mem_to_set. rewrite~ Hys. }
+  rew_listx in *. branchx; try (branches; subst); try xor3.
+  now tests~: (x = x'). now false.
 Qed.
 
-Lemma invb_skip_marked : forall G L M m source target x y ys stack,
+Ltac invp :=
+  match goal with H: (_,_) = (_,_) |- _ => inversion H end.
+
+Lemma invb_skip_marked : forall G L M m source target visited_edge x y ys stack,
+  M x = m ->
   M y = m ->
-  invb G L M m source target stack (y :: ys) ->
-  invb G L M m source target stack ys.
+  invb G L M m source target visited_edge stack ((x, y) :: ys) ->
+  invb G L M m source target (visited_edge \u \{(x, y)}) stack ys.
 Proof.
-  introv Hedge Hy HI. constructor; try apply HI.
-  intros x' y' ? ?. forwards~: invb_marked_edges HI x' y'.
-  repeat branches; try tauto.
-  tests~: (y' = y); [].
-  right. right. rew_listx in *. tauto.
+  introv Hx Hy HI.
+  forwards~ [? ?]: noduplicates_cons_inv (invb_processing_nodup HI).
+  constructor; try apply HI.
+  { forwards~: invb_processing HI. rew_listx~ in *. tauto. }
+  { assumption. }
+  { intros x' y' ? ?. forwards~: invb_marked_edges HI x' y'.
+    rew_set. rew_listx in *. branchx. now xor3.
+    { xor3. rew_logic~. }
+    { branches; subst; [invp;subst|]; xor3. rew_logic. splits~. congruence. } }
+  { intros x' y' ?. rew_set in *. branches~. now apply~ HI. invp. substs~. }
+  { apply finite_union; [ apply HI | apply finite_single]. }
 Qed.
 
-Lemma invb_mark : forall G L M m source target x y ys stack,
+Lemma invb_mark : forall G L M m source target visited_edge x y ys stack,
   incoming_level G L x y ->
   M x = m ->
+  M y <> m ->
   y <> target ->
-  invb G L M m source target stack (y :: ys) ->
-  invb G L (fupdate M y m) m source target (y :: stack) ys.
+  invb G L M m source target visited_edge stack ((x, y) :: ys) ->
+  invb G L (fupdate M y m) m source target (visited_edge \u \{(x, y)}) (y :: stack) ys.
 Proof.
-  introv Hedge Hx Hytarget HI.
+  introv Hedge Hx Hy Hytarget HI.
   constructor; try fupdate_case; try apply HI.
   { rew_listx. repeat splits~. { fupdate_case. }
     applys~ Forall_pred_incl (invb_stack HI). intros ? [? ?]. fupdate_case. }
+  { apply~ noduplicates_cons; apply HI. }
+  { forwards [? HF]: Forall_cons_inv (invb_processing HI).
+    applys~ Forall_pred_incl HF. intros [x' y'] [? ?]. fupdate_case. }
+  { forwards~ [? ?]: noduplicates_cons_inv HI. }
   { intros z Hz. fupdate_case_in Hz.
     { subst z.
       applys~ rtclosure_r x. now applys~ covariant_rtclosure HI. }
     { applys~ HI. } }
-  { intros x' y' Hx' Hx'y'. rew_listx. fupdate_case_in Hx'.
-    fupdate_case.
-    forwards~: invb_marked_edges HI x' y'. repeat branches; try tauto.
-    right. right. rew_listx~ in *. branches~. false~. }
+  { intros x' y' Hx' Hx'y'. rew_listx. rew_set. fupdate_case_in Hx'.
+    { subst x'. apply~ xor3_middle.
+      { rew_logic. tests~: (x = y);[]. splits;[|congruence].
+        intro HH. forwards~: invb_visited_edge_marked HH. tauto. }
+      { intro HMys. forwards~: invb_processing HI. rew_listx in *.
+        unpack. forwards~: Forall_mem_inv HMys. simpl in *. unpack. false. } }
+    { forwards~ Hstep: invb_marked_edges HI x' y'. rew_listx in Hstep.
+      branchx.
+      { apply~ xor3_left. rew_logic~. }
+      { apply~ xor3_middle. rew_logic~. }
+      { branches; [invp;subst x' y'|].
+        { apply~ xor3_left. now rew_logic~.
+          forwards~ [? ?]: noduplicates_cons_inv HI. }
+        { assert ((x', y') <> (x, y)).
+          { forwards~ [? ?]: noduplicates_cons_inv HI.
+            intro EQ. rewrite EQ in *. false. }
+          apply~ xor3_right; rew_logic~. } } } }
+  { intros x' y' Hx'y'. rew_set in *. branches.
+    { forwards~(?&?): invb_visited_edge_marked HI x' y'. fupdate_case; fupdate_case. }
+    { invp. substs~. fupdate_case; fupdate_case. } }
+  { apply finite_union; [ apply HI | apply finite_single ]. }
 Qed.
 
 Lemma invb_init : forall G L M m source target,
@@ -130,37 +243,61 @@ Lemma invb_init : forall G L M m source target,
   target \in nodes G ->
   source <> target ->
   (forall x, M x = m <-> x = source) ->
-  invb G L M m source target (source :: nil) nil.
+  invb G L M m source target \{} (source :: nil) nil.
 Proof.
   introv Hsource Htarget Hrt HM. constructors~.
   { rewrite~ HM. }
   { intro H. rewrite~ HM in H. }
   { rew_listx~. repeat splits~. rewrite~ HM. }
+  { apply noduplicates_one. }
+  { rew_listx~. }
+  { apply noduplicates_nil. }
   { intros x Hx. rewrite HM in Hx. subst x.
     apply rtclosure_refl. }
-  { intros x y Hx Iy. rewrite HM in Hx. subst x. autos~. }
+  { intros x y Hx Iy. rewrite HM in Hx. subst x.
+    apply~ xor3_middle. rew_listx~. }
+  { intros x y Hxy. rew_set in Hxy. false~. }
+  { apply finite_empty. }
 Qed.
 
-Lemma invb_complete : forall G L M m source target,
-  invb G L M m source target nil nil ->
+Lemma invb_complete : forall G L M m source target visited_edge,
+  invb G L M m source target visited_edge nil nil ->
   forall x, reachable (incoming_level G L) source x -> M x = m.
 Proof.
   introv HI.
   lets: ltac_mark. induction 1 using rtclosure_ind_r; gen_until_mark.
   - applys~ HI.
   - intros y z ? ? ?. lets Hedge: invb_marked_edges HI y z.
-    rew_listx in Hedge. tauto.
+    rew_listx in Hedge.
+    applys~ invb_visited_edge_marked HI y z.
+    specializes Hedge __ __. branchx; [auto | false | false].
 Qed.
 
+Lemma invb_processing_notvisited : forall G L M m source target visited_edge stack x y processing,
+  invb G L M m source target visited_edge stack ((x, y) :: processing) ->
+  (x, y) \notin visited_edge.
+Proof.
+  introv HI.
+  forwards~ [[? ?] ?]: Forall_cons_inv (invb_processing HI).
+  forwards~ HX: invb_marked_edges HI x y. rew_listx in HX.
+  branchx; [now false|now false| auto].
+Qed.
+
+Hint Resolve invb_processing_notvisited.
+
 (******************************************************************************)
+
+Lemma mkedges_cons : forall x y ys,
+  mkedges x (y :: ys) = (x, y) :: mkedges x ys.
+Admitted.
 
 (* TODO: énoncé plus ensembliste de la post *)
 Lemma visit_backward_spec :
   forall (g: loc) G L M I E,
-  forall (source target: node) (m: mark) (fuel: int) (stack: list node),
+  forall (source target: node) (m: mark) (fuel: int) visited_edge (stack: list node),
     0 <= fuel ->
     Inv G L I E ->
-    invb G L M m source target stack nil ->
+    invb G L M m source target visited_edge stack nil ->
     app visit_backward [g target m fuel stack]
       PRE (g ~> GraphImpl G L M I E)
       POST (fun (res: visit_backward_result_) =>
@@ -179,7 +316,7 @@ Lemma visit_backward_spec :
         ]
       ).
 Proof.
-  introv. sets_eq measure: (fuel + length stack). gen M fuel stack.
+  introv. sets_eq measure: (fuel + length stack). gen M visited_edge fuel stack.
   induction_wf IH: (downto (-1)) measure. hide IH.
   introv -> Hfuel HInv Hinvb.
   xcf. xmatch_no_intros.
@@ -199,36 +336,50 @@ Proof.
   ).
   xapp_spec~ ifold_remaining_spec
     (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
-      Hexists M', g ~> GraphImpl G L M' I E \*
-      \[ invb G L M' m source target stack'' (if continue then ys' else ys) /\
+      Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I E \*
+      \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
+         (if continue then ys'' = ys' else True) /\
          invfuel continue fuel' /\
          fuel' + length stack'' <= fuel + length stack' /\
+         (If fuel' = -1 then
+            (Z_of_nat(card visited_edge') = card visited_edge + fuel)
+          else
+            (card visited_edge' + fuel' = card visited_edge + fuel)) /\
          M' x = m
        ]).
 
   (* body of the loop *)
   { intros y ys' [stack'' fuel'] Hys.
-    xpull. intros M' (Hinvb' & Hfuel' & Hmeasure & Hx).
+    xpull. intros M' visited_edge' ys''.
+    intros (Hinvb' & -> & Hfuel' & Hmeasure & Hvis & Hx).
     unfold ccai_normal. xapp. xmatch. xrets~. xif.
-    { xbreak~. subst invfuel. splits~. applys~ invb_processing_weaken. }
+    { xbreak~. subst invfuel. splits~. case_if~. case_if~. }
     { assert (0 < fuel') by math. clear C.
       xapps. xif.
       { (* y = target *)
-        subst y. xbreak~. subst invfuel. splits~. applys~ invb_processing_weaken. }
+        subst y. xbreak~. subst invfuel. splits~. }
       xapps~. xapps. xif.
       { (* M y = m *)
-        xcontinue~. subst invfuel. splits~. applys~ invb_skip_marked. }
+        xcontinue~. subst invfuel. rewrite mkedges_cons in Hinvb'.
+        splits~. applys~ invb_skip_marked x.
+        case_if~. case_if~. rewrite <-Hvis.
+        rewrite~ card_disjoint_union_single. apply Hinvb'.
+      }
       { (* Mark y and add it to the stack *)
-        xapps~. xcontinue~. subst invfuel. splits~.
+        xapps~. xcontinue~. rewrite mkedges_cons in Hinvb'.
+        subst invfuel. splits~.
         { applys~ invb_mark. }
         { rew_listx. math. }
+        { case_if~. case_if~. rewrite <-Hvis.
+          rewrite~ card_disjoint_union_single. apply Hinvb'. }
         { fupdate_case. } } } }
 
   (* entering the loop *)
-  { splits~. applys~ invb_stack_pop. }
+  { splits~. now applys~ invb_stack_pop. now case_if~. }
 
   (* the rest of the program *)
-  xpull. intros ys' M' (Hinvb' & Hfuel' & Hmeasure & Hx) Hys'.
+  xpull. intros ys' M' visited_edge' ys''.
+  intros (Hinvb' & Hys'' & Hfuel' & Hmeasure & Hx) Hys'.
   xmatch. xif. xrets. xif.
   { (* VB_Timeout *)
     xrets. case_if~; []. splits~; apply Hinvb'. }

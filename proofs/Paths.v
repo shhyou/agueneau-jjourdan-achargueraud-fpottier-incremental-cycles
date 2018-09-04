@@ -122,3 +122,19 @@ Proof.
 Qed.
 
 Hint Resolve mem_of_has_edge.
+
+(******************************************************************************)
+
+Definition mkedges x ys :=
+  LibList.map (fun y => (x, y)) ys.
+
+Lemma mkedges_suffix : forall x ys ys',
+  suffix ys ys' ->
+  suffix (mkedges x ys) (mkedges x ys').
+Proof.
+  introv (zs & Hzs).
+  exists (mkedges x zs). unfold mkedges. rewrite <-Hzs.
+  rew_listx~.
+Qed.
+
+Hint Resolve mkedges_suffix.

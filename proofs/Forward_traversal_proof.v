@@ -411,19 +411,6 @@ Proof.
     { applys~ incoming_partial_unrelated_ve. applys~ invf_incoming_visited. } }
 Qed.
 
-Definition mkedges x ys :=
-  LibList.map (fun y => (x, y)) ys.
-
-Lemma mem_mkedge_of_has_edge : forall G (ys: list node) x y,
-  to_set ys = out_edges G x ->
-  has_edge G x y ->
-  mem (x, y) (mkedges x ys).
-Proof.
-  introv H E.
-  forwards~ M: mem_of_has_edge H.
-  unfold mkedges. apply~ mem_map.
-Qed.
-
 Lemma invf_stack_pop :
   forall G L0 L M I0 I new_level source target visited visited_edge stack x ys,
   to_set ys = out_edges G x ->
@@ -437,7 +424,8 @@ Proof.
   { intros x' y' Hx' Hx'y'.
     forwards~: invf_visited_edge HI x' y'. rew_listx in *.
     repeat branches~; try (now false);[].
-    subst x'. forwards~: mem_mkedge_of_has_edge Hx'y'. }
+    subst x'. do 2 right. unfold mkedges. apply mem_map.
+    forwards~: mem_of_has_edge Hys. unfolds in Hx'y'. tauto. }
 Qed.
 
 Lemma double_inclusion : forall A (s1 s2 : set A),
@@ -544,17 +532,6 @@ Proof.
   intros t Rt. specializes HR t Rt.
   forwards~ HT: invf_target HI. rew_set in HT. specializes HT t. tauto.
 Qed.
-
-Lemma mkedges_suffix : forall x ys ys',
-  suffix ys ys' ->
-  suffix (mkedges x ys) (mkedges x ys').
-Proof.
-  introv (zs & Hzs).
-  exists (mkedges x zs). unfold mkedges. rewrite <-Hzs.
-  rew_listx~.
-Qed.
-
-Hint Resolve mkedges_suffix.
 
 Definition visit_forward_spec :
   forall g G L0 L M I0 I E,

@@ -240,7 +240,7 @@ module type Graph = sig
   val add_incoming : graph -> node -> node -> unit
   val set_incoming_singleton : graph -> node -> node -> unit
 
-  val node_of_entry : graph -> Entry.t -> node
+  (* val node_of_entry : graph -> Entry.t -> node *)
   (* val outgoing_edges : graph -> node -> (node * node) list *)
   (* val fold_outgoing : (node -> 'acc -> 'acc) -> graph * node -> 'acc -> 'acc *)
   val outgoing : graph -> node -> node list
@@ -292,7 +292,7 @@ let rec visit_backward
       else begin
         if node_eq y target then
           (* A path to [target] has been found *)
-          break_with (stack, fuel - 1)
+          break_with (stack, fuel)
         else if mark_eq (get_mark g y) mark then
           (* This node has already been visited, skip it *)
           continue_with (stack, fuel - 1)
