@@ -1,6 +1,7 @@
 Set Implicit Arguments.
 
-From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics.
+From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics
+                        LibEpsilon.
 Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
@@ -28,6 +29,17 @@ Definition levels_pseudotopo G L :=
     has_edge G x y ->
     L x <= L y.
 
+Definition is_max_level L l :=
+  (forall x, L x <= l) /\ (exists x, L x = l).
+
+Definition max_level L :=
+  epsilon (is_max_level L).
+
+Definition is_min_topo_at_level G L k x :=
+     x \in nodes G
+  /\ L x = k
+  /\ (forall z, L z = k -> has_edge G z x -> False).
+
 Record Inv G L I E : Prop := {
   Inv_acyclic :
     acyclic G;
@@ -41,6 +53,11 @@ Record Inv G L I E : Prop := {
     dom E = nodes G;
   Inv_entries_inj :
     injective E;
+  Inv_edges_at_level : forall k,
+    1 <= k < max_level L ->
+    forall x,
+    is_min_topo_at_level G L (k + 1) x ->
+    k <= card (coacc_edges_at_level G L k x);
 }.
 
 Lemma Inv_incoming_extens : forall G L I E x y,
@@ -129,4 +146,11 @@ Proof.
 
   { assert (nodes (G \+> (x, y)) = nodes G) as -> by admit.
     apply HInv. }
+
+  { introv Hk. intros z Hz.
+    assert (is_min_topo_at_level G L (k+1) z) by admit.
+    forwards~: Inv_edges_at_level HInv.
+    forwards~: card_le_of_incl (coacc_edges_at_level G L k z) (coacc_edges_at_level (G \+> (x,y)) L k z).
+    admit.
+  }
 Qed.

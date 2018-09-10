@@ -297,20 +297,6 @@ Qed.
 
 Hint Resolve invb_processing_notvisited.
 
-Definition edges_at_level G L (l: int) : set (node * node) :=
-  set_st (fun '(x, y) => has_edge G x y /\ L x = l /\ L y = l).
-
-Lemma edges_at_level_finite : forall G L l,
-  finite (edges_at_level G L l).
-Proof.
-  intros.
-  assert (edges_at_level G L l \c edges G).
-  { rew_set. intros [x y]. unfold edges_at_level. rew_set. tauto. }
-  eauto using finite_incl, finite_graph_edges.
-Qed.
-
-Hint Resolve edges_at_level_finite.
-
 Definition edges_rev (S: set (node * node)) :=
   set_st (fun '(x, y) => (y, x) \in S).
 
@@ -319,14 +305,15 @@ Admitted. (* TODO: how? *)
 
 Lemma invb_visited_edge_at_level : forall G L M m source target visited_edge stack processing,
   invb G L M m source target visited_edge stack processing ->
-  (edges_rev visited_edge) \c edges_at_level G L (L source).
+  (edges_rev visited_edge) \c coacc_edges_at_level G L (L source) source.
 Proof.
   introv HI. rew_set. intros [x y].
-  unfold edges_at_level, edges_rev. rew_set. intro Hxy.
+  unfold coacc_edges_at_level, edges_at_level, coacc_edges, edges_rev. rew_set. intro Hxy.
   forwards~ [Hx Hy]: invb_visited_edge_marked HI y x.
   forwards~: exploit_reachable_incoming_level (invb_marked_reachable HI x).
   forwards~: exploit_reachable_incoming_level (invb_marked_reachable HI y).
   forwards~ [? ?]: invb_visited_edge HI y x.
+  splits~. tauto.
 Qed.
 
 (******************************************************************************)
@@ -355,7 +342,7 @@ Lemma visit_backward_spec :
            | VB_Complete =>
              forall x, reachable (incoming_level G L) source x -> M' x = m
            | VB_Timeout =>
-             card visited_edge + fuel <= card (edges_at_level G L (L source))
+             card visited_edge + fuel <= card (coacc_edges_at_level G L (L source) source)
            end
         ]
       ).
@@ -429,8 +416,8 @@ Proof.
     xrets. case_if~;[]. case_if~;[]. splits~; try now apply Hinvb'.
     rewrite <-Hvis.
     rewrites~ <-(>> edges_rev_card visited_edge').
-    forwards~: card_le_of_incl. applys~ invb_visited_edge_at_level.
-    math.
+    rewrite <-to_nat_le_nat_le, !to_nat_nat by math.
+    applys~ card_le_of_incl. applys~ invb_visited_edge_at_level.
   }
   { (* VB_Found *)
     xrets. case_if~;[]. case_if~;[]. splits; try solve [apply Hinvb'].
@@ -475,7 +462,7 @@ Lemma backward_traversal_spec :
                       M' x = visited_mark))
                  \/
                  (new_w_level = L v + 1 /\
-                  L v <= card (edges_at_level G L (L v))))
+                  L v <= card (coacc_edges_at_level G L (L v) v)))
            end
         ]
     ).

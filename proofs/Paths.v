@@ -138,3 +138,35 @@ Proof.
 Qed.
 
 Hint Resolve mkedges_suffix.
+
+(******************************************************************************)
+
+Definition edges_at_level G L (l: int): set (node * node) :=
+  set_st (fun '(x, y) => has_edge G x y /\ L x = l /\ L y = l).
+
+Lemma edges_at_level_finite : forall G L l,
+  finite (edges_at_level G L l).
+Proof.
+  intros.
+  assert (edges_at_level G L l \c edges G).
+  { rew_set. intros [x y]. unfold edges_at_level. rew_set. tauto. }
+  eauto using finite_incl, finite_graph_edges.
+Qed.
+
+Hint Resolve edges_at_level_finite.
+
+(******************************************************************************)
+
+Definition coacc_edges G (z: node): set (node * node) :=
+  set_st (fun '(x, y) => has_edge G x y /\ reachable (has_edge G) y z).
+
+Definition coacc_edges_at_level G L (l: int) (z: node): set (node * node) :=
+  edges_at_level G L l \n coacc_edges G z.
+
+Lemma coacc_edges_at_level_finite : forall G L l z,
+  finite (coacc_edges_at_level G L l z).
+Proof.
+  intros. applys~ finite_inter.
+Qed.
+
+Hint Resolve coacc_edges_at_level_finite.
