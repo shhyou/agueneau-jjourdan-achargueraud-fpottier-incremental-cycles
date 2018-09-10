@@ -162,6 +162,14 @@ Proof.
   introv H1 H2. destruct H1. subst xs. rew_listx~.
 Qed.
 
+Lemma Forall_map : forall A B (P: B -> Prop) (f: A -> B) (l: list A),
+  Forall (fun a => P (f a)) l ->
+  Forall P (LibList.map f l).
+Proof.
+  induction l as [| a l Hind]; rew_listx~.
+  intros (? & ?). autos.
+Qed.
+
 End List.
 
 Hint Resolve prefix_last_mem suffix_cons_mem.

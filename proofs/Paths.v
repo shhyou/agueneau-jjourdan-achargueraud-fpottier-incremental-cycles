@@ -139,6 +139,13 @@ Qed.
 
 Hint Resolve mkedges_suffix.
 
+Lemma noduplicates_mkedges : forall x ys,
+  noduplicates ys ->
+  noduplicates (mkedges x ys).
+Admitted.
+
+Hint Resolve noduplicates_mkedges.
+
 (******************************************************************************)
 
 Definition edges_at_level G L (l: int): set (node * node) :=

@@ -40,6 +40,12 @@ Definition is_min_topo_at_level G L k x :=
   /\ L x = k
   /\ (forall z, L z = k -> has_edge G z x -> False).
 
+Definition at_least_k_edges_at_level G L :=
+  forall k, 1 <= k < max_level L ->
+  forall x,
+  is_min_topo_at_level G L (k + 1) x ->
+  k <= card (coacc_edges_at_level G L k x).
+
 Record Inv G L I E : Prop := {
   Inv_acyclic :
     acyclic G;
@@ -53,11 +59,8 @@ Record Inv G L I E : Prop := {
     dom E = nodes G;
   Inv_entries_inj :
     injective E;
-  Inv_edges_at_level : forall k,
-    1 <= k < max_level L ->
-    forall x,
-    is_min_topo_at_level G L (k + 1) x ->
-    k <= card (coacc_edges_at_level G L k x);
+  Inv_edges_at_level :
+    at_least_k_edges_at_level G L;
 }.
 
 Lemma Inv_incoming_extens : forall G L I E x y,
@@ -149,7 +152,7 @@ Proof.
 
   { introv Hk. intros z Hz.
     assert (is_min_topo_at_level G L (k+1) z) by admit.
-    forwards~: Inv_edges_at_level HInv.
+    forwards~ HH: Inv_edges_at_level HInv k Hk.
     forwards~: card_le_of_incl (coacc_edges_at_level G L k z) (coacc_edges_at_level (G \+> (x,y)) L k z).
     admit.
   }

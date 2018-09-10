@@ -131,13 +131,6 @@ Lemma xor3_right : forall (P Q R: Prop),
   xor3 P Q R.
 Proof. unfold xor3. tauto. Qed.
 
-Lemma noduplicates_mkedges : forall x ys,
-  noduplicates ys ->
-  noduplicates (mkedges x ys).
-Admitted.
-
-Hint Resolve noduplicates_mkedges.
-
 Ltac branchx H :=
   let HH := fresh in
   destruct H as [HH | [HH | HH]]; (
@@ -302,6 +295,8 @@ Definition edges_rev (S: set (node * node)) :=
 
 Lemma edges_rev_card : forall S, card (edges_rev S) = card S.
 Admitted. (* TODO: how? *)
+
+(* Set.map + f injective => préservation du cardinal *)
 
 Lemma invb_visited_edge_at_level : forall G L M m source target visited_edge stack processing,
   invb G L M m source target visited_edge stack processing ->
