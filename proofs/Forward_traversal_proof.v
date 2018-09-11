@@ -63,7 +63,7 @@ Record invf
     ~ x \in visited -> L x = L0 x;
 
   invf_level_increases: forall x,
-    L x = L0 x
+        L x = L0 x
     \/ (L0 x < L x /\ L x = new_level);
 
   invf_stack: Forall (fun x =>
