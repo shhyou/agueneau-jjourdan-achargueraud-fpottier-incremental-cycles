@@ -170,6 +170,12 @@ Proof.
   intros (? & ?). autos.
 Qed.
 
+Lemma Forall_combine : forall A (P Q: A -> Prop) (l: list A),
+  Forall P l ->
+  Forall Q l ->
+  Forall (fun a => P a /\ Q a) l.
+Admitted.
+
 End List.
 
 Hint Resolve prefix_last_mem suffix_cons_mem.

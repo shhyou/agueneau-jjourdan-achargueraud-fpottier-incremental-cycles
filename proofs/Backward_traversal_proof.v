@@ -65,7 +65,7 @@ Lemma invb_target_notmarked : forall G L M m source target visited_edge stack pr
   invb G L M m source target visited_edge stack processing ->
   M target <> m.
 Proof.
-  introv HI. forwards~ HT: DFS.Inv_target (invb_dfs HI).
+  introv HI. forwards~ HT: DFS.Inv_target HI.
   rew_set in HT. applys~ HT. set_prove.
 Qed.
 
@@ -144,10 +144,10 @@ Lemma invb_visited_edge_at_level : forall G L M m source target visited_edge sta
 Proof.
   introv HI. rew_set. intros [x y].
   unfold coacc_edges_at_level, edges_at_level, coacc_edges, edges_rev. rew_set. intro Hxy.
-  forwards~ [Hx Hy]: DFS.Inv_visited_edges_visited (invb_dfs HI) y x.
+  forwards~ [Hx Hy]: DFS.Inv_visited_edges_visited HI y x.
   forwards~: exploit_reachable_incoming_level (DFS.Inv_visited_reachable (invb_dfs HI) x).
   forwards~: exploit_reachable_incoming_level (DFS.Inv_visited_reachable (invb_dfs HI) y).
-  forwards~ ?: DFS.Inv_visited_edges_edge (invb_dfs HI) y x.
+  forwards~ ?: DFS.Inv_visited_edges_edge HI y x.
   splits~. tauto.
 Qed.
 
