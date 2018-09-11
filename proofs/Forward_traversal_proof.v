@@ -15,7 +15,7 @@ Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
 Require Import IFold_proof.
 
-Require DFS.
+Require Traversal.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -49,8 +49,8 @@ Record invf
        (visited: set node) (visited_edge: set (node * node))
        (stack: list node) (processing: list (node * node)) :=
 {
-  invf_dfs:
-    DFS.Inv
+  invf_trav:
+    Traversal.Inv
       G (edge_to_upd G L0 new_level)
       source target
       visited visited_edge
@@ -94,7 +94,7 @@ Record invf
   (*   at_least_k_edges_at_level G L; *)
 }.
 
-Hint Resolve invf_dfs.
+Hint Resolve invf_trav.
 
 (******************************************************************************)
 (* Auxiliary definitions for the termination argument: the function terminates
@@ -152,7 +152,7 @@ Proof.
       forwards~ [?|?]: invf_level_increases HI x.
       forwards~: invf_notvisited_level. }
     { intros x Hx1 Hx2 Hedge.
-      forwards~: DFS.Inv_visited_edges_visited HI x y. tauto. } }
+      forwards~: Traversal.Inv_visited_edges_visited HI x y. tauto. } }
 Qed.
 
 Lemma incoming_partial_unrelated_I : forall G L I visited_edge x y y' I'y',
@@ -255,9 +255,9 @@ Proof.
   introv Hx HTy HL0x Hxy Hy HI.
   constructor; try now apply HI.
   { tests: (y \in visited).
-    { equates 4. applys~ DFS.Inv_visit_edge_stop_visited.
+    { equates 4. applys~ Traversal.Inv_visit_edge_stop_visited.
       rew_set. intro. rew_set. split; try tauto. intros [?|?]; subst; tauto. }
-    { applys~ DFS.Inv_visit_edge_stop_noedge. intros y' [? ?].
+    { applys~ Traversal.Inv_visit_edge_stop_noedge. intros y' [? ?].
       forwards~: invf_notvisited_level HI y. math. } }
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
     math. }
@@ -293,7 +293,7 @@ Lemma invf_bump_lower_level :
 Proof.
   introv Hx HTy HL0x Hxy Hy HI.
   constructor; try solve[apply HI].
-  { applys~ DFS.Inv_visit_edge_continue. intros ?.
+  { applys~ Traversal.Inv_visit_edge_continue. intros ?.
     forwards~: invf_visited_level. math. }
   { intros z Hz. rew_set in Hz. fupdate_case.
     branches; [now applys~ HI | subst z]. false~. }
@@ -306,7 +306,7 @@ Proof.
     { fupdate_case. }
     { forwards~ [?|?]: invf_level_increases HI y. }
     { eapply Forall_pred_incl.
-      applys Forall_combine (DFS.Inv_stack (invf_dfs HI)) (invf_stack HI).
+      applys Forall_combine (Traversal.Inv_stack (invf_trav HI)) (invf_stack HI).
       intros ? ?. unpack. fupdate_case. } }
   { intro y'. rew_set. rew_logic. intros (Hy'&?). intro z.
     fupdate_case. forwards~ ->: invf_incoming_notvisited HI y'. tauto. }
@@ -316,14 +316,14 @@ Proof.
       { forwards~ [?|?]: invf_level_increases HI x.
         forwards~: invf_visited_level HI x. (* lemma *) }
       { intros z Hz.
-        forwards~ (?&?): DFS.Inv_visited_edges_visited HI.
+        forwards~ (?&?): Traversal.Inv_visited_edges_visited HI.
         forwards~: invf_visited_level HI y. math. } }
     { forwards~: invf_incoming_visited HI y'.
       applys~ incoming_partial_unrelated_I incoming_partial_unrelated_ve.
       applys~ incoming_partial_bump_unrelated_level.
       { applys~ invf_visited_level HI y'. }
       { intro Hyy'.
-        forwards~ (?&?): DFS.Inv_visited_edges_visited HI Hyy'.
+        forwards~ (?&?): Traversal.Inv_visited_edges_visited HI Hyy'.
         forwards~: invf_visited_level HI y. math. } } } (* blerg *)
   { intros y' Hy'. forwards~: invf_incoming_monotonic_above_level.
     eapply incl_trans;[typeclass|apply H|].
@@ -349,7 +349,7 @@ Lemma invf_skip_higher_level :
 Proof.
   introv Hx HTy HL0x Hxy Hy HI.
   constructor; try now apply HI.
-  { applys~ DFS.Inv_visit_edge_stop_noedge. intros y' [? ?].
+  { applys~ Traversal.Inv_visit_edge_stop_noedge. intros y' [? ?].
     forwards~ [?|?]: invf_level_increases HI y; math. }
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
     math. }
@@ -374,7 +374,7 @@ Lemma invf_stack_pop :
 Proof.
   introv Hys NDys HI.
   constructor; try now apply HI.
-  { applys~ DFS.Inv_stack_pop.
+  { applys~ Traversal.Inv_stack_pop.
     rewrite Hys. rew_set. intro y.
     (* XX *)
     enough (y \in out_edges G x <-> edge_to_upd G L0 new_level x y) by assumption.
@@ -405,7 +405,7 @@ Proof.
       forwards~ [Ey|(Iy1&Iy2)]: invf_level_increases HI y;[].
       rewrite <-Ey in *.
       tests: (x \in visited).
-      { forwards~: DFS.Inv_visited_edge HI x y.
+      { forwards~: Traversal.Inv_visited_edge HI x y.
         rew_listx in *. branchx; try (now false);[].
         forwards~: invf_visited_level HI y. applys~ HI. }
       { forwards~: invf_notvisited_level HI x. } } }
@@ -419,7 +419,7 @@ Proof.
 
       tests: (x \in visited).
       { tests: (L0 x < new_level).
-        { forwards~: DFS.Inv_visited_edge HI x y.
+        { forwards~: Traversal.Inv_visited_edge HI x y.
           rew_listx in *. branchx; tauto. }
         { assert (new_level <= L0 x) by math. clear C1.
           forwards~ [HLx|?]: invf_level_increases HI x; [| false; math].
@@ -450,9 +450,9 @@ Proof.
 
         forwards~ [?|(?&?)]: invf_level_increases HI x;[]. false.
         assert (~ x \in visited).
-        { intro. forwards~ HH: DFS.Inv_visited_edge HI x y.
+        { intro. forwards~ HH: Traversal.Inv_visited_edge HI x y.
           rew_listx in HH. branchx; try tauto; [].
-          forwards~: DFS.Inv_visited_edges_visited. tauto. }
+          forwards~: Traversal.Inv_visited_edges_visited. tauto. }
         forwards~: invf_notvisited_level HI x. math. }
       { rewrite incoming_level_as_set in Hx |- *. rew_set in *.
         unfold incoming_level in *. destruct Hx as (?&Hx). splits~.
@@ -461,11 +461,11 @@ Proof.
         (* copy/paste from previous case *)
         forwards~ [?|(?&?)]: invf_level_increases HI x;[]. false.
         assert (~ x \in visited).
-        { intro. forwards~ HH: DFS.Inv_visited_edge HI x y. rew_listx in HH.
-          branchx; autos~;[]. forwards~: DFS.Inv_visited_edges_visited. tauto. }
+        { intro. forwards~ HH: Traversal.Inv_visited_edge HI x y. rew_listx in HH.
+          branchx; autos~;[]. forwards~: Traversal.Inv_visited_edges_visited. tauto. }
         forwards~: invf_notvisited_level HI x. math. } } }
 
-  { applys~ DFS.Inv_complete. }
+  { applys~ Traversal.Inv_complete. }
 Qed.
 
 (******************************************************************************)
@@ -485,7 +485,7 @@ Proof.
   forwards (?&?&HR): invf_complete HI. splits~.
   { admit. }
   { intros t Rt. specializes HR t Rt.
-    forwards~ HT: DFS.Inv_target HI. rew_set in HT. specializes HT t. tauto. }
+    forwards~ HT: Traversal.Inv_target HI. rew_set in HT. specializes HT t. tauto. }
 Qed.
 
 Definition visit_forward_spec :
@@ -523,7 +523,7 @@ Proof.
     split. now applys~ invf_level_increases.
     split. { applys~ invf_visited_level. }
     split. { intros x Hx. applys~ invf_notvisited_level.
-             forwards~ HT: DFS.Inv_target. rew_set in HT. specializes~ HT x. }
+             forwards~ HT: Traversal.Inv_target. rew_set in HT. specializes~ HT x. }
     applys~ invf_complete'. }
 
   Transparent node. fold node in *. (* ?? *) Global Opaque node.
@@ -588,7 +588,7 @@ Proof.
     now apply~ invf_level_increases.
     { apply~ invf_visited_level. }
     { intros x' Hx'. applys~ invf_notvisited_level.
-      forwards~ HT: DFS.Inv_target. rew_set in HT. specializes~ HT x'. (* lemma *)} }
+      forwards~ HT: Traversal.Inv_target. rew_set in HT. specializes~ HT x'. (* lemma *)} }
 
   case_if~;[]. subst ys'' ys'.
   (* Tail-recursive call. *)
@@ -608,7 +608,7 @@ Lemma invf_init : forall G L M I E w new_w_level m,
 Proof.
   introv Nw Tw Hw HI.
   constructor.
-  { apply~ DFS.Inv_init. intros x' y' [? ?]. splits~. }
+  { apply~ Traversal.Inv_init. intros x' y' [? ?]. splits~. }
   { intros. rew_set in *. subst x. fupdate_case. }
   { intros. fupdate_case. }
   { intros. fupdate_case. substs~. }

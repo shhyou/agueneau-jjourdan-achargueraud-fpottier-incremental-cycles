@@ -15,7 +15,7 @@ Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
 Require Import IFold_proof.
 
-Require DFS.
+Require Traversal.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -39,8 +39,8 @@ Record invb
        (visited_edge: set (node * node))
        (stack: list node) (processing: list (node * node)) :=
   {
-    invb_dfs:
-      DFS.Inv
+    invb_trav:
+      Traversal.Inv
         G (incoming_level G L) source \{target}
         (visited M m) visited_edge
         stack processing;
@@ -52,7 +52,7 @@ Record invb
 (******************************************************************************)
 (* Hints *)
 
-Hint Resolve invb_dfs.
+Hint Resolve invb_trav.
 
 Lemma visited_prove : forall M m x,
   x \in visited M m ->
@@ -65,7 +65,7 @@ Lemma invb_target_notmarked : forall G L M m source target visited_edge stack pr
   invb G L M m source target visited_edge stack processing ->
   M target <> m.
 Proof.
-  introv HI. forwards~ HT: DFS.Inv_target HI.
+  introv HI. forwards~ HT: Traversal.Inv_target HI.
   rew_set in HT. applys~ HT. set_prove.
 Qed.
 
@@ -79,7 +79,7 @@ Lemma invb_stack_pop : forall G L M m source target visited_edge x ys stack,
   invb G L M m source target visited_edge (x :: stack) nil ->
   invb G L M m source target visited_edge stack (mkedges x ys).
 Proof.
-  introv Hys NDys HI. constructor; [| apply HI]. apply~ DFS.Inv_stack_pop.
+  introv Hys NDys HI. constructor; [| apply HI]. apply~ Traversal.Inv_stack_pop.
 Qed.
 
 Lemma invb_skip_marked : forall G L M m source target visited_edge x y ys stack,
@@ -89,7 +89,7 @@ Lemma invb_skip_marked : forall G L M m source target visited_edge x y ys stack,
 Proof.
   introv Hy HI.
   constructor.
-  { apply~ DFS.Inv_visit_edge_stop_visited. }
+  { apply~ Traversal.Inv_visit_edge_stop_visited. }
   { apply finite_union; [ apply HI | apply finite_single ]. }
 Qed.
 
@@ -102,7 +102,7 @@ Lemma invb_mark : forall G L M m source target visited_edge x y ys stack,
 Proof.
   introv Hedge Hy Hytarget HI.
   constructor.
-  { equates 4. applys~ DFS.Inv_visit_edge_continue (visited M m).
+  { equates 4. applys~ Traversal.Inv_visit_edge_continue (visited M m).
     unfold visited. rew_set. intro z. rew_set. fupdate_case; subst; tauto. }
   { apply finite_union; [ apply HI | apply finite_single ]. }
 Qed.
@@ -115,7 +115,7 @@ Lemma invb_init : forall G L M m source target,
   invb G L M m source target \{} (source :: nil) nil.
 Proof.
   introv Hsource Htarget Hrt HM. constructors.
-  { equates 4. applys~ DFS.Inv_init.
+  { equates 4. applys~ Traversal.Inv_init.
     { intros. splits~. }
     { unfold visited. rew_set. tauto. } }
   { apply finite_empty. }
@@ -125,7 +125,7 @@ Lemma invb_complete : forall G L M m source target visited_edge,
   invb G L M m source target visited_edge nil nil ->
   forall x, reachable (incoming_level G L) source x -> M x = m.
 Proof.
-  introv HI. applys~ DFS.Inv_complete HI.
+  introv HI. applys~ Traversal.Inv_complete HI.
 Qed.
 
 (******************************************************************************)
@@ -144,10 +144,10 @@ Lemma invb_visited_edge_at_level : forall G L M m source target visited_edge sta
 Proof.
   introv HI. rew_set. intros [x y].
   unfold coacc_edges_at_level, edges_at_level, coacc_edges, edges_rev. rew_set. intro Hxy.
-  forwards~ [Hx Hy]: DFS.Inv_visited_edges_visited HI y x.
-  forwards~: exploit_reachable_incoming_level (DFS.Inv_visited_reachable (invb_dfs HI) x).
-  forwards~: exploit_reachable_incoming_level (DFS.Inv_visited_reachable (invb_dfs HI) y).
-  forwards~ ?: DFS.Inv_visited_edges_edge HI y x.
+  forwards~ [Hx Hy]: Traversal.Inv_visited_edges_visited HI y x.
+  forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable (invb_trav HI) x).
+  forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable (invb_trav HI) y).
+  forwards~ ?: Traversal.Inv_visited_edges_edge HI y x.
   splits~. tauto.
 Qed.
 
@@ -224,8 +224,7 @@ Proof.
         xcontinue~. subst invfuel. rewrite mkedges_cons in Hinvb'.
         splits~. applys~ invb_skip_marked x.
         case_if~. case_if~. rewrite <-Hvis.
-        rewrite~ card_disjoint_union_single. apply Hinvb'.
-      }
+        rewrite~ card_disjoint_union_single. apply Hinvb'. }
       { (* Mark y and add it to the stack *)
         xapps~. xcontinue~. rewrite mkedges_cons in Hinvb'.
         subst invfuel. splits~.

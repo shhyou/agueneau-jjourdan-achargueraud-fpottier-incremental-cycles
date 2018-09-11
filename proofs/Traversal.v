@@ -16,7 +16,7 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 Record Inv
        (node: Type)
-       (G: graph node) (dfs_edge: node -> node -> Prop)
+       (G: graph node) (edge: node -> node -> Prop)
        (source: node) (target: set node)
        (visited: set node) (visited_edges: set (node * node))
        (stack: list node) (processing: list (node * node))
@@ -28,7 +28,7 @@ Record Inv
   Inv_visited: visited \c nodes G;
 
   Inv_visited_edges_edge: forall x y,
-    (x, y) \in visited_edges -> dfs_edge x y;
+    (x, y) \in visited_edges -> edge x y;
 
   Inv_visited_edges_visited: forall x y,
     (x, y) \in visited_edges -> x \in visited /\ y \in visited;
@@ -39,29 +39,29 @@ Record Inv
 
   Inv_processing: Forall (fun '(x, y) =>
          x \in visited
-      /\ dfs_edge x y
+      /\ edge x y
     ) processing;
 
   Inv_processing_nodup: noduplicates processing;
 
   Inv_visited_reachable: forall x,
-    x \in visited -> reachable dfs_edge source x;
+    x \in visited -> reachable edge source x;
 
   Inv_visited_edge: forall x y,
-    x \in visited -> dfs_edge x y ->
+    x \in visited -> edge x y ->
     xor3 ((x, y) \in visited_edges)
          (mem x stack)
          (mem (x, y) processing);
 
-  Inv_dfs_edge: forall x y,
-    dfs_edge x y -> x \in nodes G /\ y \in nodes G;
+  Inv_edge: forall x y,
+    edge x y -> x \in nodes G /\ y \in nodes G;
 }.
 
 (******************************************************************************)
 
 Lemma Inv_visited_is_node :
-  forall node (G: graph node) dfs_edge source target visited visited_edges stack processing x,
-  Inv G dfs_edge source target visited visited_edges stack processing ->
+  forall node (G: graph node) edge source target visited visited_edges stack processing x,
+  Inv G edge source target visited visited_edges stack processing ->
   x \in visited ->
   x \in nodes G.
 Proof.
@@ -73,8 +73,8 @@ Hint Resolve Inv_visited_is_node.
 Hint Resolve Inv_source.
 
 Lemma Inv_in_stack_visited :
-  forall node (G: graph node) dfs_edge source target visited visited_edges stack processing x,
-  Inv G dfs_edge source target visited visited_edges stack processing ->
+  forall node (G: graph node) edge source target visited visited_edges stack processing x,
+  Inv G edge source target visited visited_edges stack processing ->
   mem x stack ->
   x \in visited.
 Proof.
@@ -85,8 +85,8 @@ Qed.
 Hint Resolve Inv_in_stack_visited.
 
 Lemma Inv_in_processing_source_visited :
-  forall node (G: graph node) dfs_edge source target visited visited_edges stack processing x y,
-  Inv G dfs_edge source target visited visited_edges stack processing ->
+  forall node (G: graph node) edge source target visited visited_edges stack processing x y,
+  Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   x \in visited.
 Proof.
@@ -97,18 +97,18 @@ Qed.
 Hint Resolve Inv_in_processing_source_visited.
 
 Lemma Inv_in_processing_is_edge :
-  forall node (G: graph node) dfs_edge source target visited visited_edges stack processing x y,
-  Inv G dfs_edge source target visited visited_edges stack processing ->
+  forall node (G: graph node) edge source target visited visited_edges stack processing x y,
+  Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
-  dfs_edge x y.
+  edge x y.
 Proof.
   introv HI HM. lets H: Inv_processing HI.
   forwards~: Forall_mem_inv H. simpl in *. tauto.
 Qed.
 
 Lemma Inv_visited_in_processing_notin_stack :
-  forall node (G: graph node) dfs_edge source target visited visited_edges stack processing x y,
-  Inv G dfs_edge source target visited visited_edges stack processing ->
+  forall node (G: graph node) edge source target visited visited_edges stack processing x y,
+  Inv G edge source target visited visited_edges stack processing ->
   x \in visited ->
   mem (x, y) processing ->
   ~ mem x stack.
@@ -120,8 +120,8 @@ Qed.
 Hint Resolve Inv_visited_in_processing_notin_stack.
 
 Lemma Inv_visited_in_processing_notin_visited_edges :
-  forall node (G: graph node) dfs_edge source target visited visited_edges stack processing x y,
-  Inv G dfs_edge source target visited visited_edges stack processing ->
+  forall node (G: graph node) edge source target visited visited_edges stack processing x y,
+  Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   (x, y) \notin visited_edges.
 Proof.
@@ -132,11 +132,11 @@ Qed.
 Hint Resolve Inv_visited_in_processing_notin_visited_edges.
 
 Lemma Inv_stack_pop :
-  forall node (G: graph node) dfs_edge source target visited visited_edges stack x ys,
-  to_set ys = dfs_edge x -> (* XX *)
+  forall node (G: graph node) edge source target visited visited_edges stack x ys,
+  to_set ys = edge x -> (* XX *)
   noduplicates ys ->
-  Inv G dfs_edge source target visited visited_edges (x :: stack) nil ->
-  Inv G dfs_edge source target visited visited_edges stack (mkedges x ys).
+  Inv G edge source target visited visited_edges (x :: stack) nil ->
+  Inv G edge source target visited visited_edges stack (mkedges x ys).
 Proof.
   introv Hys NDys HI.
   constructor~; try now apply HI.
@@ -159,15 +159,15 @@ Ltac invp :=
   match goal with H: (_,_) = (_,_) |- _ => inversion H end.
 
 Lemma Inv_visit_edge_stop_low :
-  forall node (G: graph node) (dfs_edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall node (G: graph node) (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   (y \notin visited -> forall y',
-      dfs_edge y y' ->
+      edge y y' ->
       xor3 ((y, y') \in visited_edges)
            (mem y stack)
            (mem (y, y') ys)) ->
-  Inv G dfs_edge source target visited visited_edges stack ((x, y) :: ys) ->
-  Inv G dfs_edge source target
+  Inv G edge source target visited visited_edges stack ((x, y) :: ys) ->
+  Inv G edge source target
       (visited \u \{y})
       (visited_edges \u \{(x,y)})
       stack ys.
@@ -180,7 +180,7 @@ Proof.
     apply~ Hy. (* ugh *) }
   { forwards~ HH: Inv_visited. rew_set in HH. rew_set. intro z.
     rew_set. intros. branches. now specializes HH z __. subst.
-    applys~ Inv_dfs_edge HI x y. applys~ Inv_in_processing_is_edge. }
+    applys~ Inv_edge HI x y. applys~ Inv_in_processing_is_edge. }
   { intros x' y' Hx'y'. rew_set in Hx'y'. branches.
     applys~ HI. invp; subst. applys~ Inv_in_processing_is_edge. }
   { intros x' y' Hx'y'. rew_set in Hx'y'. rew_set. branches.
@@ -209,10 +209,10 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_stop_visited :
-  forall node G (dfs_edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall node G (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
   y \in visited ->
-  Inv G dfs_edge source target visited visited_edges stack ((x, y) :: ys) ->
-  Inv G dfs_edge source target
+  Inv G edge source target visited visited_edges stack ((x, y) :: ys) ->
+  Inv G edge source target
       visited
       (visited_edges \u \{(x,y)})
       stack ys.
@@ -226,26 +226,26 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_stop_noedge :
-  forall node G (dfs_edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall node G (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
-  (forall y', ~ dfs_edge y y') ->
-  Inv G dfs_edge source target visited visited_edges stack ((x, y) :: ys) ->
-  Inv G dfs_edge source target
+  (forall y', ~ edge y y') ->
+  Inv G edge source target visited visited_edges stack ((x, y) :: ys) ->
+  Inv G edge source target
       (visited \u \{y})
       (visited_edges \u \{(x,y)})
       stack ys.
 Proof.
   introv HT Hy HI.
-  forwards~: Inv_visit_edge_stop_low HI. { firstorder. }
+  forwards~: Inv_visit_edge_stop_low HI. firstorder.
 Qed.
 
 (* XX: copy paste from above *)
 Lemma Inv_visit_edge_continue :
-  forall node G (dfs_edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall node G (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   y \notin visited ->
-  Inv G dfs_edge source target visited visited_edges stack ((x, y) :: ys) ->
-  Inv G dfs_edge source target
+  Inv G edge source target visited visited_edges stack ((x, y) :: ys) ->
+  Inv G edge source target
       (visited \u \{y})
       (visited_edges \u \{(x,y)})
       (y :: stack) ys.
@@ -258,7 +258,7 @@ Proof.
     apply~ Hy. (* ugh *) }
   { forwards~ HH: Inv_visited. rew_set in HH. rew_set. intro z.
     rew_set. intros. branches. now specializes HH z __. subst.
-    applys~ Inv_dfs_edge HI x y. applys~ Inv_in_processing_is_edge. }
+    applys~ Inv_edge HI x y. applys~ Inv_in_processing_is_edge. }
   { intros x' y' Hx'y'. rew_set in Hx'y'. branches.
     applys~ HI. invp; subst. applys~ Inv_in_processing_is_edge. }
   { intros x' y' Hx'y'. rew_set in Hx'y'. rew_set. branches.
@@ -297,11 +297,11 @@ Proof.
 Qed.
 
 Lemma Inv_init :
-  forall node G (dfs_edge: node -> node -> Prop) source target,
+  forall node G (edge: node -> node -> Prop) source target,
   source \notin target ->
   source \in nodes G ->
-  (forall x y, dfs_edge x y -> x \in nodes G /\ y \in nodes G) ->
-  Inv G dfs_edge source target \{source} \{} (source :: nil) nil.
+  (forall x y, edge x y -> x \in nodes G /\ y \in nodes G) ->
+  Inv G edge source target \{source} \{} (source :: nil) nil.
 Proof.
   introv HT.
   constructor~; try set_prove.
@@ -315,9 +315,9 @@ Proof.
 Qed.
 
 Lemma Inv_complete :
-  forall node G (dfs_edge: node -> node -> Prop) source target visited visited_edge,
-  Inv G dfs_edge source target visited visited_edge nil nil ->
-  forall x, reachable dfs_edge source x -> x \in visited.
+  forall node G (edge: node -> node -> Prop) source target visited visited_edge,
+  Inv G edge source target visited visited_edge nil nil ->
+  forall x, reachable edge source x -> x \in visited.
 Proof.
   introv HI.
   lets: ltac_mark. induction 1 using rtclosure_ind_r; gen_until_mark.
