@@ -269,3 +269,47 @@ Ltac fupdate_case :=
 
 Ltac fupdate_case_in H :=
   rewrite fupdate_eq in H; case_if~.
+
+(******************************************************************************)
+
+Definition xor3 (P Q R: Prop) :=
+  (P /\ ~ Q /\ ~ R) \/ (Q /\ ~ P /\ ~ R) \/ (R /\ ~ P /\ ~ Q).
+
+Lemma xor3_left : forall (P Q R: Prop),
+  P -> ~ Q -> ~R ->
+  xor3 P Q R.
+Proof. unfold xor3. tauto. Qed.
+
+Lemma xor3_middle : forall (P Q R: Prop),
+  Q -> ~ P -> ~ R ->
+  xor3 P Q R.
+Proof. unfold xor3. tauto. Qed.
+
+Lemma xor3_right : forall (P Q R: Prop),
+  R -> ~ P -> ~ Q ->
+  xor3 P Q R.
+Proof. unfold xor3. tauto. Qed.
+
+Ltac branchx H :=
+  let HH := fresh in
+  destruct H as [HH | [HH | HH]]; (
+    let H0 := fresh in
+    let N1 := fresh in
+    let N2 := fresh in
+    destruct HH as (H0 & N1 & N2);
+    rew_logic in N1; rew_logic in N2;
+    unpack N1; unpack N2
+  ).
+
+Tactic Notation "branchx" :=
+  match goal with H: xor3 _ _ _ |- _ => branchx H end.
+
+Ltac xor3 :=
+  match goal with
+  | _: ~ ?Q, _: ~ ?R |- xor3 ?P ?Q ?R => apply~ xor3_left
+  | _: ~ ?P, _: ~ ?R |- xor3 ?P ?Q ?R => apply~ xor3_middle
+  | _: ~ ?P, _: ~ ?Q |- xor3 ?P ?Q ?R => apply~ xor3_right
+  | _: ?P |- xor3 ?P ?Q ?R => apply~ xor3_left
+  | _: ?Q |- xor3 ?P ?Q ?R => apply~ xor3_middle
+  | _: ?R |- xor3 ?P ?Q ?R => apply~ xor3_right
+  end.

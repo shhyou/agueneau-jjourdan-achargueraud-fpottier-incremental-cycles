@@ -125,10 +125,10 @@ Hint Resolve mem_of_has_edge.
 
 (******************************************************************************)
 
-Definition mkedges x ys :=
-  LibList.map (fun y => (x, y)) ys.
+Definition mkedges {A} (x: A) (ys: list A) :=
+  LibList.map (fun (y:A) => (x, y)) ys.
 
-Lemma mkedges_suffix : forall x ys ys',
+Lemma mkedges_suffix : forall A (x:A) (ys ys': list A),
   suffix ys ys' ->
   suffix (mkedges x ys) (mkedges x ys').
 Proof.
@@ -139,12 +139,39 @@ Qed.
 
 Hint Resolve mkedges_suffix.
 
-Lemma noduplicates_mkedges : forall x ys,
+Lemma noduplicates_mkedges : forall A (x:A) (ys:list A),
   noduplicates ys ->
   noduplicates (mkedges x ys).
 Admitted.
 
 Hint Resolve noduplicates_mkedges.
+
+Lemma not_mem_mkedges : forall A (x x' y: A) (ys: list A),
+  x <> x' ->
+  ~ mem (x', y) (mkedges x ys).
+Admitted.
+
+Hint Resolve not_mem_mkedges.
+
+Lemma mem_mkedges : forall A (x y: A) (ys: list A),
+  mem y ys ->
+  mem (x, y) (mkedges x ys).
+Admitted.
+
+Hint Resolve mem_mkedges.
+
+(* TODO: generalize *)
+Lemma mem_to_set_incoming : forall G L x y ys,
+  to_set ys = incoming_level G L x ->
+  incoming_level G L x y ->
+  mem y ys.
+Admitted.
+
+Hint Resolve mem_to_set_incoming.
+
+Lemma mkedges_cons : forall x y ys,
+  mkedges x (y :: ys) = (x, y) :: mkedges x ys.
+Admitted.
 
 (******************************************************************************)
 
