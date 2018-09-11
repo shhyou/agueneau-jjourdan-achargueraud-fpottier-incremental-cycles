@@ -47,7 +47,8 @@ Definition incoming_partial G L (visited_edge: set (node * node)) I y :=
 Record invf
        G L0 L M I0 I (new_level: int) (source: node) (target: set node)
        (visited: set node) (visited_edge: set (node * node))
-       (stack: list node) (processing: list (node * node)) :=
+       (stack: list node) (processing: list (node * node))
+  :=
 {
   invf_trav:
     Traversal.Inv

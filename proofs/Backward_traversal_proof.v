@@ -37,17 +37,18 @@ Definition visited M m : set node :=
 Record invb
        G L M (m: mark) (source target: node)
        (visited_edge: set (node * node))
-       (stack: list node) (processing: list (node * node)) :=
-  {
-    invb_trav:
-      Traversal.Inv
-        G (incoming_level G L) source \{target}
-        (visited M m) visited_edge
-        stack processing;
+       (stack: list node) (processing: list (node * node))
+  :=
+{
+  invb_trav:
+    Traversal.Inv
+      G (incoming_level G L) source \{target}
+      (visited M m) visited_edge
+      stack processing;
 
-    invb_visited_edge_finite:
-      finite visited_edge;
-  }.
+  invb_visited_edge_finite:
+    finite visited_edge;
+}.
 
 (******************************************************************************)
 (* Hints *)
