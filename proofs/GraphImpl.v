@@ -229,6 +229,9 @@ Lemma unsafe_add_edge_spec : forall g G L M I E (x y: node),
       g ~> GraphImpl (G \+> (x, y)) L M I' E).
 Admitted.
 
+Hint Extern 1 (RegisterSpec unsafe_add_edge) =>
+  Provide unsafe_add_edge_spec.
+
 Lemma check_edge_spec : forall g G L M I E (x y: node),
   x \in nodes G ->
   y \in nodes G ->

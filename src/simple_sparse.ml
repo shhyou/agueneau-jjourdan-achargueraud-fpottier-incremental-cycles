@@ -398,42 +398,55 @@ let rec visit_forward
    This function is a simple wrapper over [visit_forward].
 *)
 let forward_traversal
-    (g: graph) (w: node) (new_w_level: int) (visited_backward: mark):
+    (g: graph) (v: node) (w: node) (new_w_level: int) (visited_backward: mark):
   forward_traversal_result
   =
   clear_incoming g w;
   set_level g w new_w_level;
+  unsafe_add_edge g v w;
   visit_forward g new_w_level visited_backward [w]
 
+
+type add_edge_result =
+  | Ok
+  | Cycle
 
 (* The core of the algorithm, wrapping up the previous phases.
 
    This efficiently checks if there is a path from [x] to [y].
    If there is none, then it is safe to add the edge [(y, x)] to the graph. *)
-let check_path (g: graph) (x: node) (y: node): bool =
-  if node_eq x y then true
-  else if (get_level g x) > (get_level g y) then
-    (* There cannot be a path from [x] to [y], as levels form a
+let add_edge_nodes (g: graph) (v: node) (w: node): add_edge_result =
+  if check_edge g v w then
+    (* The edge is already present in the graph *)
+    Ok
+  else if node_eq v w then begin
+    unsafe_add_edge g v w;
+    Cycle (* is this redundant? *)
+  end
+  else if (get_level g w) > (get_level g v) then begin
+    (* There cannot be a path from [w] to [v], as levels form a
        pseudo-lexicographic ordering: edges always go to equal or increasing
        levels. *)
-    false
-  else begin
-    (* Explore backwards, starting from the destination [y], and following
-       incoming edges at the same level. *)
-    match backward_traversal g y x with
-    | B_Found -> true
-    | B_Done -> false
-    | B_Continue (new_level, visited_backward) ->
-      (* Explore forwards, starting from the source [x], and following outgoing
-         edges. *)
-      match forward_traversal g x new_level visited_backward with
-      | F_FoundPath -> true
-      | F_Done -> false
+    unsafe_add_edge g v w;
+    Ok
   end
-
-type add_edge_result =
-  | Ok
-  | Cycle
+  else begin
+    (* Explore backwards, starting from the destination [v], and following
+       incoming edges at the same level. *)
+    match backward_traversal g v w with
+    | B_Found ->
+      unsafe_add_edge g v w;
+      Cycle
+    | B_Done ->
+      unsafe_add_edge g v w;
+      Ok
+    | B_Continue (new_level, visited_backward) ->
+      (* Explore forwards, starting from the source [w], and following outgoing
+         edges. *)
+      match forward_traversal g v w new_level visited_backward with
+      | F_FoundPath -> Cycle
+      | F_Done -> Ok
+  end
 
 (* The whole algorithm.
 
@@ -442,18 +455,18 @@ type add_edge_result =
 
    If [add_edge g e1 e2] returns [Cycle], adding the edge (e1, e2) would make
    create a cycle. *)
-let add_edge_nodes (g: graph) (v: node) (w: node) =
-  if check_edge g v w then
-    (* The edge is already present in the graph *)
-    Ok
-  else if check_path g w v then
-    (* Adding the edge [(v, w)] would create a cycle *)
-    Cycle
-  else begin
-    (* It is safe to add the edge. *)
-    unsafe_add_edge g v w;
-    Ok
-  end
+(* let add_edge_nodes (g: graph) (v: node) (w: node) = *)
+(*   if check_edge g v w then *)
+(*     (\* The edge is already present in the graph *\) *)
+(*     Ok *)
+(*   else if check_path g w v then *)
+(*     (\* Adding the edge [(v, w)] would create a cycle *\) *)
+(*     Cycle *)
+(*   else begin *)
+(*     (\* It is safe to add the edge. *\) *)
+(*     unsafe_add_edge g v w; *)
+(*     Ok *)
+(*   end *)
 
 let add_edge (g: graph) (e1: Entry.t) (e2: Entry.t) =
   let v = node_of_entry g e1 in

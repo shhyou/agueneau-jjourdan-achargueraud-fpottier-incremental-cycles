@@ -46,6 +46,10 @@ Definition at_least_k_edges_at_level G L :=
   is_min_topo_at_level G L (k + 1) x ->
   k <= card (coacc_edges_at_level G L k x).
 
+Definition enough_edges_below G L x :=
+  L x > 1 ->
+  L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
+
 Record Inv G L I E : Prop := {
   Inv_acyclic :
     acyclic G;
@@ -59,8 +63,8 @@ Record Inv G L I E : Prop := {
     dom E = nodes G;
   Inv_entries_inj :
     injective E;
-  Inv_edges_at_level :
-    at_least_k_edges_at_level G L;
+  Inv_edges_at_level x :
+    enough_edges_below G L x;
 }.
 
 Lemma Inv_incoming_extens : forall G L I E x y,
@@ -150,10 +154,10 @@ Proof.
   { assert (nodes (G \+> (x, y)) = nodes G) as -> by admit.
     apply HInv. }
 
-  { introv Hk. intros z Hz.
-    assert (is_min_topo_at_level G L (k+1) z) by admit.
-    forwards~ HH: Inv_edges_at_level HInv k Hk.
-    forwards~: card_le_of_incl (coacc_edges_at_level G L k z) (coacc_edges_at_level (G \+> (x,y)) L k z).
+  { (* introv Hk. intros z Hz. *)
+    (* assert (is_min_topo_at_level G L (k+1) z) by admit. *)
+    (* forwards~ HH: Inv_edges_at_level HInv k Hk. *)
+    (* forwards~: card_le_of_incl (coacc_edges_at_level G L k z) (coacc_edges_at_level (G \+> (x,y)) L k z). *)
     admit.
   }
 Qed.

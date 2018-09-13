@@ -91,8 +91,10 @@ Record invf
     new_level <= L0 y ->
     I0 y \c I y;
 
-  (* invf_edges_at_level: *)
-  (*   at_least_k_edges_at_level G L; *)
+  invf_edges_below x :
+       (reachable (has_edge G) source x
+        /\ L x < new_level) (* devient <= *)
+    \/ enough_edges_below G L x;
 }.
 
 Hint Resolve invf_trav.
@@ -336,7 +338,7 @@ Proof.
   (*     destruct Hz as (Hz1 & Hz2 & Hz3). fupdate_case_in Hz2. *)
   (*     assert (reachable (has_edge G) source y). *)
   (*     { assert ((x,y) \in visited_edge). *)
-Qed.
+Admitted.
 
 Lemma invf_skip_higher_level :
   forall G L0 L M I0 I new_level source target visited visited_edge stack x y ys,
@@ -493,7 +495,6 @@ Definition visit_forward_spec :
   forall g G L0 L M I0 I E,
   forall (new_level: int) (source: node)
          (m: mark) (stack: list node) (visited: set node) (visited_edge: set (node * node)),
-  acyclic G ->
   invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
   app visit_forward [g new_level m stack]
     PRE (g ~> GraphImpl G L M I E)
@@ -510,7 +511,7 @@ Definition visit_forward_spec :
          | F_Done =>
            levels_pseudotopo G L' /\
            I' = incoming_level G L' /\
-           at_least_k_edges_at_level G L' /\
+           (forall x, enough_edges_below G L' x) /\
            (forall t, reachable (edge_to_upd G L0 new_level) source t ->
                       M t <> m)
          end ]).
@@ -525,7 +526,7 @@ Proof.
     split. { applys~ invf_visited_level. }
     split. { intros x Hx. applys~ invf_notvisited_level.
              forwards~ HT: Traversal.Inv_target. rew_set in HT. specializes~ HT x. }
-    applys~ invf_complete'. }
+    (*applys~ invf_complete'.*) admit. }
 
   Transparent node. fold node in *. (* ?? *) Global Opaque node.
   xcleanpat. intros x stack' ->.
@@ -599,17 +600,32 @@ Qed.
 
 (******************************************************************************)
 
-Lemma invf_init : forall G L M I E w new_w_level m,
+(*
+  HLw : L w < new_w_level
+  HMv : M v = visited_backward
+  HMw : M w <> visited_backward
+  Hcoacc : (new_w_level - 1)%I <= card (coacc_edges_at_level G L (new_w_level - 1) v)
+  I : node -> set node
+  HInv : Inv G L I E
+  ============================
+  invf (G \+> (v, w)) L (fupdate L w new_w_level) M I
+    (fupdate I w (If L v = new_w_level then '{v} else \{})) new_w_level w
+    (marked M visited_backward) '{w} \{} (w :: nil) nil
+*)
+
+Lemma invf_init : forall G L M I E v w new_w_level m,
   w \in nodes G ->
   M w <> m ->
   L w < new_w_level ->
+  new_w_level - 1 <= card (coacc_edges_at_level G L (new_w_level - 1) v) ->
   Inv G L I E ->
-  invf G L (fupdate L w new_w_level) M I (fupdate I w \{})
+  invf (G \+> (v,w)) L (fupdate L w new_w_level) M I
+       (fupdate I w (If L v = new_w_level then '{v} else \{}))
        new_w_level w (marked M m) \{w} \{} (w :: nil) nil.
 Proof.
   introv Nw Tw Hw HI.
   constructor.
-  { apply~ Traversal.Inv_init. intros x' y' [? ?]. splits~. }
+  { apply~ Traversal.Inv_init. admit. intros x' y' [? ?]. splits~. }
   { intros. rew_set in *. subst x. fupdate_case. }
   { intros. fupdate_case. }
   { intros. fupdate_case. substs~. }
@@ -621,49 +637,66 @@ Proof.
     { fupdate_case. apply empty_incl. }
     { intros. intro HH. rew_set in HH. tauto. } }
   { intros. fupdate_case. subst y. math. apply incl_refl. }
-Qed.
+Admitted.
 
-Definition forward_traversal_spec :
-  forall g G L M E (w: node) (new_w_level: int) (visited_backward: mark),
+From Coq Require Import ssreflect.
+
+Definition forward_traversal_spec g G L M E (v w: node) (new_w_level: int)
+                                  (visited_backward: mark) :
+  let G' := G \+> (v, w) in
+  v \in nodes G ->
   w \in nodes G ->
-  L w < new_w_level ->
+  L w < new_w_level -> (* -> 1 < new_w_level *)
+  M v = visited_backward ->
   M w <> visited_backward ->
-  app forward_traversal [g w new_w_level visited_backward]
+  (new_w_level - 1 <= card (coacc_edges_at_level G L (new_w_level - 1) v)) ->
+  app forward_traversal [g v w new_w_level visited_backward]
     PRE (g ~> Graph G L M E)
     POST (fun (res: forward_traversal_result_) =>
-      Hexists L',
+      Hexists L' I',
       \[    L' w = new_w_level
          /\ (forall x, M x = visited_backward -> L' x = L x) ] \*
       match res with
       | F_FoundPath =>
-        Hexists I', g ~> GraphImpl G L' M I' E \*
-        \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
+        g ~> GraphImpl G' L' M I' E \*
+        \[ exists t, M t = visited_backward /\ reachable (has_edge G') w t ]
       | F_Done =>
-        \[ forall t, reachable (edge_to_upd G L new_w_level) w t ->
-                     M t <> visited_backward ] \*
-        g ~> Graph G L' M E
+        \[ (forall t, reachable (edge_to_upd G' L new_w_level) w t ->
+                     M t <> visited_backward)
+           /\ (~ reachable (has_edge G') w v -> Inv G' L' I' E)
+         ] \*
+        g ~> GraphImpl G' L' M I' E
       end).
 Proof.
-  intros. xcf. xopen g. xpull; intros I HInv.
-  xapp~. xapp~.
-  xapp_spec visit_forward_spec (>> L w (\{w}:set node)).
-  { applys~ Inv_acyclic. }
+  introv ? ? HLw HMv HMw Hcoacc. xcf.
+  xopen g. xpull;=> I HInv.
+  xapp~. xapp~. xapp~.
+  assert (fupdate L w new_w_level w = new_w_level) as -> by fupdate_case.
+  assert (fupdate L w new_w_level v = L v) as -> by fupdate_case.
+  rewrite (_: (If _ then _ else _) = fupdate I w (If L v = new_w_level then \{v} else \{})).
+  { unfold fupdate_add. repeat first [ fupdate_case | case_if~ ].
+    apply fun_ext_1. intro. repeat fupdate_case. set_prove. }
+
+  xapp_spec visit_forward_spec (>> L I w (\{w}:set node) (\{}:set (node*node))).
   { applys~ invf_init. }
 
-  intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). destruct res.
-  { hsimpl; try splits~.
+  intros res. hpull as L' I'. intros (HL & HL'w & HLM & Hres). destruct res.
+  { (* F_FoundPath *)
+    hsimpl; try splits~.
     { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
       applys~ covariant_rtclosure. rel_crush. }
     { forwards~ [?|?]: HL w. } }
-  { destruct Hres as (?&?&?&?). xclose~ g.
+  { (* F_Done *)
+    hsimpl. destruct Hres as (?&?&?&?). splits~.
     { (* Prove [Inv] on the updated graph. *)
+      intros Hwv.
       constructors~.
-      { applys~ Inv_acyclic. }
+      { forwards~: Inv_acyclic. admit. }
       { (* levels can only increase so they are still bigger than 1 *)
         intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
-      { applys~ Inv_entries_domain. }
+      { (*applys~ Inv_entries_domain.*) admit. }
       { applys~ Inv_entries_inj. } }
-    { hsimpl~. splits~;[]. forwards~ [?|?]: HL w. } }
+    { splits~. forwards~ [?|?]: HL w. } }
 Qed.
 
 Hint Extern 1 (RegisterSpec forward_traversal) =>

@@ -73,60 +73,76 @@ Qed.
 
 Hint Resolve Inv_pseudotopo.
 
-Lemma check_path_spec : forall g G L M E x y,
-  x \in nodes G ->
-  y \in nodes G ->
-  app check_path [g x y]
+Lemma add_edge_nodes_spec : forall g G L M E v w,
+  v \in nodes G ->
+  w \in nodes G ->
+  app add_edge_nodes [g v w]
     PRE (g ~> Graph G L M E)
-    POST (fun (b:bool) =>
-      if b then
-        Hexists M' I' L', g ~> GraphImpl G L' M' I' E \*
-        \[ reachable (has_edge G) x y ]
-      else
-        Hexists M' L', g ~> Graph G L' M' E \*
-        \[ ~ reachable (has_edge G) x y
-           /\ L' y <= L' x ]).
+    POST (fun (res: add_edge_result_) =>
+      match res with
+      | Ok => Hexists L' M',
+        g ~> Graph (G \+> (v, w)) L' M' E
+      | Cycle => Hexists L' M' I',
+        g ~> GraphImpl (G \+> (v, w)) L' M' I' E \*
+        \[ reachable (has_edge G) w v ]
+      end).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
+  xapps_spec~ check_edge_spec. xif.
+  (* The edge is already in the graph *)
+  {  assert ((G \+> (v, w)) = G) as -> by admit.
+     xclose~ g. xrets~. }
   xapps~. xif.
-  { (* x = y *)
-    subst y. xrets. apply rtclosure_refl. }
+  { (* v = w *)
+    subst v. xapps~. xrets. apply rtclosure_refl. }
   xapps~. xapps~. xif as CC.
   { (* L x > L y *)
-    xclose~ g. xrets. splits~.
-    intro. forwards~: Inv_pseudotopo_reachable x y. math. }
+    xapps~. xclose g.
+    { applys~ Inv_add_edge.
+      intro. forwards~: Inv_pseudotopo_reachable w v. math. }
+    xrets~. }
 
-  asserts~: (L x <= L y). clear CC.
-  xclose~ g. xapp~ L as bres. intros M' Hres. xmatch.
+  asserts~: (L w <= L v). clear CC.
+  xclose~ g. xapp~ L as bres. clears HInv I. intros M' Hres.
+  xopen g. xpull;=> I HInv.
+  xmatch.
   { (* B_Found *)
-    xret. xopen g. hsimpl~. }
+    xapps~. xret. hsimpl~. }
   { (* B_Done *)
-    xrets. splits~. unpack. assumption. }
+    xapps~. xclose g. unpack. applys~ Inv_add_edge. xrets. }
   { (* B_Continue *)
+    xcleanpat.
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
-    xapp~ as fres. { branches; math. }
+    xclose~ g.
+    xapp~ v as fres.
+    { branches; math. }
+    { destruct Hres4 as [(?&->&?)|(->&?)].
+      { applys~ Inv_edges_at_level v. forwards~: Inv_levels w. }
+      { ring_simplify. assumption. } }
+
     intros L' (HL'x & HL'). xmatch.
     { (* F_FoundPath *)
       xpull. intros I' (t&Ht1&Ht2). xrets.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
-      xpull. intros Rnomark. xrets.
-      destruct Hres4 as [(Lxy & Ly & RLy) | Ly].
-      { splits.
-        { intro Rxy.
-          forwards~ (z1&z2&?): path_crossing_edge x y.
-          unpack. forwards~: Rnomark z2.
-          { applys (>> rtclosure_r z1); [| now unfolds~].
-            applys~ reachable_edge_to_upd_below. } }
-        { specializes HL' y __. } }
-      { splits.
-        { intro Rxy. forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. }
-        { specializes HL' y __. } } } }
+      xpull. intros Rnomark. xrets. } }
+      (* destruct Hres4 as [(Lxy & Ly & RLy) | Ly]. *)
+      (* { splits. *)
+      (*   { intro Rxy. *)
+      (*     forwards~ (z1&z2&?): path_crossing_edge x y. *)
+      (*     unpack. forwards~: Rnomark z2. *)
+      (*     { applys (>> rtclosure_r z1); [| now unfolds~]. *)
+      (*       applys~ reachable_edge_to_upd_below. } } *)
+      (*   { specializes HL' y __. } } *)
+      (* { splits. *)
+      (*   { intro Rxy. forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. } *)
+      (*   { specializes HL' y __. } } } } *)
 Qed.
 
-Hint Extern 1 (RegisterSpec check_path) =>
-  Provide check_path_spec.
+(* Hint Extern 1 (RegisterSpec check_path) => *)
+(*   Provide check_path_spec. *)
 
+(*
 Lemma add_edge_nodes_spec : forall g G L M E v w,
   v \in nodes G ->
   w \in nodes G ->
@@ -154,4 +170,4 @@ Proof.
     xpull;=> M' L' (Hnopath & HLxy). xif.
     xopen g. xpull;=> I' HInv'. xapp_spec~ unsafe_add_edge_spec. xclose~ g.
     applys~ Inv_add_edge. xrets~. }
-Qed.
+Qed.*)
