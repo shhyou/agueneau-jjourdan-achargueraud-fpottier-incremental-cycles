@@ -657,7 +657,7 @@ Proof.
     { forwards~ [?|?]: HL w. } }
   { destruct Hres as (?&?&?&?). xclose~ g.
     { (* Prove [Inv] on the updated graph. *)
-      constructors~.
+      constructors~. constructors~.
       { applys~ Inv_acyclic. }
       { (* levels can only increase so they are still bigger than 1 *)
         intro x. specializes HL x. forwards~: Inv_levels x. branches~. }

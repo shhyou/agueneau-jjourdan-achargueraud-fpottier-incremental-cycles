@@ -33,7 +33,7 @@ Definition enough_edges_below G L x :=
   L x > 1 ->
   L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
 
-Record Inv G L I E : Prop := {
+Record Inv0 G L I E : Prop := {
   Inv_acyclic :
     acyclic G;
   Inv_pseudotopo :
@@ -48,9 +48,16 @@ Record Inv G L I E : Prop := {
     dom E = nodes G;
   Inv_entries_inj :
     injective E;
+}.
+
+Record Inv G L I E : Prop := {
+  Inv_Inv0 :
+    Inv0 G L I E;
   Inv_edges_at_level x :
     enough_edges_below G L x;
 }.
+
+Hint Resolve Inv_Inv0.
 
 Lemma Inv_incoming_extens : forall G L I E x y,
   Inv G L I E ->
@@ -113,7 +120,7 @@ Lemma Inv_add_edge : forall G L I E x y,
   L x <= L y ->
   Inv (G \+> (x, y)) L (If L x = L y then fupdate_add I y x else I) E.
 Proof.
-  introv Hx Hy HInv Hpath. constructor; try (now apply HInv).
+  introv Hx Hy HInv Hpath HLxy. constructor; [constructor|]; try (now apply HInv).
   { admit. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
