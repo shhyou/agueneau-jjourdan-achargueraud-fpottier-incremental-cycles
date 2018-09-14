@@ -21,9 +21,9 @@ Parameter finite_graph : forall N (G : graph N), finite (nodes G).
 Parameter finite_graph_edges : forall N (G : graph N), finite (edges G).
 
 Notation "G \++ x" := (@graph_add_node _ G x)
-  (at level 0, x at level 200) : graph_scope.
+  (at level 50, left associativity) : graph_scope.
 Notation "G \+> e" := (@graph_add_edge _ G e)
-  (at level 0, e at level 200) : graph_scope.
+  (at level 50, left associativity) : graph_scope.
 
 (** Derived definition for working with graphs *)
 

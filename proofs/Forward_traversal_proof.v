@@ -57,13 +57,13 @@ Record invf
       visited visited_edge
       stack processing;
 
-  invf_visited_level: forall x,
+  invf_visited_level x:
     x \in visited -> new_level <= L x;
 
-  invf_notvisited_level: forall x,
+  invf_notvisited_level x:
     ~ x \in visited -> L x = L0 x;
 
-  invf_level_increases: forall x,
+  invf_level_increases x:
         L x = L0 x
     \/ (L0 x < L x /\ L x = new_level);
 
@@ -78,21 +78,23 @@ Record invf
   invf_incoming0:
     I0 = incoming_level G L0;
 
-  invf_incoming_notvisited: forall y,
+  invf_incoming_notvisited y:
     ~ y \in visited ->
     I y = I0 y;
 
-  invf_incoming_visited: forall y,
+  invf_incoming_visited y:
     y \in visited ->
     incoming_partial G L visited_edge I y;
     (* couper incoming_partial en deux invariants *)
 
-  invf_incoming_monotonic_above_level: forall y,
+  invf_incoming_monotonic_above_level y:
     new_level <= L0 y ->
     I0 y \c I y;
 
-  (* invf_edges_at_level: *)
-  (*   at_least_k_edges_at_level G L; *)
+  (* invf_edges_below x : *)
+  (*      (reachable (has_edge G) source x *)
+  (*       /\ L x <= new_level) *)
+  (*   \/ enough_edges_below G L x; *)
 }.
 
 Hint Resolve invf_trav.
@@ -478,7 +480,7 @@ Lemma invf_complete' : forall G L0 L M I0 I new_level source m visited visited_e
   invf G L0 L M I0 I new_level source (marked M m) visited visited_edge nil nil ->
   levels_pseudotopo G L /\
   I = incoming_level G L /\
-  at_least_k_edges_at_level G L /\
+  (forall x, enough_edges_below G L x) /\
   (forall t, reachable (edge_to_upd G L0 new_level) source t ->
              M t <> m).
 Proof.
@@ -493,7 +495,6 @@ Definition visit_forward_spec :
   forall g G L0 L M I0 I E,
   forall (new_level: int) (source: node)
          (m: mark) (stack: list node) (visited: set node) (visited_edge: set (node * node)),
-  acyclic G ->
   invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
   app visit_forward [g new_level m stack]
     PRE (g ~> GraphImpl G L M I E)
@@ -510,7 +511,7 @@ Definition visit_forward_spec :
          | F_Done =>
            levels_pseudotopo G L' /\
            I' = incoming_level G L' /\
-           at_least_k_edges_at_level G L' /\
+           (forall x, enough_edges_below G L' x) /\
            (forall t, reachable (edge_to_upd G L0 new_level) source t ->
                       M t <> m)
          end ]).
@@ -647,7 +648,6 @@ Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
   xapp~. xapp~.
   xapp_spec visit_forward_spec (>> L w (\{w}:set node)).
-  { applys~ Inv_acyclic. }
   { applys~ invf_init. }
 
   intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). destruct res.
@@ -661,6 +661,7 @@ Proof.
       { applys~ Inv_acyclic. }
       { (* levels can only increase so they are still bigger than 1 *)
         intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
+      { admit. }
       { applys~ Inv_entries_domain. }
       { applys~ Inv_entries_inj. } }
     { hsimpl~. splits~;[]. forwards~ [?|?]: HL w. } }

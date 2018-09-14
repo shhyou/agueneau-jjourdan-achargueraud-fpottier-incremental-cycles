@@ -29,22 +29,9 @@ Definition levels_pseudotopo G L :=
     has_edge G x y ->
     L x <= L y.
 
-Definition is_max_level L l :=
-  (forall x, L x <= l) /\ (exists x, L x = l).
-
-Definition max_level L :=
-  epsilon (is_max_level L).
-
-Definition is_min_topo_at_level G L k x :=
-     x \in nodes G
-  /\ L x = k
-  /\ (forall z, L z = k -> has_edge G z x -> False).
-
-Definition at_least_k_edges_at_level G L :=
-  forall k, 1 <= k < max_level L ->
-  forall x,
-  is_min_topo_at_level G L (k + 1) x ->
-  k <= card (coacc_edges_at_level G L k x).
+Definition enough_edges_below G L x :=
+  L x > 1 ->
+  L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
 
 Record Inv G L I E : Prop := {
   Inv_acyclic :
@@ -53,14 +40,16 @@ Record Inv G L I E : Prop := {
     levels_pseudotopo G L;
   Inv_levels :
     forall x, 1 <= L x;
+  Inv_levels_outside_graph :
+    forall x, x \notin nodes G -> L x = 1;
   Inv_incoming :
     I = incoming_level G L;
   Inv_entries_domain :
     dom E = nodes G;
   Inv_entries_inj :
     injective E;
-  Inv_edges_at_level :
-    at_least_k_edges_at_level G L;
+  Inv_edges_at_level x :
+    enough_edges_below G L x;
 }.
 
 Lemma Inv_incoming_extens : forall G L I E x y,
@@ -129,6 +118,8 @@ Proof.
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
     unpack; substs~. }
+  { intros z Hz. applys~ Inv_levels_outside_graph.
+    assert (nodes (G \+> (x,y)) = nodes G) as <- by admit. autos~. }
   { (* blerg *)
     assert (HEQ: forall (X Y: node -> set node), (forall x y, X x y <-> Y x y) -> X = Y).
     { introv HH. apply LibEqual.fun_ext_1. intro. rew_set. apply HH. }
@@ -150,10 +141,6 @@ Proof.
   { assert (nodes (G \+> (x, y)) = nodes G) as -> by admit.
     apply HInv. }
 
-  { introv Hk. intros z Hz.
-    assert (is_min_topo_at_level G L (k+1) z) by admit.
-    forwards~ HH: Inv_edges_at_level HInv k Hk.
-    forwards~: card_le_of_incl (coacc_edges_at_level G L k z) (coacc_edges_at_level (G \+> (x,y)) L k z).
-    admit.
+  { admit.
   }
 Qed.
