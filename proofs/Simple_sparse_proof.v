@@ -73,6 +73,58 @@ Qed.
 
 Hint Resolve Inv_pseudotopo.
 
+Lemma rel_incl_add_edge : forall G x y,
+  rel_incl (has_edge G) (has_edge (G \+> (x, y))).
+Proof. intros G x y ? ? ?. rewrite~ has_edge_add_edge. Qed.
+
+Hint Resolve rel_incl_add_edge.
+
+Lemma coacc_edges_at_level_new_levels : forall G L L' y,
+  (forall x,
+     reachable (has_edge G) x y ->
+     L x = L y ->
+     L' x = L x) ->
+  coacc_edges_at_level G L (L y) y \c coacc_edges_at_level G L' (L y) y.
+Proof.
+  introv H.
+  unfold coacc_edges_at_level. rew_set. intros [u v].
+  unfold edges_at_level, coacc_edges. rew_set.
+  intros; unpack. splits~. split~.
+  rewrite~ (H u). rewrite~ (H v). apply~ (>>rtclosure_l v).
+Qed.
+
+Lemma enough_edges_below1: forall G L new_level x y z,
+  (forall u,
+      reachable (has_edge G) x u /\ L u = new_level \/ enough_edges_below G L u) ->
+  ~ reachable (has_edge G) x y ->
+  L x = new_level ->
+  L y = new_level ->
+  enough_edges_below (G \+> (y, x)) L z.
+Proof.
+  introv HLoR Hxy HLx HLy. forwards~ [(?&?)|?]: HLoR z;[].
+  applys~ enough_edges_below_reachable x; [| now applys~ covariant_rtclosure].
+  applys~ enough_edges_below_add_edge2.
+  forwards~ [(?&?)|?]: HLoR y. false.
+Qed.
+
+Lemma enough_edges_below2: forall G L L' new_level x y z,
+  L y <= card (coacc_edges_at_level G L (L y) y) ->
+  (forall u, L' u = L u \/ reachable (has_edge G) x u) ->
+  (reachable (has_edge G) x z /\ L' z = new_level \/ enough_edges_below G L' z) ->
+  ~ reachable (has_edge G) x y ->
+  L' x = new_level ->
+  L' y + 1 = new_level ->
+  enough_edges_below (G \+> (y, x)) L' z.
+Proof.
+  introv HEy HLoR HLoRz Hxy HLx HLy. forwards~ [(?&?)|?]: HLoRz;[].
+  applys~ enough_edges_below_reachable x; [| now applys~ covariant_rtclosure].
+  applys~ enough_edges_below_add_edge3.
+  forwards~ [->|?]: HLoR y; [| now false].
+  transitivity (card (coacc_edges_at_level G L (L y) y)); autos.
+  applys~ incl_le. apply coacc_edges_at_level_new_levels.
+  intros u ? ?. forwards~ [?|?]: HLoR u. false. forwards~: rtclosure_trans.
+Qed.
+
 Lemma check_path_spec : forall g G L M E x y,
   x \in nodes G ->
   y \in nodes G ->
@@ -86,8 +138,7 @@ Lemma check_path_spec : forall g G L M E x y,
         \[    ~ reachable (has_edge G) x y
            /\ L' y <= L' x
            /\ Inv0 G L' I' E
-           /\ (   forall z, reachable (has_edge G) x z
-               \/ enough_edges_below G L' z)]).
+           /\ (forall z, enough_edges_below (G \+> (y, x)) L' z)]).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
   xapps~. xif.
@@ -97,7 +148,7 @@ Proof.
   { (* L x > L y *)
     xrets. splits~.
     { intro. forwards~: Inv_pseudotopo_reachable x y. math. }
-    { intro. forwards~: Inv_edges_at_level. } }
+    { intro z. forwards~: Inv_edges_at_level z. } }
 
   asserts~: (L x <= L y). clear CC.
   xclose~ g. xapp~ L as bres. intros M' Hres. xmatch.
@@ -105,7 +156,7 @@ Proof.
     xret. xopen g. hsimpl~. }
   { (* B_Done *)
     xopen g. xpull;=> I' HI'. xrets. unpack. splits~.
-    lets~: Inv_edges_at_level. }
+    intro z. forwards~: Inv_edges_at_level z. }
   { (* B_Continue *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xapp~ as fres. { branches; math. }
@@ -115,17 +166,22 @@ Proof.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
       xpull. intros (Rnomark & HI' & Henough). xrets.
-      destruct Hres4 as [(Lxy & Ly & RLy) | Ly].
-      { splits~.
+      destruct Hres4 as [(Lxy & Ly & RLy) | (Ly & HEy)].
+      { assert (~ reachable (has_edge G) x y).
         { intro Rxy.
           forwards~ (z1&z2&?): path_crossing_edge L x y.
           unpack. forwards~: Rnomark z2.
           { applys (>> rtclosure_r z1); [| now unfolds~].
             applys~ reachable_edge_to_upd_below. } }
-        { specializes HL' y __. } }
-      { splits~.
+        assert (L' y = new_level).
+        { forwards~ [?|?]: HL' y. false. }
+        splits~;[]. intro z. applys~ enough_edges_below1. }
+
+      { assert (~ reachable (has_edge G) x y).
         { intro Rxy. forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. }
-        { specializes HL' y __. } } } }
+        assert (L' y + 1 = new_level).
+        { forwards~ [?|?]: HL' y. false. }
+        splits~;[]. intro. applys~ enough_edges_below2. } } }
 Qed.
 
 Hint Extern 1 (RegisterSpec check_path) =>
