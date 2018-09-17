@@ -53,7 +53,7 @@ Record Inv0 G L I E : Prop := {
 Record Inv G L I E : Prop := {
   Inv_Inv0 :
     Inv0 G L I E;
-  Inv_edges_at_level x :
+  Inv_edges_below x :
     enough_edges_below G L x;
 }.
 

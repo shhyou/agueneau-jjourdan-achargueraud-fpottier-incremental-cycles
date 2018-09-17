@@ -666,7 +666,7 @@ Proof.
     { fupdate_case. apply empty_incl. }
     { intros. intro HH. rew_set in HH. tauto. } }
   { intros. fupdate_case. subst y. math. apply incl_refl. }
-  { intros x. forwards HEx: Inv_edges_at_level HI x.
+  { intros x. forwards HEx: Inv_edges_below HI x.
     apply or_classic_r. rew_logic. intros [HR|HLx].
     { applys~ enough_edges_below_bump_level_notreachable. apply rtclosure_refl. }
     { applys~ enough_edges_below_bump_level_abovelevel. fupdate_case_in HLx. } }

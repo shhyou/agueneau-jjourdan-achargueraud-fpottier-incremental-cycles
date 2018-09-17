@@ -128,7 +128,7 @@ Proof.
   { (* L x > L y *)
     xrets. splits~.
     { intro. forwards~: Inv_pseudotopo_reachable x y. math. }
-    { intro z. forwards~: Inv_edges_at_level z. } }
+    { intro z. forwards~: Inv_edges_below z. } }
 
   asserts~: (L x <= L y). clear CC.
   xclose~ g. xapp~ L as bres. intros M' Hres. xmatch.
@@ -136,7 +136,7 @@ Proof.
     xret. xopen g. hsimpl~. }
   { (* B_Done *)
     xopen g. xpull;=> I' HI'. xrets. unpack. splits~.
-    intro z. forwards~: Inv_edges_at_level z. }
+    intro z. forwards~: Inv_edges_below z. }
   { (* B_Continue *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xapp~ as fres. { branches; math. }
