@@ -635,7 +635,19 @@ Proof.
     { fupdate_case. apply empty_incl. }
     { intros. intro HH. rew_set in HH. tauto. } }
   { intros. fupdate_case. subst y. math. apply incl_refl. }
-  { intros x. admit. }
+  { intros x. forwards HEx: Inv_edges_at_level HI x.
+    apply or_classic_r. rew_logic. intros [HR|HLx].
+    { assert (x <> w). { intros ->. forwards~: rtclosure_refl (has_edge G) w. }
+      intros Hx. fupdate_case_in Hx. fupdate_case.
+      transitivity (card (coacc_edges_at_level G L (L x - 1) x)); autos.
+      apply~ incl_le. applys~ coacc_edges_at_level_new_levels.
+      intros z Hzx Hz. fupdate_case. }
+    { fupdate_case_in HLx; [ math |].
+      assert (new_w_level < L x) by math. clear HLx.
+      intros HLx'. fupdate_case_in HLx'. fupdate_case.
+      transitivity (card (coacc_edges_at_level G L (L x - 1) x)); autos.
+      apply~ incl_le. applys~ coacc_edges_at_level_new_levels.
+      intros z Hzx Hz. fupdate_case. substs~. } }
 Qed.
 
 Definition forward_traversal_spec :

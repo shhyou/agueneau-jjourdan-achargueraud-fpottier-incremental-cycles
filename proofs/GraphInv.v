@@ -142,6 +142,26 @@ Proof.
   intros (?&?). splits~. applys~ rtclosure_trans.
 Qed.
 
+Lemma rel_incl_add_edge : forall G x y,
+  rel_incl (has_edge G) (has_edge (G \+> (x, y))).
+Proof. intros G x y ? ? ?. rewrite~ has_edge_add_edge. Qed.
+
+Hint Resolve rel_incl_add_edge.
+
+Lemma coacc_edges_at_level_new_levels : forall G L L' l y,
+  (forall x,
+     reachable (has_edge G) x y ->
+     L x = l ->
+     L' x = L x) ->
+  coacc_edges_at_level G L l y \c coacc_edges_at_level G L' l y.
+Proof.
+  introv H.
+  unfold coacc_edges_at_level. rew_set. intros [u v].
+  unfold edges_at_level, coacc_edges. rew_set.
+  intros; unpack. splits~. split~.
+  rewrite~ (H u). rewrite~ (H v). apply~ (>>rtclosure_l v).
+Qed.
+
 (* Lemma coacc_edges_at_level_add_edge : forall G L l x y z, *)
 (*   coacc_edges_at_level G L l z \c coacc_edges_at_level (G \+> (x, y)) L l z. *)
 (* Proof. *)

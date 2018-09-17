@@ -73,26 +73,6 @@ Qed.
 
 Hint Resolve Inv_pseudotopo.
 
-Lemma rel_incl_add_edge : forall G x y,
-  rel_incl (has_edge G) (has_edge (G \+> (x, y))).
-Proof. intros G x y ? ? ?. rewrite~ has_edge_add_edge. Qed.
-
-Hint Resolve rel_incl_add_edge.
-
-Lemma coacc_edges_at_level_new_levels : forall G L L' y,
-  (forall x,
-     reachable (has_edge G) x y ->
-     L x = L y ->
-     L' x = L x) ->
-  coacc_edges_at_level G L (L y) y \c coacc_edges_at_level G L' (L y) y.
-Proof.
-  introv H.
-  unfold coacc_edges_at_level. rew_set. intros [u v].
-  unfold edges_at_level, coacc_edges. rew_set.
-  intros; unpack. splits~. split~.
-  rewrite~ (H u). rewrite~ (H v). apply~ (>>rtclosure_l v).
-Qed.
-
 Lemma enough_edges_below1: forall G L new_level x y z,
   (forall u,
       reachable (has_edge G) x u /\ L u = new_level \/ enough_edges_below G L u) ->
