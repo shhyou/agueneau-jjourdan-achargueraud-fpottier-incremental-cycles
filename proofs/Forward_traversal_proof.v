@@ -91,10 +91,10 @@ Record invf
     new_level <= L0 y ->
     I0 y \c I y;
 
-  (* invf_edges_below x : *)
-  (*      (reachable (has_edge G) source x *)
-  (*       /\ L x <= new_level) *)
-  (*   \/ enough_edges_below G L x; *)
+  invf_edges_below x :
+       (reachable (has_edge G) source x
+        /\ L x <= new_level)
+    \/ enough_edges_below G L x;
 }.
 
 Hint Resolve invf_trav.
@@ -338,6 +338,7 @@ Proof.
   (*     destruct Hz as (Hz1 & Hz2 & Hz3). fupdate_case_in Hz2. *)
   (*     assert (reachable (has_edge G) source y). *)
   (*     { assert ((x,y) \in visited_edge). *)
+  { admit. }
 Qed.
 
 Lemma invf_skip_higher_level :
@@ -396,6 +397,7 @@ Lemma invf_complete : forall G L0 L M I0 I new_level source target visited visit
   invf G L0 L M I0 I new_level source target visited visited_edge nil nil ->
   levels_pseudotopo G L /\
   I = incoming_level G L /\
+  (forall x, reachable (has_edge G) source x \/ enough_edges_below G L x) /\
   (forall t, reachable (edge_to_upd G L0 new_level) source t ->
              t \in visited).
 Proof.
@@ -468,6 +470,8 @@ Proof.
           branchx; autos~;[]. forwards~: Traversal.Inv_visited_edges_visited. tauto. }
         forwards~: invf_notvisited_level HI x. math. } } }
 
+  { intro x. forwards~ [[HR ?]|?]: invf_edges_below HI x. }
+
   { applys~ Traversal.Inv_complete. }
 Qed.
 
@@ -475,21 +479,6 @@ Qed.
 
 Definition marked M m : set node :=
   \set{ x | M x = m }.
-
-Lemma invf_complete' : forall G L0 L M I0 I new_level source m visited visited_edge,
-  invf G L0 L M I0 I new_level source (marked M m) visited visited_edge nil nil ->
-  levels_pseudotopo G L /\
-  I = incoming_level G L /\
-  (forall x, enough_edges_below G L x) /\
-  (forall t, reachable (edge_to_upd G L0 new_level) source t ->
-             M t <> m).
-Proof.
-  introv HI.
-  forwards (?&?&HR): invf_complete HI. splits~.
-  { admit. }
-  { intros t Rt. specializes HR t Rt.
-    forwards~ HT: Traversal.Inv_target HI. rew_set in HT. specializes HT t. tauto. }
-Qed.
 
 Definition visit_forward_spec :
   forall g G L0 L M I0 I E,
@@ -511,7 +500,8 @@ Definition visit_forward_spec :
          | F_Done =>
            levels_pseudotopo G L' /\
            I' = incoming_level G L' /\
-           (forall x, enough_edges_below G L' x) /\
+           (forall x, reachable (has_edge G) source x \/ enough_edges_below G L' x) /\
+           (forall x, x \notin nodes G -> L' x = L0 x) /\
            (forall t, reachable (edge_to_upd G L0 new_level) source t ->
                       M t <> m)
          end ]).
@@ -521,12 +511,14 @@ Proof.
   introv ->. xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
-    intros ->. xrets~.
-    split. now applys~ invf_level_increases.
-    split. { applys~ invf_visited_level. }
-    split. { intros x Hx. applys~ invf_notvisited_level.
-             forwards~ HT: Traversal.Inv_target. rew_set in HT. specializes~ HT x. }
-    applys~ invf_complete'. }
+    intros ->. xrets~. forwards~: invf_complete. unpack. splits~.
+    { now applys~ invf_level_increases. }
+    { applys~ invf_visited_level. }
+    { intros x Hx. applys~ invf_notvisited_level.
+      forwards~ HT: Traversal.Inv_target. rew_set in HT. specializes~ HT x. }
+    { intros x Hx. applys~ invf_notvisited_level. }
+    { intros t Rt Mt. forwards~ HT: Traversal.Inv_target.
+      rew_set in HT. applys~ (>>HT t Mt). } }
 
   Transparent node. fold node in *. (* ?? *) Global Opaque node.
   xcleanpat. intros x stack' ->.
@@ -622,6 +614,7 @@ Proof.
     { fupdate_case. apply empty_incl. }
     { intros. intro HH. rew_set in HH. tauto. } }
   { intros. fupdate_case. subst y. math. apply incl_refl. }
+  { admit. }
 Qed.
 
 Definition forward_traversal_spec :
@@ -632,17 +625,19 @@ Definition forward_traversal_spec :
   app forward_traversal [g w new_w_level visited_backward]
     PRE (g ~> Graph G L M E)
     POST (fun (res: forward_traversal_result_) =>
-      Hexists L',
+      Hexists L' I',
       \[    L' w = new_w_level
          /\ (forall x, M x = visited_backward -> L' x = L x) ] \*
       match res with
       | F_FoundPath =>
-        Hexists I', g ~> GraphImpl G L' M I' E \*
+        g ~> GraphImpl G L' M I' E \*
         \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
       | F_Done =>
-        \[ forall t, reachable (edge_to_upd G L new_w_level) w t ->
-                     M t <> visited_backward ] \*
-        g ~> Graph G L' M E
+        \[ (forall t, reachable (edge_to_upd G L new_w_level) w t ->
+                     M t <> visited_backward)
+           /\ Inv0 G L' I' E
+           /\ (forall x, reachable (has_edge G) w x \/ enough_edges_below G L' x) ] \*
+        g ~> GraphImpl G L' M I' E
       end).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
@@ -655,16 +650,16 @@ Proof.
     { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
       applys~ covariant_rtclosure. rel_crush. }
     { forwards~ [?|?]: HL w. } }
-  { destruct Hres as (?&?&?&?). xclose~ g.
-    { (* Prove [Inv] on the updated graph. *)
-      constructors~. constructors~.
+  { destruct Hres as (?&?&?&?&?). hsimpl~.
+    { (* Prove [Inv0] on the updated graph. *)
+      splits~;[]. constructors~.
       { applys~ Inv_acyclic. }
       { (* levels can only increase so they are still bigger than 1 *)
         intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
-      { admit. }
+      { intros x Hx. rewrites~ <-(>>Inv_levels_outside_graph HInv x). }
       { applys~ Inv_entries_domain. }
       { applys~ Inv_entries_inj. } }
-    { hsimpl~. splits~;[]. forwards~ [?|?]: HL w. } }
+    { splits~;[]. forwards~ [?|?]: HL w. } }
 Qed.
 
 Hint Extern 1 (RegisterSpec forward_traversal) =>

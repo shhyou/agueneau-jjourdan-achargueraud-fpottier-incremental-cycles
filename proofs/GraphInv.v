@@ -115,12 +115,14 @@ Qed.
 Lemma Inv_add_edge : forall G L I E x y,
   x \in nodes G ->
   y \in nodes G ->
-  Inv G L I E ->
+  Inv0 G L I E ->
   ~ reachable (has_edge G) y x ->
   L x <= L y ->
+  (forall z, reachable (has_edge G) y z \/ enough_edges_below G L z) ->
   Inv (G \+> (x, y)) L (If L x = L y then fupdate_add I y x else I) E.
 Proof.
-  introv Hx Hy HInv Hpath HLxy. constructor; [constructor|]; try (now apply HInv).
+  introv Hx Hy HInv Hpath HLxy Henough.
+  constructor; [constructor|]; try (now apply HInv).
   { admit. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
@@ -148,6 +150,5 @@ Proof.
   { assert (nodes (G \+> (x, y)) = nodes G) as -> by admit.
     apply HInv. }
 
-  { admit.
-  }
+  { admit. }
 Qed.

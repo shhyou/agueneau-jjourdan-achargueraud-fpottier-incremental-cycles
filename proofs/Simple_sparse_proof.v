@@ -79,13 +79,15 @@ Lemma check_path_spec : forall g G L M E x y,
   app check_path [g x y]
     PRE (g ~> Graph G L M E)
     POST (fun (b:bool) =>
+      Hexists M' I' L', g ~> GraphImpl G L' M' I' E \*
       if b then
-        Hexists M' I' L', g ~> GraphImpl G L' M' I' E \*
         \[ reachable (has_edge G) x y ]
       else
-        Hexists M' L', g ~> Graph G L' M' E \*
-        \[ ~ reachable (has_edge G) x y
-           /\ L' y <= L' x ]).
+        \[    ~ reachable (has_edge G) x y
+           /\ L' y <= L' x
+           /\ Inv0 G L' I' E
+           /\ (   forall z, reachable (has_edge G) x z
+               \/ enough_edges_below G L' z)]).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
   xapps~. xif.
@@ -93,33 +95,35 @@ Proof.
     subst y. xrets. apply rtclosure_refl. }
   xapps~. xapps~. xif as CC.
   { (* L x > L y *)
-    xclose~ g. xrets. splits~.
-    intro. forwards~: Inv_pseudotopo_reachable x y. math. }
+    xrets. splits~.
+    { intro. forwards~: Inv_pseudotopo_reachable x y. math. }
+    { intro. forwards~: Inv_edges_at_level. } }
 
   asserts~: (L x <= L y). clear CC.
   xclose~ g. xapp~ L as bres. intros M' Hres. xmatch.
   { (* B_Found *)
     xret. xopen g. hsimpl~. }
   { (* B_Done *)
-    xrets. splits~. unpack. assumption. }
+    xopen g. xpull;=> I' HI'. xrets. unpack. splits~.
+    lets~: Inv_edges_at_level. }
   { (* B_Continue *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xapp~ as fres. { branches; math. }
-    intros L' (HL'x & HL'). xmatch.
+    intros L' I' (HL'x & HL'). xmatch.
     { (* F_FoundPath *)
-      xpull. intros I' (t&Ht1&Ht2). xrets.
+      xpull. intros (t&Ht1&Ht2). xrets.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
-      xpull. intros Rnomark. xrets.
+      xpull. intros (Rnomark & HI' & Henough). xrets.
       destruct Hres4 as [(Lxy & Ly & RLy) | Ly].
-      { splits.
+      { splits~.
         { intro Rxy.
-          forwards~ (z1&z2&?): path_crossing_edge x y.
+          forwards~ (z1&z2&?): path_crossing_edge L x y.
           unpack. forwards~: Rnomark z2.
           { applys (>> rtclosure_r z1); [| now unfolds~].
             applys~ reachable_edge_to_upd_below. } }
         { specializes HL' y __. } }
-      { splits.
+      { splits~.
         { intro Rxy. forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. }
         { specializes HL' y __. } } } }
 Qed.
@@ -147,11 +151,11 @@ Proof.
   (* The edge is already in the graph *)
   { assert ((G \+> (v, w)) = G) as ->. { admit. (* TODO *) }
     hsimpl~. }
-  xapp~ as has_path. destruct has_path.
+  xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
-    xpull;=> M' I' L' Hpath. xif. xrets~. }
+    xpull;=> Hpath. xif. xrets~. }
   { (* Ok *)
-    xpull;=> M' L' (Hnopath & HLxy). xif.
-    xopen g. xpull;=> I' HInv'. xapp_spec~ unsafe_add_edge_spec. xclose~ g.
+    xpull;=> (Hnopath & HLxy & HI0 & Henough). xif.
+    xapp_spec~ unsafe_add_edge_spec. xclose~ g.
     applys~ Inv_add_edge. xrets~. }
 Qed.
