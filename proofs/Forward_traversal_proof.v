@@ -244,6 +244,34 @@ Proof.
     applys~ HI2. unfolds~. }
 Qed.
 
+Lemma enough_edges_below_bump_level_notreachable: forall G L source new_level y z,
+  L y < new_level ->
+  reachable (has_edge G) source y ->
+  ~ reachable (has_edge G) source z ->
+  enough_edges_below G L z ->
+  enough_edges_below G (fupdate L y new_level) z.
+Proof.
+  introv HLy HRy HRz HEz.
+  intros Hz. fupdate_case_in Hz. fupdate_case.
+  transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
+  applys~ incl_le. applys~ coacc_edges_at_level_new_levels.
+  intros u Huz Hu. fupdate_case. substs~. false.
+  forwards~: rtclosure_trans y source z.
+Qed.
+
+Lemma enough_edges_below_bump_level_abovelevel: forall G L new_level y z,
+  L y < new_level ->
+  new_level < L z ->
+  enough_edges_below G L z ->
+  enough_edges_below G (fupdate L y new_level) z.
+Proof.
+  introv HLy HLz HEz.
+  intros Hz. fupdate_case_in Hz. now substs~. fupdate_case.
+  transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
+  applys~ incl_le. applys~ coacc_edges_at_level_new_levels.
+  intros u Huz Hu. fupdate_case. substs~.
+Qed.
+
 (* XX ? *)
 (* Hint Resolve incl_refl. *)
 
@@ -336,13 +364,16 @@ Proof.
     eapply incl_trans;[typeclass|apply H|].
     rew_set. intro z. fupdate_case. subst y'.
     false. forwards~ [?|?]: invf_level_increases HI y; math. }
-  (* { intros k Hk z Hz. *)
-  (*   assert (z <> y). { *)
-  (*     intro; subst z. *)
-  (*     destruct Hz as (Hz1 & Hz2 & Hz3). fupdate_case_in Hz2. *)
-  (*     assert (reachable (has_edge G) source y). *)
-  (*     { assert ((x,y) \in visited_edge). *)
-  { admit. }
+  { intros z. forwards: invf_edges_below HI z.
+    destruct (or_inv_classic_l H) as [(?&?)| (H1 & H2)]; clear H.
+    { left. splits~. fupdate_case. }
+    { rew_logic in H1. branches H1.
+      { right. applys~ enough_edges_below_bump_level_notreachable.
+        applys~ rtclosure_r x.
+        forwards~: Traversal.Inv_visited_reachable HI x.
+        applys~ covariant_rtclosure. rel_crush. }
+      { fupdate_case. { subst. false~. }
+        right. applys~ enough_edges_below_bump_level_abovelevel. } } }
 Qed.
 
 Lemma invf_skip_higher_level :
@@ -637,17 +668,8 @@ Proof.
   { intros. fupdate_case. subst y. math. apply incl_refl. }
   { intros x. forwards HEx: Inv_edges_at_level HI x.
     apply or_classic_r. rew_logic. intros [HR|HLx].
-    { assert (x <> w). { intros ->. forwards~: rtclosure_refl (has_edge G) w. }
-      intros Hx. fupdate_case_in Hx. fupdate_case.
-      transitivity (card (coacc_edges_at_level G L (L x - 1) x)); autos.
-      apply~ incl_le. applys~ coacc_edges_at_level_new_levels.
-      intros z Hzx Hz. fupdate_case. }
-    { fupdate_case_in HLx; [ math |].
-      assert (new_w_level < L x) by math. clear HLx.
-      intros HLx'. fupdate_case_in HLx'. fupdate_case.
-      transitivity (card (coacc_edges_at_level G L (L x - 1) x)); autos.
-      apply~ incl_le. applys~ coacc_edges_at_level_new_levels.
-      intros z Hzx Hz. fupdate_case. substs~. } }
+    { applys~ enough_edges_below_bump_level_notreachable. apply rtclosure_refl. }
+    { applys~ enough_edges_below_bump_level_abovelevel. fupdate_case_in HLx. } }
 Qed.
 
 Definition forward_traversal_spec :
