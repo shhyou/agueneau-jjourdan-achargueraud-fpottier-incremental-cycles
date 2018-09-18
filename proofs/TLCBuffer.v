@@ -128,14 +128,35 @@ Lemma noduplicates_cons_nomem : forall A (l: list A) x,
   ~ mem x l.
 Proof. intros. forwards*: noduplicates_cons_inv. Qed.
 
+Lemma noduplicates_last : forall A (l: list A) (x: A),
+  noduplicates l ->
+  ~ mem x l ->
+  noduplicates (l & x).
+Proof.
+  introv ? ?. applys~ noduplicates_app.
+  - applys~ noduplicates_one.
+  - intros. rew_listx in *. branches~. substs~.
+Qed.
+
 Lemma noduplicates_last_inv : forall A (l: list A) (x: A),
   noduplicates (l & x) ->
   noduplicates l /\ ~ mem x l.
-Admitted.
+Proof.
+  introv H. forwards (?&?&HM): noduplicates_app_inv H.
+  splits~. rew_logic in HM. specializes HM x. rew_logic in HM.
+  branches~.
+Qed.
 
 Lemma noduplicates_rev : forall A (l: list A),
   noduplicates (rev l) = noduplicates l.
-Admitted.
+Proof.
+  intros. induction l; rew_listx~.
+  rew_logic. split; intro H.
+  { forwards [? ?]: noduplicates_last_inv H. rew_listx in *.
+    rewrite IHl in *. applys~ noduplicates_cons. }
+  { forwards [? ?]: noduplicates_cons_inv H.
+    applys~ noduplicates_last. rewrite~ IHl. rew_listx~. }
+Qed.
 
 Lemma prefix_last_mem : forall A (x:A) xs xs',
   prefix (xs' & x) xs ->
@@ -174,7 +195,9 @@ Lemma Forall_combine : forall A (P Q: A -> Prop) (l: list A),
   Forall P l ->
   Forall Q l ->
   Forall (fun a => P a /\ Q a) l.
-Admitted.
+Proof.
+  introv HP HQ. induction l; rew_listx~ in *. tauto.
+Qed.
 
 End List.
 
@@ -189,7 +212,9 @@ Open Scope set_scope.
 
 Lemma comprehension_incl : forall A (E: set A) (P: A -> Prop),
   incl \set{ x \in E | P x } E.
-Admitted.
+Proof.
+  intros. rew_set. intro. rew_set. tauto.
+Qed.
 
 Lemma incl_split : forall A (s1 s2: set A),
   s1 \c s2 ->
