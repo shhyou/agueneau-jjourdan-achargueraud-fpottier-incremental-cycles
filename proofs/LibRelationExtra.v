@@ -1,30 +1,37 @@
-Require Import TLC.LibRelation.
+Require Import TLC.LibRelation TLC.LibTactics TLC.LibEqual.
 
 Definition reverse {A} (R: binary A): binary A :=
   fun x y => R y x.
 
-Lemma rtclosure_inter : forall A (R1 R2: binary A) x y,
-  rtclosure (inter R1 R2) x y ->
-  rtclosure R1 x y /\ rtclosure R2 x y.
-Admitted.
-
 (* More in DFS/MyRelations.v, Section Reverse *)
-
-Lemma rtclosure_reverse: forall A (R: binary A),
-  reverse (rtclosure R) = rtclosure (reverse R).
-Admitted.
 
 Lemma use_path_reverse: forall A (R: binary A),
   forall v w,
   rtclosure (reverse R) w v ->
   rtclosure R v w.
-Admitted.
+Proof.
+  induction 1 using rtclosure_ind_l.
+  - apply rtclosure_refl.
+  - apply rtclosure_r with y; auto.
+Qed.
 
 Lemma prove_path_reverse: forall A (R: binary A),
   forall v w,
   rtclosure R v w ->
   rtclosure (reverse R) w v.
-Admitted.
+Proof.
+  induction 1 using rtclosure_ind_l.
+  - apply rtclosure_refl.
+  - apply rtclosure_r with y; auto.
+Qed.
+
+Lemma rtclosure_reverse: forall A (R: binary A),
+  reverse (rtclosure R) = rtclosure (reverse R).
+Proof.
+  intros. extens. intros v w; split; intros.
+  eauto using prove_path_reverse.
+  unfold reverse. eauto using use_path_reverse.
+Qed.
 
 (***)
 
@@ -34,4 +41,4 @@ Ltac rel_crush :=
   repeat autounfold with rel_crush;
   tauto.
 
-Hint Unfold rel_incl inter reverse : rel_crush.
+Hint Unfold rel_incl reverse : rel_crush.

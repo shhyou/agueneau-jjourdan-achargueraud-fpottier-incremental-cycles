@@ -139,24 +139,51 @@ Qed.
 
 Hint Resolve mkedges_suffix.
 
+Lemma mem_map_tuple_r : forall A (x x' y: A) (l: list A),
+  mem (x', y) (map (fun y:A => (x, y)) l) ->
+  mem y l.
+Proof.
+  introv M. forwards M': mem_map (@snd A A) M. simpl in *.
+  equates 1. apply M'. rewrite list_map_compose, map_id_ext; auto.
+Qed.
+
+Lemma mem_map_tuple_l : forall A (x x' y: A) (l: list A),
+  mem (x', y) (map (fun y:A => (x, y)) l) ->
+  x = x'.
+Proof.
+  introv M.
+  forwards M': mem_map (@fst A A) M. simpl in *.
+  rewrite list_map_compose in M'. unfold compose in M'. simpl in M'.
+  applys~ Forall_mem_inv. apply Forall_map. rewrite~ Forall_eq_forall_mem.
+Qed.
+
 Lemma noduplicates_mkedges : forall A (x:A) (ys:list A),
   noduplicates ys ->
   noduplicates (mkedges x ys).
-Admitted.
+Proof.
+  introv H. unfold mkedges.
+  induction H as [| ? ? Ml NDl] using noduplicates_ind; rew_listx.
+  apply noduplicates_nil. apply~ noduplicates_cons.
+  intros M. forwards~: mem_map_tuple_r M.
+Qed.
 
 Hint Resolve noduplicates_mkedges.
 
 Lemma not_mem_mkedges : forall A (x x' y: A) (ys: list A),
   x <> x' ->
   ~ mem (x', y) (mkedges x ys).
-Admitted.
+Proof.
+  introv Hxx' M. forwards~: mem_map_tuple_l M.
+Qed.
 
 Hint Resolve not_mem_mkedges.
 
 Lemma mem_mkedges : forall A (x y: A) (ys: list A),
   mem y ys ->
   mem (x, y) (mkedges x ys).
-Admitted.
+Proof.
+  intros. unfold mkedges. apply~ mem_map.
+Qed.
 
 Hint Resolve mem_mkedges.
 
@@ -171,7 +198,9 @@ Hint Resolve mem_to_set_incoming.
 
 Lemma mkedges_cons : forall x y ys,
   mkedges x (y :: ys) = (x, y) :: mkedges x ys.
-Admitted.
+Proof.
+  intros. unfold mkedges. rew_listx~.
+Qed.
 
 (******************************************************************************)
 
