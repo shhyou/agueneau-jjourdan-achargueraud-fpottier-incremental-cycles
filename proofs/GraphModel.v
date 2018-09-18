@@ -64,6 +64,13 @@ Proof using. intros. forwards*: has_edge_nodes. Qed.
 Parameter has_edge_add_edge : forall N (G: graph N) x y x' y',
   has_edge (graph_add_edge G (x, y)) x' y' = (has_edge G x' y' \/ (x = x' /\ y = y')).
 
+Parameter nodes_add_edge : forall N (G: graph N) x y,
+  nodes (graph_add_edge G (x, y)) = nodes G.
+
+Parameter add_edge_redundant : forall N (G: graph N) x y,
+  has_edge G x y ->
+  graph_add_edge G (x, y) = G.
+
 (******************************************************************************)
 (* Hints *)
 
@@ -78,3 +85,14 @@ Lemma edge_in_nodes_r : forall N (G : graph N) x y,
 Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
 
 Hint Resolve edge_in_nodes_l edge_in_nodes_r : graph.
+
+Lemma has_edge_add_edge_old : forall N (G : graph N) x y x' y',
+  has_edge G x' y' ->
+  has_edge (graph_add_edge G (x, y)) x' y'.
+Proof. introv H. rewrite~ has_edge_add_edge. Qed.
+
+Lemma has_edge_add_edge_new : forall N (G : graph N) x y,
+  has_edge (graph_add_edge G (x, y)) x y.
+Proof. introv. rewrite~ has_edge_add_edge. Qed.
+
+Hint Resolve has_edge_add_edge_old has_edge_add_edge_new : graph.

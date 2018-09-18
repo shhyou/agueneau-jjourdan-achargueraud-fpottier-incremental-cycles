@@ -621,7 +621,7 @@ Proof.
       rew_set. tauto. } }
 
   (* entering the loop *)
-  { splits~. now applys~ invf_stack_pop. }
+  { split. now applys~ invf_stack_pop. splits~. }
 
   (* the rest of the program. *)
   xpull. intros ys' L' I' visited' visited_edge' ys'' (Hinv'&?&?&?&?) Hcontinue.

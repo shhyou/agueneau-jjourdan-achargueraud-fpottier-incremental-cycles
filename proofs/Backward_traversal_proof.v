@@ -135,9 +135,7 @@ Definition edges_rev (S: set (node * node)) :=
   set_st (fun '(x, y) => (y, x) \in S).
 
 Lemma edges_rev_card : forall S, card (edges_rev S) = card S.
-Admitted. (* TODO: how? *)
-
-(* Set.map + f injective => préservation du cardinal *)
+Admitted. (* TODO: Set.map + f injective => préservation du cardinal *)
 
 Lemma invb_visited_edge_at_level : forall G L M m source target visited_edge stack processing,
   invb G L M m source target visited_edge stack processing ->

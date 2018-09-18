@@ -185,8 +185,7 @@ Proof.
   xopen g. xpull;=> I HInv. xapps_spec~ check_edge_spec. xclose~ g.
   xif. xret.
   (* The edge is already in the graph *)
-  { assert ((G \+> (v, w)) = G) as ->. { admit. (* TODO *) }
-    hsimpl~. }
+  { rewrite~ add_edge_redundant. hsimpl~. }
   xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
     xpull;=> Hpath. xif. xrets~. }

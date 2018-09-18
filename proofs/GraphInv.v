@@ -12,7 +12,7 @@ Require Import GraphImpl.
 Open Scope graph_scope.
 Open Scope Z_scope.
 
-Ltac auto_tilde ::= eauto with maths.
+Ltac auto_tilde ::= eauto with maths graph.
 
 (******************************************************************************)
 (* Functional invariants *)
@@ -122,16 +122,20 @@ Lemma edges_at_level_add_edge_incl : forall G L l x y,
   edges_at_level G L l \c edges_at_level (G \+> (x, y)) L l.
 Proof.
   introv. unfold edges_at_level. rew_set. intros [u v]. rew_set.
-  intros (? & ? & ?). splits~. rewrite~ has_edge_add_edge.
+  intros (? & ? & ?). splits~.
 Qed.
+
+Lemma rel_incl_add_edge : forall G x y,
+  rel_incl (has_edge G) (has_edge (G \+> (x, y))).
+Proof. unfolds~ rel_incl. Qed.
+
+Hint Resolve rel_incl_add_edge.
 
 Lemma coacc_edges_add_edge_incl : forall G z x y,
   coacc_edges G z \c coacc_edges (G \+> (x, y)) z.
 Proof.
   introv. rew_set. intros [u v]. unfold coacc_edges. rew_set.
-  intros (Huv & HR). splits.
-  { rewrite has_edge_add_edge. tauto. }
-  { applys~ covariant_rtclosure. intros ? ? ?. rewrite~ has_edge_add_edge. }
+  intros (Huv & HR). splits~. applys~ covariant_rtclosure.
 Qed.
 
 Lemma coacc_edges_reachable : forall G x y,
@@ -141,12 +145,6 @@ Proof.
   introv HR. rew_set. intros [u v]. unfold coacc_edges. rew_set.
   intros (?&?). splits~. applys~ rtclosure_trans.
 Qed.
-
-Lemma rel_incl_add_edge : forall G x y,
-  rel_incl (has_edge G) (has_edge (G \+> (x, y))).
-Proof. intros G x y ? ? ?. rewrite~ has_edge_add_edge. Qed.
-
-Hint Resolve rel_incl_add_edge.
 
 Lemma coacc_edges_at_level_new_levels : forall G L L' l y,
   (forall x,
@@ -207,8 +205,7 @@ Lemma enough_edges_below_add_edge2 : forall G L x y,
   enough_edges_below (G \+> (x, y)) L y.
 Proof.
   introv Hx HLxy.
-  applys~ enough_edges_below_reachable. applys rtclosure_once.
-  rewrite~ has_edge_add_edge. (* TODO: hint *)
+  applys~ enough_edges_below_reachable. applys~ rtclosure_once.
 Qed.
 
 Lemma enough_edges_below_add_edge3 : forall G L x y,
@@ -221,8 +218,7 @@ Proof.
   apply~ incl_le. unfold coacc_edges_at_level.
   forwards~: edges_at_level_add_edge_incl G L (L x) x y.
   forwards~: coacc_edges_add_edge_incl G x x y.
-  forwards~: coacc_edges_reachable (G \+> (x, y)) x y.
-  { apply rtclosure_once. rewrite~ has_edge_add_edge. }
+  forwards~: coacc_edges_reachable (G \+> (x, y)) x y. now apply~ rtclosure_once.
   set_prove.
 Qed.
 
@@ -241,8 +237,7 @@ Proof.
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
     unpack; substs~. }
-  { intros z Hz. applys~ Inv_levels_outside_graph.
-    assert (nodes (G \+> (x,y)) = nodes G) as <- by admit. autos~. }
+  { intros z Hz. applys~ Inv_levels_outside_graph. rewrite~ nodes_add_edge in Hz. }
   { (* blerg *)
     assert (HEQ: forall (X Y: node -> set node), (forall x y, X x y <-> Y x y) -> X = Y).
     { introv HH. apply LibEqual.fun_ext_1. intro. rew_set. apply HH. }
@@ -261,6 +256,5 @@ Proof.
    { apply HEQ. intros x' y'. unfold incoming_level. rewrite has_edge_add_edge.
      split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
 
-  { assert (nodes (G \+> (x, y)) = nodes G) as -> by admit.
-    apply HInv. }
+  { rewrite nodes_add_edge. apply HInv. }
 Qed.
