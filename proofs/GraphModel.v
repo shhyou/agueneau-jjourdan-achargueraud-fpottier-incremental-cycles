@@ -1,5 +1,5 @@
 From TLC Require Import LibSet LibList LibRelation LibTactics LibLogic.
-Require Import LibTacticsExtra.
+Require Import TLCBuffer LibTacticsExtra.
 
 Ltac auto_tilde ::= intuition jauto.
 

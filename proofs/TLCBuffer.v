@@ -319,3 +319,77 @@ Ltac xor3 :=
   | _: ?Q |- xor3 ?P ?Q ?R => apply~ xor3_middle
   | _: ?R |- xor3 ?P ?Q ?R => apply~ xor3_right
   end.
+
+(******************************************************************************)
+
+Section Fun.
+
+Require Import TLC.LibSet TLC.LibFun TLC.LibList.
+
+Lemma image_card : forall A B (E: set A) (f: A -> B),
+  finite E ->
+  card (image f E) <= card E.
+Proof.
+  introv FE.
+  forwards [L [H ->]]: finite_inv_list_repr_and_card FE.
+  forwards~ [L' [H' ->]]: finite_inv_list_repr_and_card (image f E) finite_image.
+  destruct H as [H1 H2]. destruct H' as [H1' H2'].
+  transitivity (length (map f L)).
+  { applys~ noduplicates_length_le. intros ? H.
+    rewrite H2' in H. unfold image in H; rew_set in H. destruct H as [y [? ->]].
+    apply mem_map. rewrite~ H2. }
+  rewrite length_map. math.
+Qed.
+
+Lemma mem_map_injective : forall A B (f: A -> B) (L: list A) x,
+  LibOperation.injective f ->
+  mem (f x) (map f L) ->
+  mem x L.
+Proof.
+  introv I M. induction L; rew_listx in M.
+  - false.
+  - destruct~ M as [M|M]. forwards: I M. subst~.
+Qed.
+
+Lemma map_mem : forall A B (f: A -> B) (L: list A) (y:B),
+  mem y (map f L) ->
+  exists x, mem x L /\ y = f x.
+Proof.
+  introv M. induction L as [| x]; rew_listx in M.
+  - false.
+  - destruct~ M as [M|M].
+    now exists~ x.
+    destruct (IHL M) as [x' [? ->]]. exists~ x'.
+Qed.
+
+Lemma noduplicates_map_injective : forall A B (f: A -> B) (L: list A),
+  LibOperation.injective f ->
+  noduplicates L ->
+  noduplicates (LibList.map f L).
+Proof.
+  induction 2 using noduplicates_ind; rew_listx.
+  - apply noduplicates_nil.
+  - apply~ noduplicates_cons. intros M. forwards~: mem_map_injective M.
+Qed.
+
+Lemma injective_image_card : forall A B (E: set A) (f: A -> B),
+  LibOperation.injective f ->
+  finite E ->
+  card (image f E) = card E.
+Proof.
+  introv I FE.
+  forwards [L [H ->]]: finite_inv_list_repr_and_card FE.
+  forwards~ [L' [H' ->]]: finite_inv_list_repr_and_card (image f E) finite_image.
+  destruct H as [H1 H2]. destruct H' as [H1' H2'].
+  transitivity (LibList.length (LibList.map f L)).
+  { applys~ LibList.noduplicates_length_eq.
+    now applys~ noduplicates_map_injective.
+    intros x. rewrite H2'. unfold image. rew_set. splits.
+    { intros [? [? ->]]. applys~ mem_map. rewrite <-H2 in *. auto. }
+    { intros H. forwards~ [z [? ->]]: map_mem H. exists~ z. rewrite~ <-H2. } }
+  rewrite~ length_map.
+Qed.
+
+
+
+End Fun.

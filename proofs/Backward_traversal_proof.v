@@ -131,18 +131,34 @@ Qed.
 
 (******************************************************************************)
 
-Definition edges_rev (S: set (node * node)) :=
-  set_st (fun '(x, y) => (y, x) \in S).
+Definition swap : node*node -> node*node :=
+  fun '(x, y) => (y, x).
 
-Lemma edges_rev_card : forall S, card (edges_rev S) = card S.
-Admitted. (* TODO: Set.map + f injective => préservation du cardinal *)
+Lemma swap_inj : LibOperation.injective swap.
+Proof. intros [u v] [u' v'] ?. simpl in *. congruence. Qed.
+
+Definition edges_rev (S: set (node * node)) :=
+  image swap S.
+
+Lemma edges_rev_card : forall S,
+  finite S ->
+  card (edges_rev S) = card S.
+Proof. introv FS. applys~ injective_image_card. apply swap_inj. Qed.
+
+Lemma edges_rev_eq : forall S x y,
+  (x, y) \in edges_rev S = (y, x) \in S.
+Proof.
+  intros. unfold edges_rev, image, swap. rew_set.
+  rew_logic. splits~. intros [[? ?] [? ?]].  congruence.
+Qed.
 
 Lemma invb_visited_edge_at_level : forall G L M m source target visited_edge stack processing,
   invb G L M m source target visited_edge stack processing ->
   (edges_rev visited_edge) \c coacc_edges_at_level G L (L source) source.
 Proof.
   introv HI. rew_set. intros [x y].
-  unfold coacc_edges_at_level, edges_at_level, coacc_edges, edges_rev. rew_set. intro Hxy.
+  unfold coacc_edges_at_level, edges_at_level, coacc_edges. rew_set. intro Hxy.
+  rewrite edges_rev_eq in Hxy.
   forwards~ [Hx Hy]: Traversal.Inv_visited_edges_visited HI y x.
   forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable (invb_trav HI) x).
   forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable (invb_trav HI) y).
@@ -201,6 +217,7 @@ Proof.
          (if continue then ys'' = ys' else True) /\
          invfuel continue fuel' /\
          fuel' + length stack'' <= fuel + length stack' /\
+         finite visited_edge' /\
          (If fuel' = -1 then
             (nat_to_Z(card visited_edge') = card visited_edge + fuel)
           else
@@ -211,7 +228,7 @@ Proof.
   (* body of the loop *)
   { intros y ys' [stack'' fuel'] Hys.
     xpull. intros M' visited_edge' ys''.
-    intros (Hinvb' & -> & Hfuel' & Hmeasure & Hvis & Hx).
+    intros (Hinvb' & -> & Hfuel' & Hmeasure & Hf & Hvis & Hx).
     unfold ccai_normal. xapp. xmatch. xrets~. xif.
     { xbreak~. subst invfuel. splits~. case_if~. case_if~. }
     { assert (0 < fuel') by math. clear C.
@@ -221,24 +238,25 @@ Proof.
       xapps~. xapps. xif.
       { (* M y = m *)
         xcontinue~. subst invfuel. rewrite mkedges_cons in Hinvb'.
-        splits~. applys~ invb_skip_marked x.
-        case_if~. case_if~. rewrite <-Hvis.
-        rewrite~ card_disjoint_union_single. apply Hinvb'. }
+        split. applys~ invb_skip_marked x. splits~.
+        { apply~ finite_union. apply~ finite_single. }
+        { case_if~. case_if~. rewrite <-Hvis.
+          rewrite~ card_disjoint_union_single. } }
       { (* Mark y and add it to the stack *)
         xapps~. xcontinue~. rewrite mkedges_cons in Hinvb'.
-        subst invfuel. splits~.
-        { applys~ invb_mark. }
+        subst invfuel. split. applys~ invb_mark. splits~.
         { rew_listx. math. }
+        { apply~ finite_union. apply~ finite_single. }
         { case_if~. case_if~. rewrite <-Hvis.
-          rewrite~ card_disjoint_union_single. apply Hinvb'. }
+          rewrite~ card_disjoint_union_single. }
         { fupdate_case. } } } }
 
   (* entering the loop *)
-  { splits~. now applys~ invb_stack_pop. now case_if~. }
+  { split. now applys~ invb_stack_pop. splits~. apply~ Hinvb. case_if~. }
 
   (* the rest of the program *)
   xpull. intros ys' M' visited_edge' ys''.
-  intros (Hinvb' & Hys'' & Hfuel' & Hmeasure & Hvis & Hx) Hys'.
+  intros (Hinvb' & Hys'' & Hfuel' & Hmeasure & Hf & Hvis & Hx) Hys'.
   xmatch. xif. xrets. xif.
   { (* VB_Timeout *)
     xrets. case_if~;[]. case_if~;[]. splits~; try now apply Hinvb'.
