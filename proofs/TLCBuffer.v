@@ -237,6 +237,14 @@ Proof.
   branches~. subst z. false.
 Qed.
 
+Lemma card_le_of_incl' : forall A (X Y: set A),
+  LibSet.finite Y ->
+  X \c Y ->
+  (card X <= card Y)%Z.
+Proof.
+  intros. forwards~: card_le_of_incl; eauto. math.
+Qed.
+
 Definition fupdate_add A B (f: A -> set B) a b :=
   fupdate f a (f a \u \{b}).
 

@@ -254,7 +254,7 @@ Proof.
   introv HLy HRy HRz HEz.
   intros Hz. fupdate_case_in Hz. fupdate_case.
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
-  applys~ incl_le. applys~ coacc_edges_at_level_new_levels.
+  applys~ card_le_of_incl'. applys~ coacc_edges_at_level_new_levels.
   intros u Huz Hu. fupdate_case. substs~. false.
   forwards~: rtclosure_trans y source z.
 Qed.
@@ -268,7 +268,7 @@ Proof.
   introv HLy HLz HEz.
   intros Hz. fupdate_case_in Hz. now substs~. fupdate_case.
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
-  applys~ incl_le. applys~ coacc_edges_at_level_new_levels.
+  applys~ card_le_of_incl'. applys~ coacc_edges_at_level_new_levels.
   intros u Huz Hu. fupdate_case. substs~.
 Qed.
 

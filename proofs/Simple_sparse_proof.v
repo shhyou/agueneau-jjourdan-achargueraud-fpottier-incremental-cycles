@@ -105,7 +105,7 @@ Proof.
   applys~ enough_edges_below_add_edge3.
   forwards~ [->|?]: HLoR y; [| now false].
   transitivity (card (coacc_edges_at_level G L (L y) y)); autos.
-  applys~ incl_le. apply coacc_edges_at_level_new_levels.
+  applys~ card_le_of_incl'. apply coacc_edges_at_level_new_levels.
   intros u ? ?. forwards~ [?|?]: HLoR u. false. forwards~: rtclosure_trans.
 Qed.
 
