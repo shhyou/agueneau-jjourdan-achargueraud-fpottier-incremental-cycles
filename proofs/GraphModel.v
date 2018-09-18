@@ -1,4 +1,5 @@
-From TLC Require Import LibSet LibList LibRelation LibTactics.
+From TLC Require Import LibSet LibList LibRelation LibTactics LibLogic.
+Require Import LibTacticsExtra.
 
 Ltac auto_tilde ::= intuition jauto.
 
@@ -7,18 +8,52 @@ Ltac auto_tilde ::= intuition jauto.
 
 (** Axiomatization of a graph structure *)
 
-Parameter graph : Type -> Type.
-Parameter nodes : forall {N}, graph N -> set N.
-Parameter edges : forall {N}, graph N -> set (N * N).
+Record graph (N : Type) := MkGraph {
+  nodes : set N;
+  edges : set (N * N);
 
-Parameter edges_in_nodes : forall N (G : graph N) x y,
-  (x,y) \in edges G -> x \in nodes G /\ y \in nodes G.
+  edges_in_nodes x y :
+    (x, y) \in edges -> x \in nodes /\ y \in nodes;
 
-Parameter graph_add_node : forall {N}, graph N -> N -> graph N.
-Parameter graph_add_edge : forall {N}, graph N -> N * N -> graph N.
+  finite_graph :
+    finite nodes;
+}.
 
-Parameter finite_graph : forall N (G : graph N), finite (nodes G).
-Parameter finite_graph_edges : forall N (G : graph N), finite (edges G).
+Arguments nodes {N} g.
+Arguments edges {N} g.
+
+Obligation Tactic := idtac.
+
+Program Definition graph_add_node {N} (G: graph N) (x: N) : graph N :=
+  MkGraph N (nodes G \u \{x}) (edges G) _ _.
+Next Obligation.
+  intros N G x x' y' ?. rew_set. lets: edges_in_nodes G x' y'. tauto.
+Qed.
+Next Obligation.
+  intros. apply finite_union. apply finite_graph. apply finite_single.
+Qed.
+
+Program Definition graph_add_edge {N} (G: graph N) (e : N * N) : graph N :=
+  let '(x, y) := e in
+  MkGraph N (nodes G)
+    (If x \in nodes G /\ y \in nodes G then
+       edges G \u \{(x, y)}
+     else
+       edges G)
+    _ _.
+Next Obligation.
+  introv <-. intros x' y'. case_if.
+  { unpack. rew_set. intros [?|HP]. now applys~ edges_in_nodes.
+    inversion HP. substs~. }
+  { intros ?. applys~ edges_in_nodes. }
+Qed.
+Next Obligation.
+  intros. applys finite_graph.
+Qed.
+
+Lemma finite_graph_edges : forall N (G : graph N),
+    finite (edges G).
+Admitted.
 
 Notation "G \++ x" := (@graph_add_node _ G x)
   (at level 50, left associativity) : graph_scope.
@@ -61,38 +96,62 @@ Lemma has_edge_in_nodes_r : forall N (G : graph N) x y,
   has_edge G x y -> y \in nodes G. (* trivial *)
 Proof using. intros. forwards*: has_edge_nodes. Qed.
 
-Parameter has_edge_add_edge : forall N (G: graph N) x y x' y',
+Lemma has_edge_add_edge : forall N (G: graph N) x y x' y',
+  x \in nodes G ->
+  y \in nodes G ->
   has_edge (graph_add_edge G (x, y)) x' y' = (has_edge G x' y' \/ (x = x' /\ y = y')).
+Proof using.
+  introv Hx Hy. rew_logic. unfold has_edge. simpl. case_if.
+  { rew_set. splits~; [invp|]; substs~. }
+  { rew_logic in *. splits~. }
+Qed.
 
-Parameter nodes_add_edge : forall N (G: graph N) x y,
+Lemma nodes_add_edge : forall N (G: graph N) x y,
   nodes (graph_add_edge G (x, y)) = nodes G.
+Proof. reflexivity. Qed.
 
-Parameter add_edge_redundant : forall N (G: graph N) x y,
+Lemma prove_graph_eq : forall N (G1 G2: graph N),
+  nodes G1 = nodes G2 ->
+  edges G1 = edges G2 ->
+  G1 = G2.
+Proof.
+  introv HN HE.
+  destruct G1 as [nodes1 edges1 ein1 f1]; simpl in *.
+  destruct G2 as [nodes2 edges2 ein2 f2]; simpl in *.
+  destruct HN, HE. f_equal; apply proof_irrelevance.
+Qed.
+
+Lemma add_edge_redundant : forall N (G: graph N) x y,
   has_edge G x y ->
   graph_add_edge G (x, y) = G.
+Proof.
+  introv HE. apply prove_graph_eq.
+  now rewrite~ nodes_add_edge.
+  simpl. case_if~. unfold has_edge in HE. rew_set. intros [? ?].
+  rew_set. splits~. invp; substs~.
+Qed.
+
+Lemma has_edge_add_edge_old : forall N (G : graph N) x y x' y',
+  has_edge G x' y' ->
+  has_edge (graph_add_edge G (x, y)) x' y'.
+Proof.
+  introv H. unfold has_edge. simpl. case_if~. rew_set. tauto.
+Qed.
+
+Lemma has_edge_add_edge_new : forall N (G : graph N) x y,
+  x \in nodes G ->
+  y \in nodes G ->
+  has_edge (graph_add_edge G (x, y)) x y.
+Proof. introv ? ?. rewrite~ has_edge_add_edge. Qed.
 
 (******************************************************************************)
 (* Hints *)
 
 Create HintDb graph.
 
-Lemma edge_in_nodes_l : forall N (G : graph N) x y,
-  has_edge G x y -> x \in nodes G.
-Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
+Hint Resolve
+     has_edge_in_nodes_l has_edge_in_nodes_r
+     has_edge_add_edge_old has_edge_add_edge_new
+  : graph.
 
-Lemma edge_in_nodes_r : forall N (G : graph N) x y,
-  has_edge G x y -> y \in nodes G.
-Proof. introv H. forwards: edges_in_nodes H. tauto. Qed.
-
-Hint Resolve edge_in_nodes_l edge_in_nodes_r : graph.
-
-Lemma has_edge_add_edge_old : forall N (G : graph N) x y x' y',
-  has_edge G x' y' ->
-  has_edge (graph_add_edge G (x, y)) x' y'.
-Proof. introv H. rewrite~ has_edge_add_edge. Qed.
-
-Lemma has_edge_add_edge_new : forall N (G : graph N) x y,
-  has_edge (graph_add_edge G (x, y)) x y.
-Proof. introv. rewrite~ has_edge_add_edge. Qed.
-
-Hint Resolve has_edge_add_edge_old has_edge_add_edge_new : graph.
+Global Opaque nodes edges graph_add_node graph_add_edge.

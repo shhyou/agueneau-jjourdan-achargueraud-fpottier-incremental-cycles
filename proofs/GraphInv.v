@@ -200,20 +200,24 @@ Proof.
 Qed.
 
 Lemma enough_edges_below_add_edge2 : forall G L x y,
+  x \in nodes G ->
+  y \in nodes G ->
   enough_edges_below G L x ->
   L x = L y ->
   enough_edges_below (G \+> (x, y)) L y.
 Proof.
-  introv Hx HLxy.
+  introv ? ? Hx HLxy.
   applys~ enough_edges_below_reachable. applys~ rtclosure_once.
 Qed.
 
 Lemma enough_edges_below_add_edge3 : forall G L x y,
+  x \in nodes G ->
+  y \in nodes G ->
   L x <= card (coacc_edges_at_level G L (L x) x) ->
   L y = L x + 1 ->
   enough_edges_below (G \+> (x, y)) L y.
 Proof.
-  introv HLx HEx HLy.
+  introv ? ? HLx HEx HLy.
   rewrite HEx. ring_simplify. transitivity (card (coacc_edges_at_level G L (L x) x)); autos~.
   apply~ incl_le. unfold coacc_edges_at_level.
   forwards~: edges_at_level_add_edge_incl G L (L x) x y.
@@ -235,9 +239,8 @@ Proof.
   constructor; [constructor|]; try (solve [ autos | apply HInv ]).
   { admit. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
-    rewrite has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
+    rewrite~ has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
     unpack; substs~. }
-  { intros z Hz. applys~ Inv_levels_outside_graph. rewrite~ nodes_add_edge in Hz. }
   { (* blerg *)
     assert (HEQ: forall (X Y: node -> set node), (forall x y, X x y <-> Y x y) -> X = Y).
     { introv HH. apply LibEqual.fun_ext_1. intro. rew_set. apply HH. }
@@ -249,12 +252,10 @@ Proof.
    { apply LibEqual.fun_ext_1. intro x'. rew_set. intro y'.
      unfold fupdate_add. fupdate_case.
      { subst x'. rew_set. rewrite !HIL. unfold incoming_level.
-       rewrite has_edge_add_edge. (* tauto ? *)
+       rewrite~ has_edge_add_edge. (* tauto ? *)
        split; intro; repeat first [ branches~ | progress unpack | substs~ ]. }
-     { rewrite !HIL. unfold incoming_level. rewrite has_edge_add_edge.
+     { rewrite !HIL. unfold incoming_level. rewrite~ has_edge_add_edge.
        split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
-   { apply HEQ. intros x' y'. unfold incoming_level. rewrite has_edge_add_edge.
+   { apply HEQ. intros x' y'. unfold incoming_level. rewrite~ has_edge_add_edge.
      split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
-
-  { rewrite nodes_add_edge. apply HInv. }
 Qed.

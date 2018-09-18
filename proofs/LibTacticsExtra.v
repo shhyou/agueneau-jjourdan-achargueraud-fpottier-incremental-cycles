@@ -1,5 +1,8 @@
 From TLC Require Import LibFun LibTactics.
 
+Ltac invp :=
+  match goal with H: (_,_) = (_,_) |- _ => inversion H end.
+
 (******************************************************************************)
 
 Goal forall (x y z: nat), x = y -> y = z -> x = z.

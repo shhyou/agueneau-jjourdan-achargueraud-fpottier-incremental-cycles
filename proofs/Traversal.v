@@ -155,9 +155,6 @@ Proof.
     { xor3. false. } }
 Qed.
 
-Ltac invp :=
-  match goal with H: (_,_) = (_,_) |- _ => inversion H end.
-
 Lemma Inv_visit_edge_stop_low :
   forall node (G: graph node) (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->

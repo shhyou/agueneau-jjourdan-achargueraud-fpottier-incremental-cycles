@@ -74,6 +74,8 @@ Qed.
 Hint Resolve Inv_pseudotopo.
 
 Lemma enough_edges_below1: forall G L new_level x y z,
+  x \in nodes G ->
+  y \in nodes G ->
   (forall u,
       reachable (has_edge G) x u /\ L u = new_level \/ enough_edges_below G L u) ->
   ~ reachable (has_edge G) x y ->
@@ -81,13 +83,15 @@ Lemma enough_edges_below1: forall G L new_level x y z,
   L y = new_level ->
   enough_edges_below (G \+> (y, x)) L z.
 Proof.
-  introv HLoR Hxy HLx HLy. forwards~ [(?&?)|?]: HLoR z;[].
+  introv ? ? HLoR Hxy HLx HLy. forwards~ [(?&?)|?]: HLoR z;[].
   applys~ enough_edges_below_reachable x; [| now applys~ covariant_rtclosure].
   applys~ enough_edges_below_add_edge2.
   forwards~ [(?&?)|?]: HLoR y. false.
 Qed.
 
 Lemma enough_edges_below2: forall G L L' new_level x y z,
+  x \in nodes G ->
+  y \in nodes G ->
   L y <= card (coacc_edges_at_level G L (L y) y) ->
   (forall u, L' u = L u \/ reachable (has_edge G) x u) ->
   (reachable (has_edge G) x z /\ L' z = new_level \/ enough_edges_below G L' z) ->
@@ -96,7 +100,7 @@ Lemma enough_edges_below2: forall G L L' new_level x y z,
   L' y + 1 = new_level ->
   enough_edges_below (G \+> (y, x)) L' z.
 Proof.
-  introv HEy HLoR HLoRz Hxy HLx HLy. forwards~ [(?&?)|?]: HLoRz;[].
+  introv ? ? HEy HLoR HLoRz Hxy HLx HLy. forwards~ [(?&?)|?]: HLoRz;[].
   applys~ enough_edges_below_reachable x; [| now applys~ covariant_rtclosure].
   applys~ enough_edges_below_add_edge3.
   forwards~ [->|?]: HLoR y; [| now false].
