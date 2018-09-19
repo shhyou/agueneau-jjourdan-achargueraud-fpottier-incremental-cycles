@@ -423,6 +423,4 @@ Proof.
   rewrite~ length_map.
 Qed.
 
-
-
 End Fun.

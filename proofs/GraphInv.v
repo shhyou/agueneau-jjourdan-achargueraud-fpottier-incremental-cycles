@@ -221,7 +221,7 @@ Lemma Inv_add_edge : forall G L I E x y,
 Proof.
   introv Hx Hy HInv Hpath HLxy Henough.
   constructor; [constructor|]; try (solve [ autos | apply HInv ]).
-  { admit. }
+  { applys~ acyclic_add_edge. apply HInv. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite~ has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
     unpack; substs~. }
