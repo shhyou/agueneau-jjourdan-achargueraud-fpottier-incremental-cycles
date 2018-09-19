@@ -11,7 +11,7 @@ Notation reachable := rtclosure.
 
 Section Paths.
 
-Context `{CG: ConcreteGraph node}.
+Context `{GM: GraphModel node}.
 
 Implicit Types x y z : node.
 Implicit Types G : graph.

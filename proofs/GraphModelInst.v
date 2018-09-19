@@ -64,9 +64,9 @@ Qed.
 
 End MyGraph.
 
-Instance MyGraphModel (N: Type): ConcreteGraph N.
+Instance MyGraphModel (N: Type): GraphModel N.
 Proof.
-  apply (@MkConcreteGraph
+  apply (@MkGraphModel
            N (MyGraph.graph N)
            MyGraph.graph_empty MyGraph.graph_add_node MyGraph.graph_add_edge
            MyGraph.nodes MyGraph.edges); auto.

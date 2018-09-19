@@ -22,7 +22,7 @@ Open Scope graph_scope.
 
 Section Simple_sparse.
 
-Context `{CG: ConcreteGraph node}.
+Context `{GM: GraphModel node}.
 
 Implicit Types x y z : node.
 Implicit Types G : @graph node _.

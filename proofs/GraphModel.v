@@ -6,7 +6,7 @@ Ltac auto_tilde ::= intuition jauto.
 (********************************************************************)
 (* ** Representation of graphs with oriented, unlabeled edges *)
 
-Class ConcreteGraph (node: Type) := MkConcreteGraph {
+Class GraphModel (node: Type) := MkGraphModel {
   graph : Type;
 
   graph_empty : graph;
@@ -44,7 +44,7 @@ Class ConcreteGraph (node: Type) := MkConcreteGraph {
 }.
 
 Section Graph.
-Context `{ConcreteGraph}.
+Context `{GraphModel}.
 
 (** Derived definition for working with graphs *)
 

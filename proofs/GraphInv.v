@@ -19,7 +19,7 @@ Ltac auto_tilde ::= eauto with maths graph.
 
 Section GraphInv.
 
-Context `{CG: ConcreteGraph node}.
+Context `{GM: GraphModel node}.
 
 Implicit Types x y z : node.
 Implicit Types G : graph.

@@ -16,7 +16,7 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 Section Traversal.
 
-Context (node: Type) `{CG: ConcreteGraph node}.
+Context (node: Type) `{GM: GraphModel node}.
 
 Record Inv
        (G: graph) (edge: node -> node -> Prop)

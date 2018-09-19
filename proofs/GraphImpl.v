@@ -18,7 +18,7 @@ Section GraphImpl.
 Definition node := Simple_sparse_ml.node_.
 Definition mark := int.
 
-Context `{ConcreteGraph node}.
+Context `{GraphModel node}.
 
 Implicit Types x y z : node.
 Implicit Types G : graph.

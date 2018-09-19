@@ -9,7 +9,7 @@ Require Import GraphModel GraphImpl GraphInv.
 
 Section Graph.
 
-Context `{CG: ConcreteGraph node}.
+Context `{GM: GraphModel node}.
 
 Definition Graph G L M E (r: loc): hprop :=
   Hexists I,

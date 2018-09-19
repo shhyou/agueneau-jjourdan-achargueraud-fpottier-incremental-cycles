@@ -22,7 +22,7 @@ Open Scope graph_scope.
 
 Section Forward_traversal.
 
-Context `{CG: ConcreteGraph node}.
+Context `{GM: GraphModel node}.
 
 Implicit Types x y z : node.
 Implicit Types G : graph.
