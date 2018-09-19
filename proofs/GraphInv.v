@@ -119,12 +119,6 @@ Proof.
   intros (? & ? & ?). splits~.
 Qed.
 
-Lemma rel_incl_add_edge : forall G x y,
-  rel_incl (has_edge G) (has_edge (G \+> (x, y))).
-Proof. unfolds~ rel_incl. Qed.
-
-Hint Resolve rel_incl_add_edge.
-
 Lemma coacc_edges_add_edge_incl : forall G z x y,
   coacc_edges G z \c coacc_edges (G \+> (x, y)) z.
 Proof.

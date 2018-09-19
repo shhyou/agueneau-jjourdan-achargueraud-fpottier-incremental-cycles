@@ -154,11 +154,57 @@ Lemma has_edge_add_edge_new : forall N (G : graph N) x y,
   has_edge (graph_add_edge G (x, y)) x y.
 Proof. introv ? ?. rewrite~ has_edge_add_edge. Qed.
 
+Lemma rel_incl_add_edge : forall N (G : graph N) x y,
+  rel_incl (has_edge G) (has_edge (graph_add_edge G (x, y))).
+Proof. unfolds~ rel_incl. applys~ has_edge_add_edge_old. Qed.
+
+Ltac auto_tilde ::= eauto with maths.
+
+Lemma add_edge_reachable : forall N (G : graph N) x y z,
+  x \in nodes G ->
+  y \in nodes G ->
+  rtclosure (has_edge (graph_add_edge G (x, y))) y z ->
+  rtclosure (has_edge G) y z.
+Proof.
+  introv Hx Hy H. sets_eq y_: y. rewrite EQy_ in H at 1. revert H EQy_.
+  induction 1 as [| y' x' z Hx'y'new Hx'y'old Hy'z ] using rtclosure_ind_r.
+  { intros ->. apply rtclosure_refl. }
+  { intros ->. rewrite~ has_edge_add_edge in Hy'z. destruct Hy'z as [?|[? ?]].
+    { applys~ rtclosure_r. }
+    { subst y' z. apply rtclosure_refl. } }
+Qed.
+
+Lemma tclosure_inv_l' : forall A (R: binary A) (x y: A),
+  tclosure R x y ->
+  exists z, R x z /\ rtclosure R z y.
+Proof.
+  introv H. forwards [?|[z [? ?]]]: tclosure_inv_l H.
+  { exists y; splits~. applys rtclosure_refl. }
+  { exists z. splits~. applys~ rtclosure_of_tclosure. }
+Qed.
+
 Lemma acyclic_add_edge : forall N (G : graph N) x y,
+  x \in nodes G ->
+  y \in nodes G ->
   acyclic G ->
   ~ rtclosure (has_edge G) y x ->
   acyclic (graph_add_edge G (x, y)).
-Admitted.
+Proof.
+  introv Hx Hy AG Hxy. intros z Hz.
+  sets G': (graph_add_edge G (x, y)).
+  assert (Ind: forall u, rtclosure (has_edge G) z u /\ tclosure (has_edge G') u z ->
+                         rtclosure (has_edge G) y x).
+  { intros u (Hu1 & Hu2).
+    induction Hu2 as [u' v' Huv' bar| v' u' w' Huv' bar Hind] using tclosure_ind_l.
+    - false. unfold G' in Huv'. rewrite~ has_edge_add_edge in Huv'. destruct Huv' as [?|[<- <-]].
+      + applys~ AG u'. applys~ tclosure_of_rtclosure_r v'.
+      + tauto.
+    - unfold G' in Huv'. rewrite~ has_edge_add_edge in Huv'. destruct Huv' as [?|[<- <-]].
+      { applys~ Hind. applys~ rtclosure_r. }
+      { applys~ (>> rtclosure_trans w'). applys~ (>>add_edge_reachable x y).
+        applys~ rtclosure_of_tclosure. } }
+  applys~ Hxy. applys~ Ind z. splits~. applys~ rtclosure_refl.
+Qed.
 
 (******************************************************************************)
 (* Hints *)
@@ -168,6 +214,7 @@ Create HintDb graph.
 Hint Resolve
      has_edge_in_nodes_l has_edge_in_nodes_r
      has_edge_add_edge_old has_edge_add_edge_new
+     rel_incl_add_edge
   : graph.
 
 Global Opaque nodes edges graph_add_node graph_add_edge.
