@@ -7,8 +7,14 @@ Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 
 Require Import GraphModel GraphImpl.
 
+Notation reachable := rtclosure.
+
+Section Paths.
+
+Context `{CG: ConcreteGraph node}.
+
 Implicit Types x y z : node.
-Implicit Types G : graph node.
+Implicit Types G : graph.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
@@ -26,10 +32,6 @@ Definition outgoing_level G L : binary node :=
   fun x y => has_edge G x y /\ L y = L x.
 
 Hint Unfold outgoing_level : rel_crush.
-
-(******************************************************************************)
-
-Notation reachable := rtclosure.
 
 (******************************************************************************)
 
@@ -118,7 +120,7 @@ Hint Resolve has_edge_of_mem_outgoing.
 Lemma mem_of_has_edge : forall G ys x y,
   to_set ys = out_edges G x -> has_edge G x y -> mem y ys.
 Proof.
-  introv H ?. rewrite <-out_edges_has_edge in *. rewrites~ <-H in *.
+  introv H E. rewrite <-out_edges_has_edge in E. rewrites~ <-H in *.
 Qed.
 
 Hint Resolve mem_of_has_edge.
@@ -232,4 +234,19 @@ Proof.
   intros. applys~ finite_inter.
 Qed.
 
+End Paths.
+
+Hint Unfold incoming_level outgoing_level : rel_crush.
+Hint Unfold src_marked marked : rel_crush.
+
+Hint Resolve incoming_level_of_mem_incoming_level.
+Hint Resolve has_edge_of_incoming_level.
+Hint Resolve has_edge_of_mem_outgoing.
+Hint Resolve mem_of_has_edge.
+Hint Resolve mkedges_suffix.
+Hint Resolve noduplicates_mkedges.
+Hint Resolve not_mem_mkedges.
+Hint Resolve mem_mkedges.
+Hint Resolve mem_to_set_incoming.
+Hint Resolve edges_at_level_finite.
 Hint Resolve coacc_edges_at_level_finite.

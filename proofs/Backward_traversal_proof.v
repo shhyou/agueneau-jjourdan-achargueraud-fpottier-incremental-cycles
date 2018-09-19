@@ -20,8 +20,12 @@ Require Traversal.
 Open Scope set_scope.
 Open Scope graph_scope.
 
+Section Backward_traversal.
+
+Context `{CG: ConcreteGraph node}.
+
 Implicit Types x y z : node.
-Implicit Types G : graph node.
+Implicit Types G : graph.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
@@ -338,5 +342,7 @@ Proof.
       { intros. applys~ exploit_reachable_incoming_level. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 Qed.
+
+End Backward_traversal.
 
 Hint Extern 1 (RegisterSpec backward_traversal) => Provide backward_traversal_spec.

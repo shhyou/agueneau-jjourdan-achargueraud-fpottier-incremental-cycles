@@ -13,6 +13,20 @@ Require Import Entry.
 
 Open Scope graph_scope.
 
+Section GraphImpl.
+
+Definition node := Simple_sparse_ml.node_.
+Definition mark := int.
+
+Context `{ConcreteGraph node}.
+
+Implicit Types x y z : node.
+Implicit Types G : graph.
+Implicit Types L : node -> int. (* levels *)
+Implicit Types M : node -> mark. (* marks *)
+Implicit Types I : node -> set node. (* incoming nodes *)
+Implicit Types E : map node entry.
+
 (******************************************************************************)
 
 (* Representation predicate for sets of entries, defined as a map from entries
@@ -25,19 +39,7 @@ Definition ESet : set entry -> loc -> hprop :=
    duplicates). *)
 
 Definition ESetL : set entry -> list entry -> hprop :=
-  fun S L => \[ S = to_set L /\ noduplicates L ].
-
-(******************************************************************************)
-
-Definition node := Simple_sparse_ml.node_.
-Definition mark := int.
-
-Implicit Types x y z : node.
-Implicit Types G : graph node.
-Implicit Types L : node -> int. (* levels *)
-Implicit Types M : node -> mark. (* marks *)
-Implicit Types I : node -> set node. (* incoming nodes *)
-Implicit Types E : map node entry.
+  fun S l => \[ S = to_set l /\ noduplicates l ].
 
 (******************************************************************************)
 
@@ -46,7 +48,7 @@ Implicit Types E : map node entry.
    domain (the nodes of the graph).
 *)
 
-Definition NodeData {A a} (R: A -> a -> hprop) (G: graph node) (default: A):
+Definition NodeData {A a} (R: A -> a -> hprop) (G: graph) (default: A):
   (entry -> A) -> ETbl_ml.t_ a -> hprop :=
   fun f tbl =>
     tbl ~> ETbl R (map_of f (nodes G)) \*
@@ -85,16 +87,12 @@ Proof.
   (* { intros. subst. specializes H n ___. math. } *)
 Admitted.
 
-Hint Extern 1 (RegisterSpec get_fresh_mark) => Provide get_fresh_mark_spec.
-
 (* TODO: generalize to an equivalence relation on nodes *)
 Lemma node_eq_spec : forall (x y: node),
   app node_eq [x y]
     PRE \[]
     POST \[= isTrue (x = y)].
 Proof. xcf_go~. Qed.
-
-Hint Extern 1 (RegisterSpec node_eq) => Provide node_eq_spec.
 
 (* TODO: generalize to an equivalence relation on marks *)
 Lemma mark_eq_spec : forall (m n: mark),
@@ -103,16 +101,12 @@ Lemma mark_eq_spec : forall (m n: mark),
     POST \[= isTrue (m = n)].
 Proof. xcf_go~. xpolymorphic_eq. Qed.
 
-Hint Extern 1 (RegisterSpec mark_eq) => Provide mark_eq_spec.
-
 Lemma get_mark_spec : forall g G L M I E (x: node),
   x \in nodes G ->
   app get_mark [g x]
     INV (g ~> GraphImpl G L M I E)
     POST \[= M x].
 Admitted.
-
-Hint Extern 1 (RegisterSpec get_mark) => Provide get_mark_spec.
 
 Lemma set_mark_spec : forall g G L M I E (x: node) (m: mark),
   x \in nodes G ->
@@ -121,16 +115,12 @@ Lemma set_mark_spec : forall g G L M I E (x: node) (m: mark),
     POST (fun (_:unit) => g ~> GraphImpl G L (fupdate M x m) I E).
 Admitted.
 
-Hint Extern 1 (RegisterSpec set_mark) => Provide set_mark_spec.
-
 Lemma get_level_spec : forall g G L M I E (x: node),
   x \in nodes G ->
   app get_level [g x]
     INV (g ~> GraphImpl G L M I E)
     POST \[= L x].
 Admitted.
-
-Hint Extern 1 (RegisterSpec get_level) => Provide get_level_spec.
 
 Lemma set_level_spec : forall g G L M I E (x: node) (l: int),
   x \in nodes G ->
@@ -139,8 +129,6 @@ Lemma set_level_spec : forall g G L M I E (x: node) (l: int),
     POST (fun (_:unit) => g ~> GraphImpl G (fupdate L x l) M I E).
 Admitted.
 
-Hint Extern 1 (RegisterSpec set_level) => Provide set_level_spec.
-
 Lemma incoming_spec : forall g G L M I E (x: node),
   x \in nodes G ->
   app Simple_sparse_ml.incoming [g x]
@@ -148,16 +136,12 @@ Lemma incoming_spec : forall g G L M I E (x: node),
     POST (fun (xs: list node) => \[ noduplicates xs /\ to_set xs = I x ]).
 Admitted.
 
-Hint Extern 1 (RegisterSpec incoming) => Provide incoming_spec.
-
 Lemma clear_incoming_spec : forall g G L M I E (x: node),
   x \in nodes G ->
   app clear_incoming [g x]
     PRE (g ~> GraphImpl G L M I E)
     POST (# g ~> GraphImpl G L M (fupdate I x \{}) E).
 Admitted.
-
-Hint Extern 1 (RegisterSpec clear_incoming) => Provide clear_incoming_spec.
 
 (* TODO: bag instance for fupdate? to benefit from notation *)
 Lemma add_incoming_spec : forall g G L M I E (x y: node),
@@ -168,8 +152,6 @@ Lemma add_incoming_spec : forall g G L M I E (x y: node),
     POST (# g ~> GraphImpl G L M (fupdate_add I x y) E).
 Admitted.
 
-Hint Extern 1 (RegisterSpec add_incoming) => Provide add_incoming_spec.
-
 Lemma set_incoming_singleton_spec : forall g G L M I E (x y: node),
   x \in nodes G ->
   y \in nodes G ->
@@ -177,9 +159,6 @@ Lemma set_incoming_singleton_spec : forall g G L M I E (x y: node),
     PRE (g ~> GraphImpl G L M I E)
     POST (# g ~> GraphImpl G L M (fupdate I x \{y}) E).
 Admitted.
-
-Hint Extern 1 (RegisterSpec set_incoming_singleton) =>
-  Provide set_incoming_singleton_spec.
 
 (* TODO: for this spec to be provable, we need to specify and exploit the value
    of L M and I outside of their domain, so that they match the default values
@@ -217,8 +196,6 @@ Proof.
   xapps. admit. (* TODO *)
 Qed.
 
-Hint Extern 1 (RegisterSpec outgoing) => Provide outgoing_spec.
-
 Lemma unsafe_add_edge_spec : forall g G L M I E (x y: node),
   x \in nodes G ->
   y \in nodes G ->
@@ -237,4 +214,25 @@ Lemma check_edge_spec : forall g G L M I E (x y: node),
     POST \[= isTrue (has_edge G x y) ].
 Admitted.
 
+End GraphImpl.
+
 Global Opaque GraphImpl.
+
+Hint Extern 1 (RegisterSpec get_fresh_mark) => Provide get_fresh_mark_spec.
+Hint Extern 1 (RegisterSpec node_eq) => Provide node_eq_spec.
+Hint Extern 1 (RegisterSpec mark_eq) => Provide mark_eq_spec.
+Hint Extern 1 (RegisterSpec get_mark) => Provide get_mark_spec.
+Hint Extern 1 (RegisterSpec set_mark) => Provide set_mark_spec.
+Hint Extern 1 (RegisterSpec get_level) => Provide get_level_spec.
+Hint Extern 1 (RegisterSpec set_level) => Provide set_level_spec.
+Hint Extern 1 (RegisterSpec incoming) => Provide incoming_spec.
+Hint Extern 1 (RegisterSpec clear_incoming) => Provide clear_incoming_spec.
+Hint Extern 1 (RegisterSpec add_incoming) => Provide add_incoming_spec.
+Hint Extern 1 (RegisterSpec set_incoming_singleton) =>
+  Provide set_incoming_singleton_spec.
+Hint Extern 1 (RegisterSpec node_of_entry) =>
+  Provide node_of_entry_spec.
+Hint Extern 1 (RegisterSpec outgoing) => Provide outgoing_spec.
+Hint Extern 1 (RegisterSpec unsafe_add_edge) =>
+  Provide unsafe_add_edge_spec.
+Hint Extern 1 (RegisterSpec check_edge) => Provide check_edge_spec.

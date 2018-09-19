@@ -33,6 +33,15 @@ Proof.
   unfold reverse. eauto using use_path_reverse.
 Qed.
 
+Lemma tclosure_inv_l' : forall A (R: binary A) (x y: A),
+  tclosure R x y ->
+  exists z, R x z /\ rtclosure R z y.
+Proof.
+  introv H. forwards [?|[z [? ?]]]: tclosure_inv_l H.
+  { exists y; splits~. applys rtclosure_refl. }
+  { exists z. splits~. applys~ rtclosure_of_tclosure. }
+Qed.
+
 (***)
 
 Create HintDb rel_crush.

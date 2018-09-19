@@ -20,8 +20,12 @@ Require Traversal.
 Open Scope set_scope.
 Open Scope graph_scope.
 
+Section Forward_traversal.
+
+Context `{CG: ConcreteGraph node}.
+
 Implicit Types x y z : node.
-Implicit Types G : graph node.
+Implicit Types G : graph.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
@@ -35,7 +39,7 @@ Definition edge_to_upd G L0 new_level :=
   fun x y => has_edge G x y /\ L0 x < new_level.
 
 Hint Unfold edge_to_upd : rel_crush.
-Hint Extern 1 (edge_to_upd _ _ _ _ _) => now unfolds~ edge_to_upd.
+Hint Extern 1 (edge_to_upd _ _ _ _ _) => now (unfold edge_to_upd; splits~).
 
 Definition incoming_partial G L (visited_edge: set (node * node)) I y :=
      I y \c incoming_level G L y
@@ -716,6 +720,11 @@ Proof.
     { applys~ Inv_entries_domain. }
     { applys~ Inv_entries_inj. } }
 Qed.
+
+End Forward_traversal.
+
+Hint Unfold edge_to_upd : rel_crush.
+Hint Extern 1 (edge_to_upd _ _ _ _ _) => now (unfold edge_to_upd; splits~).
 
 Hint Extern 1 (RegisterSpec forward_traversal) =>
   Provide forward_traversal_spec.

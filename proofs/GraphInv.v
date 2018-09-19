@@ -17,8 +17,12 @@ Ltac auto_tilde ::= eauto with maths graph.
 (******************************************************************************)
 (* Functional invariants *)
 
+Section GraphInv.
+
+Context `{CG: ConcreteGraph node}.
+
 Implicit Types x y z : node.
-Implicit Types G : graph node.
+Implicit Types G : graph.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
@@ -109,20 +113,24 @@ Proof.
     { forwards~: Inv_pseudotopo Hedge_xy.
       rewrite <-rtclosure_reverse in Hreachable_yz.
       forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
-    applys~ rtclosure_l y. unfolds~ incoming_level. }
+    applys~ rtclosure_l y. unfold incoming_level. splits~. }
 Qed.
 
 Lemma edges_at_level_add_edge_incl : forall G L l x y,
+  x \in nodes G ->
+  y \in nodes G ->
   edges_at_level G L l \c edges_at_level (G \+> (x, y)) L l.
 Proof.
-  introv. unfold edges_at_level. rew_set. intros [u v]. rew_set.
+  introv Hx Hy. unfold edges_at_level. rew_set. intros [u v]. rew_set.
   intros (? & ? & ?). splits~.
 Qed.
 
 Lemma coacc_edges_add_edge_incl : forall G z x y,
+  x \in nodes G ->
+  y \in nodes G ->
   coacc_edges G z \c coacc_edges (G \+> (x, y)) z.
 Proof.
-  introv. rew_set. intros [u v]. unfold coacc_edges. rew_set.
+  introv Hx Hy. rew_set. intros [u v]. unfold coacc_edges. rew_set.
   intros (Huv & HR). splits~. applys~ covariant_rtclosure.
 Qed.
 
@@ -149,10 +157,12 @@ Proof.
 Qed.
 
 Lemma enough_edges_below_add_edge1 : forall G L x y z,
+  x \in nodes G ->
+  y \in nodes G ->
   enough_edges_below G L z ->
   enough_edges_below (G \+> (y, x)) L z.
 Proof.
-  introv H. intros Hz. specializes H Hz.
+  introv Hx Hy H. intros Hz. specializes H Hz.
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); auto.
   apply~ card_le_of_incl'.
   unfold coacc_edges_at_level.
@@ -219,6 +229,7 @@ Proof.
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite~ has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
     unpack; substs~. }
+  { intros z Hz. rewrite nodes_add_edge in Hz. applys~ HInv. }
   { (* blerg *)
     assert (HEQ: forall (X Y: node -> set node), (forall x y, X x y <-> Y x y) -> X = Y).
     { introv HH. apply LibEqual.fun_ext_1. intro. rew_set. apply HH. }
@@ -236,4 +247,10 @@ Proof.
        split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
    { apply HEQ. intros x' y'. unfold incoming_level. rewrite~ has_edge_add_edge.
      split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
+  { rewrite nodes_add_edge. applys~ HInv. }
 Qed.
+
+End GraphInv.
+
+Hint Resolve Inv_Inv0.
+Hint Resolve enough_edges_below_add_edge1.

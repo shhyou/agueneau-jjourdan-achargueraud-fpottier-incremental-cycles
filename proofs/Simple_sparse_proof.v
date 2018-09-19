@@ -20,8 +20,12 @@ Require Import Forward_traversal_proof.
 Open Scope set_scope.
 Open Scope graph_scope.
 
+Section Simple_sparse.
+
+Context `{CG: ConcreteGraph node}.
+
 Implicit Types x y z : node.
-Implicit Types G : graph node.
+Implicit Types G : @graph node _.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
@@ -189,7 +193,7 @@ Proof.
   xopen g. xpull;=> I HInv. xapps_spec~ check_edge_spec. xclose~ g.
   xif. xret.
   (* The edge is already in the graph *)
-  { rewrite~ add_edge_redundant. hsimpl~. }
+  { rewrite add_edge_redundant; autos~. hsimpl~. }
   xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
     xpull;=> Hpath. xif. xrets~. }
@@ -198,3 +202,5 @@ Proof.
     xapp_spec~ unsafe_add_edge_spec. xclose~ g.
     applys~ Inv_add_edge. xrets~. }
 Qed.
+
+End Simple_sparse.
