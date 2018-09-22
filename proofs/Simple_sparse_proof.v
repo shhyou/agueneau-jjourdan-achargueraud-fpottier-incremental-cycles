@@ -25,7 +25,7 @@ Section Simple_sparse.
 Context `{GM: GraphModel node}.
 
 Implicit Types x y z : node.
-Implicit Types G : @graph node _.
+Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)

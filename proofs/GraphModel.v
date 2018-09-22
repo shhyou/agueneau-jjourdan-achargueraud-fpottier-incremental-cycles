@@ -43,46 +43,48 @@ Class GraphModel (node: Type) := MkGraphModel {
     g1 = g2;
 }.
 
+Arguments graph node {GraphModel}.
+
 Section Graph.
-Context `{GraphModel}.
+Context {node} `{GraphModel node}.
 
 (** Derived definition for working with graphs *)
 
-Definition out_edges (G : graph) i :=
+Definition out_edges (G : graph node) i :=
   set_st (fun j => (i,j) \in edges G).
 
-Definition has_edge (G : graph) x y :=
+Definition has_edge (G : graph node) x y :=
   (x,y) \in edges G.
 
 (********************************************************************)
 
-Definition acyclic (G : graph) :=
+Definition acyclic (G : graph node) :=
   forall x, tclosure (has_edge G) x x -> False.
 
 (********************************************************************)
 (* ** Basic well-formedness facts on graphs *)
 
-Lemma out_edges_has_edge : forall (G : graph) i j,
+Lemma out_edges_has_edge : forall (G : graph node) i j,
   j \in out_edges G i <-> has_edge G i j.
 Proof using.
   intros. unfold has_edge, out_edges. rewrite~ in_set_st_eq.
 Qed.
 
-Lemma has_edge_nodes : forall (G : graph) x y,
+Lemma has_edge_nodes : forall (G : graph node) x y,
   has_edge G x y -> x \in nodes G /\ y \in nodes G.
 Proof using.
   =>> M. rewrite <- out_edges_has_edge in M. applys* edges_in_nodes.
 Qed.
 
-Lemma has_edge_in_nodes_l : forall (G : graph) x y,
+Lemma has_edge_in_nodes_l : forall (G : graph node) x y,
   has_edge G x y -> x \in nodes G. (* trivial *)
 Proof using. intros. forwards*: has_edge_nodes. Qed.
 
-Lemma has_edge_in_nodes_r : forall (G : graph) x y,
+Lemma has_edge_in_nodes_r : forall (G : graph node) x y,
   has_edge G x y -> y \in nodes G. (* trivial *)
 Proof using. intros. forwards*: has_edge_nodes. Qed.
 
-Lemma has_edge_add_edge : forall (G: graph) x y x' y',
+Lemma has_edge_add_edge : forall (G: graph node) x y x' y',
   x \in nodes G ->
   y \in nodes G ->
   has_edge (graph_add_edge G (x, y)) x' y' = (has_edge G x' y' \/ (x = x' /\ y = y')).
@@ -102,7 +104,7 @@ Qed.
 (*   destruct HN, HE. f_equal; apply proof_irrelevance. *)
 (* Qed. *)
 
-Lemma add_edge_redundant : forall (G: graph) x y,
+Lemma add_edge_redundant : forall (G: graph node) x y,
   x \in nodes G ->
   y \in nodes G ->
   has_edge G x y ->
@@ -114,7 +116,7 @@ Proof.
   splits~. invp; substs~.
 Qed.
 
-Lemma has_edge_add_edge_old : forall (G : graph) x y x' y',
+Lemma has_edge_add_edge_old : forall (G : graph node) x y x' y',
   x \in nodes G ->
   y \in nodes G ->
   has_edge G x' y' ->
@@ -124,13 +126,13 @@ Proof.
   rew_set. tauto.
 Qed.
 
-Lemma has_edge_add_edge_new : forall (G : graph) x y,
+Lemma has_edge_add_edge_new : forall (G : graph node) x y,
   x \in nodes G ->
   y \in nodes G ->
   has_edge (graph_add_edge G (x, y)) x y.
 Proof. introv ? ?. rewrite~ has_edge_add_edge. Qed.
 
-Lemma rel_incl_add_edge : forall (G : graph) x y,
+Lemma rel_incl_add_edge : forall (G : graph node) x y,
   x \in nodes G ->
   y \in nodes G ->
   rel_incl (has_edge G) (has_edge (graph_add_edge G (x, y))).
@@ -138,7 +140,7 @@ Proof. unfolds~ rel_incl. applys~ has_edge_add_edge_old. Qed.
 
 Ltac auto_tilde ::= eauto with maths.
 
-Lemma add_edge_reachable : forall (G : graph) x y z,
+Lemma add_edge_reachable : forall (G : graph node) x y z,
   x \in nodes G ->
   y \in nodes G ->
   rtclosure (has_edge (graph_add_edge G (x, y))) y z ->
@@ -152,7 +154,7 @@ Proof.
     { subst y' z. apply rtclosure_refl. } }
 Qed.
 
-Lemma acyclic_add_edge : forall (G : graph) x y,
+Lemma acyclic_add_edge : forall (G : graph node) x y,
   x \in nodes G ->
   y \in nodes G ->
   acyclic G ->
@@ -164,7 +166,7 @@ Proof.
   assert (Ind: forall u, rtclosure (has_edge G) z u /\ tclosure (has_edge G') u z ->
                          rtclosure (has_edge G) y x).
   { intros u (Hu1 & Hu2).
-    induction Hu2 as [u' v' Huv' bar | v' u' w' Huv' bar Hind] using tclosure_ind_l.
+    induction Hu2 as [u' v' Huv' | v' u' w' Huv' ? Hind] using tclosure_ind_l.
     - false. unfold G' in Huv'. rewrite~ has_edge_add_edge in Huv'. destruct Huv' as [?|[<- <-]].
       + applys~ AG u'. applys~ tclosure_of_rtclosure_r v'.
       + tauto.

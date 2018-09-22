@@ -16,10 +16,10 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 Section Traversal.
 
-Context (node: Type) `{GM: GraphModel node}.
+Context {node} `{GM: GraphModel node}.
 
 Record Inv
-       (G: graph) (edge: node -> node -> Prop)
+       (G: graph node) (edge: node -> node -> Prop)
        (source: node) (target: set node)
        (visited: set node) (visited_edges: set (node * node))
        (stack: list node) (processing: list (node * node))
@@ -63,7 +63,7 @@ Record Inv
 (******************************************************************************)
 
 Lemma Inv_visited_is_node :
-  forall (G: graph) edge source target visited visited_edges stack processing x,
+  forall (G: graph node) edge source target visited visited_edges stack processing x,
   Inv G edge source target visited visited_edges stack processing ->
   x \in visited ->
   x \in nodes G.
@@ -73,7 +73,7 @@ Proof.
 Qed.
 
 Lemma Inv_in_stack_visited :
-  forall (G: graph) edge source target visited visited_edges stack processing x,
+  forall (G: graph node) edge source target visited visited_edges stack processing x,
   Inv G edge source target visited visited_edges stack processing ->
   mem x stack ->
   x \in visited.
@@ -85,7 +85,7 @@ Qed.
 Hint Resolve Inv_in_stack_visited.
 
 Lemma Inv_in_processing_source_visited :
-  forall (G: graph) edge source target visited visited_edges stack processing x y,
+  forall (G: graph node) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   x \in visited.
@@ -97,7 +97,7 @@ Qed.
 Hint Resolve Inv_in_processing_source_visited.
 
 Lemma Inv_in_processing_is_edge :
-  forall (G: graph) edge source target visited visited_edges stack processing x y,
+  forall (G: graph node) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   edge x y.
@@ -107,7 +107,7 @@ Proof.
 Qed.
 
 Lemma Inv_visited_in_processing_notin_stack :
-  forall (G: graph) edge source target visited visited_edges stack processing x y,
+  forall (G: graph node) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   x \in visited ->
   mem (x, y) processing ->
@@ -120,7 +120,7 @@ Qed.
 Hint Resolve Inv_visited_in_processing_notin_stack.
 
 Lemma Inv_visited_in_processing_notin_visited_edges :
-  forall (G: graph) edge source target visited visited_edges stack processing x y,
+  forall (G: graph node) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   (x, y) \notin visited_edges.
@@ -132,7 +132,7 @@ Qed.
 Hint Resolve Inv_visited_in_processing_notin_visited_edges.
 
 Lemma Inv_stack_pop :
-  forall (G: graph) edge source target visited visited_edges stack x ys,
+  forall (G: graph node) edge source target visited visited_edges stack x ys,
   to_set ys = edge x -> (* XX *)
   noduplicates ys ->
   Inv G edge source target visited visited_edges (x :: stack) nil ->
@@ -156,7 +156,7 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_stop_low :
-  forall (G: graph) (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall (G: graph node) (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   (y \notin visited -> forall y',
       edge y y' ->

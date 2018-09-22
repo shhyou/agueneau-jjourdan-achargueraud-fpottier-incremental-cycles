@@ -21,7 +21,7 @@ Definition mark := int.
 Context `{GraphModel node}.
 
 Implicit Types x y z : node.
-Implicit Types G : graph.
+Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
@@ -48,7 +48,7 @@ Definition ESetL : set entry -> list entry -> hprop :=
    domain (the nodes of the graph).
 *)
 
-Definition NodeData {A a} (R: A -> a -> hprop) (G: graph) (default: A):
+Definition NodeData {A a} (R: A -> a -> hprop) (G: graph node) (default: A):
   (entry -> A) -> ETbl_ml.t_ a -> hprop :=
   fun f tbl =>
     tbl ~> ETbl R (map_of f (nodes G)) \*
