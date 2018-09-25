@@ -270,6 +270,57 @@ Proof.
   intros. forwards~: card_le_of_incl; eauto. math.
 Qed.
 
+Definition prod {A B} (a : set A) (b : set B) : set (A * B) :=
+  fun '(u, v) => a u /\ b v.
+
+Lemma in_prod_eq : forall A B (a : set A) (b : set B) u v,
+  (u, v) \in prod a b = (u \in a /\ v \in b).
+Proof. now unfold prod. Qed.
+
+Lemma finite_prod : forall A B (a : set A) (b : set B),
+  finite a -> finite b -> finite (prod a b).
+Proof.
+  introv [La Ha] [Lb Hb]. exists (List.list_prod La Lb).
+  intros [u v] [Hu Hv]. specialize (Ha u Hu). specialize (Hb v Hv).
+  induction Ha as [La|u0 La Ha IH].
+  - simpl. generalize (List.list_prod La Lb). now induction Hb; simpl; auto.
+  - revert IH. simpl. generalize (List.list_prod La Lb).
+    clear Hb. now induction Lb; simpl; auto.
+Qed.
+
+Lemma card_prod : forall A B (a : set A) (b : set B),
+  finite a -> finite b ->
+  card (prod a b) = (card a * card b)%nat.
+Proof.
+  assert (Hin : forall T l (x : T), LibList.mem x l <-> List.In x l).
+  { intros T l x. induction l as [|x' l IH]. now split; inversion 1.
+    simpl. rewrite <-IH. rewrite LibList.mem_cons_eq. clear. now intuition. }
+  assert (Happ : forall T (l1 l2 : list T), app l1 l2 = LibList.app l1 l2).
+  { induction l1 as [|x l1 IH]. auto. intros l2. simpl. now rewrite IH. }
+  assert (Hlen : forall T (l : list T), length l = LibList.length l).
+  { induction l as [|x l IH]; [now auto|]. simpl. now rewrite IH. }
+  introv Hfa Hfb.
+  rewrite (card_eq_length_to_list Hfa), (card_eq_length_to_list Hfb).
+  rewrite (list_repr_inv_card (L:=List.list_prod (to_list a) (to_list b))).
+  { now rewrite <-!Hlen, List.prod_length. }
+  split.
+  - generalize (noduplicates_of_list_repr (list_repr_to_list_of_finite Hfb)).
+    generalize (noduplicates_of_list_repr (list_repr_to_list_of_finite Hfa)).
+    generalize (to_list a), (to_list b). clear -Hin Happ Hlen.
+    intros a b Ha Hb. induction Ha as [|u a Hnotmem Ha IH]; [now constructor|simpl].
+    rewrite Happ. apply LibList.noduplicates_app; [|now auto|].
+    { clear -Hb. induction Hb as [|? b Hmem _ IH]; constructor; auto.
+      contradict Hmem. clear -Hmem.
+      now induction b; inversion Hmem; subst; constructor; auto. }
+    intros [u' v'] Hu'v'1%Hin [Hu'v'2 _]%Hin%List.in_prod_iff.
+    rewrite List.in_map_iff in Hu'v'1. destruct Hu'v'1 as (v & [= <- <-] & _).
+    apply Hnotmem, Hin, Hu'v'2.
+  - intros [u v]. rewrite Hin, List.in_prod_iff, <-!Hin.
+    destruct (list_repr_to_list_of_finite Hfa) as [_ ->].
+    destruct (list_repr_to_list_of_finite Hfb) as [_ ->].
+    unfold prod. now auto.
+Qed.
+
 Definition fupdate_add A B (f: A -> set B) a b :=
   fupdate f a (f a \u \{b}).
 

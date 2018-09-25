@@ -1,7 +1,10 @@
 Set Implicit Arguments.
 
+From Coq Require Import Reals.
+From Coq.micromega Require Import Lra.
+
 From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics
-                        LibEpsilon.
+                        LibEpsilon LibWf.
 Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
@@ -248,6 +251,126 @@ Proof.
    { apply HEQ. intros x' y'. unfold incoming_level. rewrite~ has_edge_add_edge.
      split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
   { rewrite nodes_add_edge. applys~ HInv. }
+Qed.
+
+Lemma Inv_card_edge_lower_bound_rec :
+  forall G L I E k,
+  Inv G L I E ->
+  (exists x, L x = k) ->
+  ((IZR k-1)² / 2 <=
+   IZR (card (set_st (fun '(x, y) => has_edge G x y /\ L x < k /\ L y < k)%Z)))%R.
+Proof.
+  introv INV. induction_wf IH: (downto 1) k. introv [x <-].
+  forwards~ [HLx%Z.lt_gt|<-]%Zle_lt_or_eq : Inv_levels x; cycle 1.
+  { apply (Rle_trans _ 0%R). unfold Rsqr. lra. apply IZR_le. math. }
+  forwards~ Hcard : Inv_edges_below x HLx.
+  forwards IH' : IH (L x - 1); [math| |].
+  { assert (exists e, e \in coacc_edges_at_level G L (L x - 1) x)
+      as [[a b] [[?[??]]?]]; [|now eauto].
+    apply exists_of_not_forall. contradict Hcard.
+    rewrite (is_empty_prove (coacc_edges_at_level _ _ _ _)), card_empty;
+      [math|auto]. }
+  forwards Hcard' : Rplus_le_compat.
+  { apply IZR_le, Hcard. } { apply IH'. }
+  rewrite <-plus_IZR, <-plus_nat_eq_plus_int, <-card_disjoint_union in Hcard'; cycle 1.
+  { auto. }
+  { eapply finite_incl, (finite_graph_edges G). apply incl_prove.
+    intros [u v]. rewrite in_set_st_eq. tauto. }
+  { apply disjoint_prove. intros [u v] [[_ [? _]] _]. rewrite in_set_st_eq. math. }
+  eapply Rle_trans; [|eapply Rle_trans; [apply Hcard'|]].
+  { rewrite minus_IZR. unfold Rsqr. lra. }
+  apply IZR_le, card_le_of_incl'.
+  { eapply finite_incl, (finite_graph_edges G). apply incl_prove.
+    intros [u v]. rewrite in_set_st_eq. tauto. }
+  apply incl_prove. intros [u v].
+  unfold coacc_edges_at_level, edges_at_level, coacc_edges.
+  rewrite set_in_union_eq, set_in_inter_eq, !in_set_st_eq. now intuition math.
+Qed.
+
+Lemma Inv_card_edge_lower_bound :
+  forall G L I E k,
+  Inv G L I E ->
+  (exists x, L x = k) ->
+  ((IZR k-1)² / 2 <= IZR (card (edges G)))%R.
+Proof.
+  introv INV Hk. eapply Rle_trans. eapply Inv_card_edge_lower_bound_rec; now eauto.
+  apply IZR_le, card_le_of_incl'; [now apply finite_graph_edges|].
+  apply incl_prove. intros [u v]. rewrite in_set_st_eq. intuition.
+Qed.
+
+Lemma Inv_card_nodes_lower_bound_rec :
+  forall G L I E k,
+  Inv G L I E ->
+  (exists x, L x = k) ->
+  (2/3 * (IZR k-1) * sqrt (IZR k-1) <=
+     IZR (card (set_st (fun x => x \in nodes G /\ L x < k)%Z)))%R.
+Proof.
+  introv INV. induction_wf IH: (downto 1) k. introv [x <-].
+  forwards~ [HLx%Z.lt_gt|HLx]%Zle_lt_or_eq : Inv_levels x; cycle 1.
+  { rewrite <- HLx. ring_simplify. apply IZR_le. math. }
+  forwards~ Hcard_edges : Inv_edges_below x HLx.
+  forwards IH' : IH (L x - 1); [math| |].
+  { assert (exists e, e \in coacc_edges_at_level G L (L x - 1) x)
+      as [[a b] [[?[??]]?]]; [|now eauto].
+    apply exists_of_not_forall. contradict Hcard_edges.
+    rewrite (is_empty_prove (coacc_edges_at_level _ _ _ _)), card_empty;
+      [math|auto]. }
+  assert (HcardLx : (sqrt (IZR (L x) - 1) <=
+            IZR (card (set_st (fun y => y \in nodes G /\ L y = L x - 1)%Z)))%R).
+  { apply Rsqr_incr_0_var; [|apply IZR_le; math].
+    rewrite <-minus_IZR, Rsqr_sqrt; [|apply IZR_le; math].
+    unfold Rsqr. rewrite <-mult_IZR. apply IZR_le.
+    etransitivity; [now apply Hcard_edges|].
+    assert (LibSet.finite (set_st (fun y : node => y \in nodes G /\ L y = (L x - 1)%I))).
+    { eapply finite_incl, (finite_graph G). apply incl_prove.
+      intros u. rewrite in_set_st_eq. tauto. }
+    rewrite <-Nat2Z.inj_mul, <-card_prod; [|now auto..].
+    apply inj_le, card_le_of_incl. now auto using finite_prod.
+    apply incl_prove. intros [u v]. unfold coacc_edges_at_level, edges_at_level.
+    rewrite in_inter_eq, in_prod_eq, !in_set_st_eq. intros [(Huv & -> & ->) _].
+    eauto 10 using has_edge_in_nodes_l, has_edge_in_nodes_r. }
+  forwards Hcard' : Rplus_le_compat.
+  { apply HcardLx. } { apply IH'. }
+  rewrite <-plus_IZR, <-plus_nat_eq_plus_int, <-card_disjoint_union in Hcard'; cycle 1.
+  { eapply finite_incl, (finite_graph G). apply incl_prove.
+    intros u. rewrite in_set_st_eq. tauto. }
+  { eapply finite_incl, (finite_graph G). apply incl_prove.
+    intros u. rewrite in_set_st_eq. tauto. }
+  { apply disjoint_prove. intros u. rewrite !in_set_st_eq. math. }
+  eapply Rle_trans; [|eapply Rle_trans; [apply Hcard'|]]; cycle 1.
+  { apply IZR_le, card_le_of_incl'.
+    - eapply finite_incl, (finite_graph G). apply incl_prove.
+      intros u. rewrite in_set_st_eq. tauto.
+    - apply incl_prove. intros u. rewrite in_union_eq, !in_set_st_eq.
+      clear. now intuition math. }
+  clear -HLx. rewrite minus_IZR. apply Zgt_lt, Zlt_le_succ, IZR_le in HLx. simpl in HLx.
+  replace (IZR (L x) - 1 - 1)%R with (IZR (L x) - 2)%R by lra.
+  assert (2 * (IZR (L x) - 2) * (sqrt (IZR (L x) - 1) - sqrt (IZR (L x) - 2)) <=
+          sqrt (IZR (L x) - 1))%R; [|lra].
+  assert (0 < sqrt (IZR (L x) - 1) + sqrt (IZR (L x) - 2))%R as Hdemompos.
+  { rewrite <-(Rplus_0_r 0). apply Rplus_lt_le_compat, sqrt_pos.
+    apply sqrt_lt_R0. lra. }
+  replace (sqrt (IZR (L x) - 1) - sqrt (IZR (L x) - 2))%R
+    with (/(sqrt (IZR (L x) - 1) + sqrt (IZR (L x) - 2)))%R; cycle 1.
+  { eapply Rmult_eq_reg_r; [rewrite Rinv_l; [|lra]|lra].
+    rewrite Rsqr_minus_plus, !Rsqr_sqrt; lra. }
+  eapply Rmult_le_reg_r; [apply Hdemompos|]. rewrite Rmult_assoc, Rinv_l; [|lra].
+  rewrite Rmult_plus_distr_l, sqrt_def; [|lra].
+  eapply Rle_trans, Rplus_le_compat_l, Rmult_le_compat_r, sqrt_le_1_alt.
+  - rewrite sqrt_def; lra.
+  - apply sqrt_pos.
+  - lra.
+Qed.
+
+Lemma Inv_card_nodes_lower_bound :
+  forall G L I E k,
+  Inv G L I E ->
+  (exists x, L x = k) ->
+  (2/3 * (IZR k-1) * sqrt (IZR k-1) <= IZR (card (nodes G)))%R.
+Proof.
+  introv INV Hk. eapply Rle_trans. eapply Inv_card_nodes_lower_bound_rec; now eauto.
+  apply IZR_le, card_le_of_incl'; [now apply finite_graph|].
+  apply incl_prove. intros u. rewrite in_set_st_eq. intuition.
 Qed.
 
 End GraphInv.
