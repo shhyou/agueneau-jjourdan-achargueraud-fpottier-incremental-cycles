@@ -253,7 +253,7 @@ Proof.
   { rewrite nodes_add_edge. applys~ HInv. }
 Qed.
 
-Lemma Inv_card_edge_lower_bound_rec :
+Lemma Inv_card_edges_lower_bound_rec :
   forall G L I E k,
   Inv G L I E ->
   (exists x, L x = k) ->
@@ -287,19 +287,30 @@ Proof.
   rewrite set_in_union_eq, set_in_inter_eq, !in_set_st_eq. now intuition math.
 Qed.
 
-Lemma Inv_card_edge_lower_bound :
-  forall G L I E k,
+Lemma Inv_card_edges_lower_bound : forall G L I E k,
   Inv G L I E ->
   (exists x, L x = k) ->
   ((IZR k-1)² / 2 <= IZR (card (edges G)))%R.
 Proof.
-  introv INV Hk. eapply Rle_trans. eapply Inv_card_edge_lower_bound_rec; now eauto.
+  introv INV Hk. eapply Rle_trans. eapply Inv_card_edges_lower_bound_rec; now eauto.
   apply IZR_le, card_le_of_incl'; [now apply finite_graph_edges|].
   apply incl_prove. intros [u v]. rewrite in_set_st_eq. intuition.
 Qed.
 
-Lemma Inv_card_nodes_lower_bound_rec :
-  forall G L I E k,
+Lemma Inv_level_upper_bound_edges : forall G L I E k,
+  Inv G L I E ->
+  (exists x, L x = k) ->
+  k <= Z.sqrt_up (2 * card (edges G)) + 1.
+Proof.
+  introv INV Hk. apply Z.le_sub_le_add_r, Z.square_le_simpl_nonneg.
+  { apply Z.sqrt_up_nonneg. }
+  etransitivity; [|now apply Z.sqrt_sqrt_up_spec; math].
+  apply le_IZR. rewrite !mult_IZR, minus_IZR.
+  forwards Hle : Inv_card_edges_lower_bound G L I E k; [now auto..|].
+  unfold Rsqr in Hle. lra.
+Qed.
+
+Lemma Inv_card_nodes_lower_bound_rec : forall G L I E k,
   Inv G L I E ->
   (exists x, L x = k) ->
   (2/3 * (IZR k-1) * sqrt (IZR k-1) <=
@@ -362,8 +373,7 @@ Proof.
   - lra.
 Qed.
 
-Lemma Inv_card_nodes_lower_bound :
-  forall G L I E k,
+Lemma Inv_card_nodes_lower_bound : forall G L I E k,
   Inv G L I E ->
   (exists x, L x = k) ->
   (2/3 * (IZR k-1) * sqrt (IZR k-1) <= IZR (card (nodes G)))%R.
@@ -371,6 +381,73 @@ Proof.
   introv INV Hk. eapply Rle_trans. eapply Inv_card_nodes_lower_bound_rec; now eauto.
   apply IZR_le, card_le_of_incl'; [now apply finite_graph|].
   apply incl_prove. intros u. rewrite in_set_st_eq. intuition.
+Qed.
+
+(* Coq's Rpower function is undefined when its parameter is 0. *)
+Definition power_two_third (x : R) : R :=
+  if Rle_dec x 0 then 0 else Rpower x (2/3).
+
+Lemma Inv_level_upper_bound_nodes : forall G L I E k,
+  Inv G L I E ->
+  (exists x, L x = k) ->
+  k <= Int_part (power_two_third (3/2 * IZR (card (nodes G)))) + 1.
+Proof.
+  introv INV Hk.
+  assert (IZR k <= power_two_third (3 / 2 * IZR (card (nodes G))) + 1)%R
+    as Hbound; cycle 1.
+  { eapply Zlt_succ_le, lt_IZR, Rle_lt_trans.
+    - apply Hbound.
+    - rewrite succ_IZR, plus_IZR.
+      match goal with
+      | |- context [Int_part ?X] => destruct (base_Int_part X) as [_ ?]; lra
+      end. }
+  forwards Hbound : Inv_card_nodes_lower_bound G L I E k; [now auto..|].
+  assert (1 <= IZR k)%R as Hk1.
+  { apply IZR_le. destruct Hk as [x <-]. eauto using Inv_levels. }
+  unfold power_two_third. destruct Rle_dec as [?|?%Rnot_le_lt].
+  - assert ((IZR k - 1) <= 0 \/ sqrt (IZR k - 1) <= 0)%R as [?|Hbound'] by nra; [lra|].
+    apply Rsqr_incr_1 in Hbound'; [|apply sqrt_pos|lra].
+    rewrite Rsqr_0, Rsqr_sqrt in Hbound'; lra.
+  - destruct (Rlt_dec 1 (IZR k)); cycle 1.
+    { unfold Rpower.
+      match goal with | |- context [exp ?X] => forwards : exp_pos X end; lra. }
+    replace (IZR k) with (IZR k - 1 + 1)%R by lra. apply Rplus_le_compat_r.
+    rewrite <-(Rpower_1 (IZR k - 1)); [|lra].
+    replace 1%R with ((1+/2) * (2/3))%R at 2 by lra.
+    rewrite <-Rpower_mult. apply Rle_Rpower_l; [lra|]. split; [apply exp_pos|].
+    rewrite Rpower_plus, Rpower_1, Rpower_sqrt; lra.
+Qed.
+
+Definition potential_max G : Z :=
+  card (edges G) *
+  (Zmin (Z.sqrt_up (2 * card (edges G)))
+        (Int_part (power_two_third (3/2 * IZR (card (nodes G))))) + 1).
+
+Definition anti_potential G L : Z :=
+  fold (LibMonoid.monoid_make Zplus 0) (fun '(u, v) => L u) (edges G).
+
+Definition potential G L : Z :=
+  potential_max G - anti_potential G L.
+
+Lemma Inv_potential_pos : forall G L I E,
+  Inv G L I E ->
+  0 <= potential G L.
+Proof.
+  intros. unfold potential, anti_potential, potential_max.
+  rewrite fold_eq_fold_to_list, card_eq_length_to_list at 1;
+    [|apply finite_graph_edges].
+  apply Zle_minus_le_0.
+  assert (Hlst : forall u v, LibList.mem (u, v) (to_list (edges G)) -> u \in nodes G).
+  { intros u v.
+    forwards [_ He] : list_repr_to_list_of_finite (edges G);
+      [now apply finite_graph_edges|].
+    now intros [? _]%He%edges_in_nodes. }
+  revert Hlst. induction (to_list (edges G)) as [|[u v] lst IH].
+  - intros _. rewrite LibList.fold_nil, LibList.length_nil. simpl. math.
+  - intros Hlst. rewrite LibList.fold_cons, LibList.length_cons. simpl.
+    rewrite Z_of_nat_S, Z.mul_succ_l, Z.add_comm. apply Zplus_le_compat; [now eauto|].
+    rewrite <-Z.add_min_distr_r.
+    eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_nodes.
 Qed.
 
 End GraphInv.
