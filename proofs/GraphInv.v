@@ -354,7 +354,7 @@ Proof.
       intros u. rewrite in_set_st_eq. tauto.
     - apply incl_prove. intros u. rewrite in_union_eq, !in_set_st_eq.
       clear. now intuition math. }
-  clear -HLx. rewrite minus_IZR. apply Zgt_lt, Zlt_le_succ, IZR_le in HLx. simpl in HLx.
+  clear -HLx. rewrite minus_IZR. apply Z.gt_lt, Zlt_le_succ, IZR_le in HLx. simpl in HLx.
   replace (IZR (L x) - 1 - 1)%R with (IZR (L x) - 2)%R by lra.
   assert (2 * (IZR (L x) - 2) * (sqrt (IZR (L x) - 1) - sqrt (IZR (L x) - 2)) <=
           sqrt (IZR (L x) - 1))%R; [|lra].
@@ -419,7 +419,7 @@ Proof.
 Qed.
 
 Definition level_upper_bound G : Z :=
-  Zmin (Z.sqrt_up (2 * card (edges G)))
+  Z.min (Z.sqrt_up (2 * card (edges G)))
        (Int_part (power_two_third (3/2 * IZR (card (nodes G))))) + 1.
 
 Lemma Inv_level_upper_bound : forall G L I E k,
