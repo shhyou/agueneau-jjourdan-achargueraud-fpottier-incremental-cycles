@@ -418,10 +418,21 @@ Proof.
     rewrite Rpower_plus, Rpower_1, Rpower_sqrt; lra.
 Qed.
 
+Definition level_upper_bound G : Z :=
+  Zmin (Z.sqrt_up (2 * card (edges G)))
+       (Int_part (power_two_third (3/2 * IZR (card (nodes G))))) + 1.
+
+Lemma Inv_level_upper_bound : forall G L I E k,
+  Inv G L I E ->
+  (exists x, L x = k) ->
+  k <= level_upper_bound G.
+Proof.
+  introv ??. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
+  eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_nodes.
+Qed.
+
 Definition potential_max G : Z :=
-  card (edges G) *
-  (Zmin (Z.sqrt_up (2 * card (edges G)))
-        (Int_part (power_two_third (3/2 * IZR (card (nodes G))))) + 1).
+  card (edges G) * level_upper_bound G.
 
 Definition anti_potential G L : Z :=
   fold (LibMonoid.monoid_make Zplus 0) (fun '(u, v) => L u) (edges G).
@@ -445,9 +456,8 @@ Proof.
   revert Hlst. induction (to_list (edges G)) as [|[u v] lst IH].
   - intros _. rewrite LibList.fold_nil, LibList.length_nil. simpl. math.
   - intros Hlst. rewrite LibList.fold_cons, LibList.length_cons. simpl.
-    rewrite Z_of_nat_S, Z.mul_succ_l, Z.add_comm. apply Zplus_le_compat; [now eauto|].
-    rewrite <-Z.add_min_distr_r.
-    eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_nodes.
+    rewrite Z_of_nat_S, Z.mul_succ_l, Z.add_comm.
+    eauto 10 using Inv_level_upper_bound, Zplus_le_compat.
 Qed.
 
 End GraphInv.
