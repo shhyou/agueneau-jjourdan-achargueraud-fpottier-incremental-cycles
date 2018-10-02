@@ -5,7 +5,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation LibTactics LibLogic.
 
 Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
-Require Import Entry GraphModel Paths.
+Require Import GraphModel Paths.
 
 Open Scope set_scope.
 Open Scope graph_scope.

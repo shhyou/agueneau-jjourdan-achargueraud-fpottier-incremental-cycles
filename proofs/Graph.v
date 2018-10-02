@@ -11,27 +11,27 @@ Section Graph.
 
 Context `{GM: GraphModel node}.
 
-Definition Graph G L M E (r: loc): hprop :=
+Definition Graph G L M r: hprop :=
   Hexists I,
-  r ~> GraphImpl G L M I E
-  \* \[ Inv G L I E ].
+  r ~> GraphImpl G L M I
+  \* \[ Inv G L I ].
 
 (* Boilerplate lemmas for folding/unfolding the predicate *)
 
-Lemma Graph_open : forall r G L M E,
-  r ~> Graph G L M E ==>
-  Hexists I, r ~> GraphImpl G L M I E \* \[ Inv G L I E ].
+Lemma Graph_open : forall r G L M,
+  r ~> Graph G L M ==>
+  Hexists I, r ~> GraphImpl G L M I \* \[ Inv G L I ].
 Proof. intros. xunfolds~ Graph. Qed.
 
-Lemma Graph_close : forall r G L M I E,
-  Inv G L I E ->
-  r ~> GraphImpl G L M I E ==> r ~> Graph G L M E.
+Lemma Graph_close : forall r G L M I,
+  Inv G L I ->
+  r ~> GraphImpl G L M I ==> r ~> Graph G L M.
 Proof. intros. xunfolds~ Graph. Qed.
 
 End Graph.
 
 Arguments Graph_close : clear implicits.
-Hint Extern 1 (RegisterOpen (Graph _ _ _ _)) =>
+Hint Extern 1 (RegisterOpen (Graph _ _ _)) =>
   Provide (@Graph_open _).
-Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _ _)) =>
+Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _)) =>
   Provide (@Graph_close _).

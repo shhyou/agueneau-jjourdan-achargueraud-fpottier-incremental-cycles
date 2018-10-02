@@ -12,7 +12,7 @@ From TLC Require Import
 Require Import Label.Plugin.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
+Require Import GraphModel GraphImpl GraphInv Graph Paths.
 Require Import IFold_proof.
 
 Require Traversal.
@@ -29,7 +29,6 @@ Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
-Implicit Types E : map node entry.
 
 Ltac auto_tilde ::= eauto with graph maths.
 
@@ -173,15 +172,15 @@ Qed.
 (******************************************************************************)
 
 Lemma visit_backward_spec :
-  forall (g: loc) G L M I E,
+  forall g G L M I,
   forall (source target: node) (m: mark) (fuel: int) visited_edge (stack: list node),
     0 <= fuel ->
-    Inv G L I E ->
+    Inv G L I ->
     invb G L M m source target visited_edge stack nil ->
     app visit_backward [g target m fuel stack]
-      PRE (g ~> GraphImpl G L M I E)
+      PRE (g ~> GraphImpl G L M I)
       POST (fun (res: visit_backward_result_) =>
-        Hexists M', g ~> GraphImpl G L M' I E \*
+        Hexists M', g ~> GraphImpl G L M' I \*
         \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
            M' target <> m /\
            M' source = m /\
@@ -204,7 +203,6 @@ Proof.
     intros ->. xrets. splits~; try apply Hinvb. applys~ invb_complete. }
 
   intros x stack' ->.
-  Transparent node. fold node in *. (*??*) Global Opaque node.
   xcleanpat. xapp~ as ys. intros [incoming_nodup Hincoming].
   rewrites~ (>> Inv_incoming) in Hincoming.
   xfun as ifoldf. hide Sifoldf. xlet as [[stack'' fuel'] continue].
@@ -216,7 +214,7 @@ Proof.
   ).
   xapp_spec~ ifold_remaining_spec
     (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
-      Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I E \*
+      Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I \*
       \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
          (if continue then ys'' = ys' else True) /\
          invfuel continue fuel' /\
@@ -236,10 +234,10 @@ Proof.
     unfold ccai_normal. xapp. xmatch. xrets~. xif.
     { xbreak~. subst invfuel. splits~. case_if~. case_if~. }
     { assert (0 < fuel') by math. clear C.
-      xapps. xif.
+      xapps~. xif.
       { (* y = target *)
         subst y. xbreak~. subst invfuel. splits~. }
-      xapps~. xapps. xif.
+      xapps~. xapps~. xif.
       { (* M y = m *)
         xcontinue~. subst invfuel. rewrite mkedges_cons in Hinvb'.
         split. applys~ invb_skip_marked x. splits~.
@@ -284,16 +282,16 @@ Qed.
 Hint Extern 1 (RegisterSpec visit_backward) => Provide visit_backward_spec.
 
 Lemma backward_traversal_spec :
-  forall (g: loc) G L M E (v w: node),
+  forall g G L M (v w: node),
   v <> w ->
   v \in nodes G ->
   w \in nodes G ->
   L w <= L v ->
   app backward_traversal [g v w]
-    PRE (g ~> Graph G L M E)
+    PRE (g ~> Graph G L M)
     POST (fun (res: backward_traversal_result_) =>
       Hexists M',
-        g ~> Graph G L M' E \*
+        g ~> Graph G L M' \*
         \[ match res with
            | B_Found => reachable (has_edge G) w v
            | B_Done => L v = L w /\ ~ reachable (has_edge G) w v

@@ -12,7 +12,7 @@ From TLC Require Import
 Require Import Label.Plugin.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
+Require Import GraphModel GraphImpl GraphInv Graph Paths.
 
 Require Import Backward_traversal_proof.
 Require Import Forward_traversal_proof.
@@ -29,7 +29,6 @@ Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
-Implicit Types E : map node entry.
 
 Ltac auto_tilde ::= eauto with graph maths.
 
@@ -113,19 +112,19 @@ Proof.
   intros u ? ?. forwards~ [?|?]: HLoR u. false. forwards~: rtclosure_trans.
 Qed.
 
-Lemma check_path_spec : forall g G L M E x y,
+Lemma check_path_spec : forall g G L M x y,
   x \in nodes G ->
   y \in nodes G ->
   app check_path [g x y]
-    PRE (g ~> Graph G L M E)
+    PRE (g ~> Graph G L M)
     POST (fun (b:bool) =>
-      Hexists M' I' L', g ~> GraphImpl G L' M' I' E \*
+      Hexists M' I' L', g ~> GraphImpl G L' M' I' \*
       if b then
         \[ reachable (has_edge G) x y ]
       else
         \[    ~ reachable (has_edge G) x y
            /\ L' y <= L' x
-           /\ Inv0 G L' I' E
+           /\ Inv0 G L' I'
            /\ (forall z, enough_edges_below (G \+> (y, x)) L' z)]).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
@@ -175,17 +174,17 @@ Qed.
 Hint Extern 1 (RegisterSpec check_path) =>
   Provide check_path_spec.
 
-Lemma add_edge_nodes_spec : forall g G L M E v w,
+Lemma add_edge_nodes_spec : forall g G L M v w,
   v \in nodes G ->
   w \in nodes G ->
   app add_edge_nodes [g v w]
-    PRE (g ~> Graph G L M E)
+    PRE (g ~> Graph G L M)
     POST (fun (res: add_edge_result_) =>
       match res with
       | Ok => Hexists L' M',
-        g ~> Graph (G \+> (v, w)) L' M' E
+        g ~> Graph (G \+> (v, w)) L' M'
       | Cycle => Hexists L' M' I',
-        g ~> GraphImpl G L' M' I' E \*
+        g ~> GraphImpl G L' M' I' \*
         \[ reachable (has_edge G) w v ]
       end).
 Proof.

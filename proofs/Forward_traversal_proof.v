@@ -12,7 +12,7 @@ From TLC Require Import
 Require Import Label.Plugin.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import Entry GraphModel GraphImpl GraphInv Graph Paths.
+Require Import GraphModel GraphImpl GraphInv Graph Paths.
 Require Import IFold_proof.
 
 Require Traversal.
@@ -29,7 +29,6 @@ Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
-Implicit Types E : map node entry.
 
 Ltac auto_tilde ::= eauto with graph maths.
 
@@ -530,14 +529,14 @@ Definition marked M m : set node :=
   \set{ x | M x = m }.
 
 Definition visit_forward_spec :
-  forall g G L0 L M I0 I E,
+  forall g G L0 L M I0 I,
   forall (new_level: int) (source: node)
          (m: mark) (stack: list node) (visited: set node) (visited_edge: set (node * node)),
   invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
   app visit_forward [g new_level m stack]
-    PRE (g ~> GraphImpl G L M I E)
+    PRE (g ~> GraphImpl G L M I)
     POST (fun (res: forward_traversal_result_) =>
-      Hexists L' I', g ~> GraphImpl G L' M I' E \*
+      Hexists L' I', g ~> GraphImpl G L' M I' \*
       \[
         (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
         (L' source = new_level) /\
@@ -558,7 +557,8 @@ Definition visit_forward_spec :
 Proof.
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
   gen L M I visited visited_edge stack. induction_wf IH: (downto 0) measure; hide IH.
-  introv -> HInv. xcf.
+  introv -> HInv.
+  xcf.
   xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~. forwards~: invf_complete0. unpack. splits~.
@@ -573,7 +573,6 @@ Proof.
     { intros t Rt Mt. forwards~ HT: Traversal.Inv_target.
       rew_set in HT. applys~ (>>HT t Mt). } }
 
-  Transparent node. fold node in *. (* ?? *) Global Opaque node.
   xcleanpat. intros x stack' ->.
   xapp~ as ys. intros [ys_nodup Hys].
 
@@ -586,7 +585,7 @@ Proof.
   (* Loop invariant for fold *)
   xapp_spec~ ifold_remaining_spec
     (fun (ys': list node) (stack'': list node) (continue: bool) =>
-      Hexists L' I' visited visited_edge ys'', g ~> GraphImpl G L' M I' E \*
+      Hexists L' I' visited visited_edge ys'', g ~> GraphImpl G L' M I' \*
       \[ invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'')
          /\ (if continue then ys'' = ys' else True)
          /\ x \in visited
@@ -647,11 +646,11 @@ Qed.
 
 (******************************************************************************)
 
-Lemma invf_init : forall G L M I E w new_w_level m,
+Lemma invf_init : forall G L M I w new_w_level m,
   w \in nodes G ->
   M w <> m ->
   L w < new_w_level ->
-  Inv G L I E ->
+  Inv G L I ->
   invf G L (fupdate L w new_w_level) M I (fupdate I w \{})
        new_w_level w (marked M m) \{w} \{} (w :: nil) nil.
 Proof.
@@ -677,12 +676,12 @@ Proof.
 Qed.
 
 Definition forward_traversal_spec :
-  forall g G L M E (w: node) (new_w_level: int) (visited_backward: mark),
+  forall g G L M (w: node) (new_w_level: int) (visited_backward: mark),
   w \in nodes G ->
   L w < new_w_level ->
   M w <> visited_backward ->
   app forward_traversal [g w new_w_level visited_backward]
-    PRE (g ~> Graph G L M E)
+    PRE (g ~> Graph G L M)
     POST (fun (res: forward_traversal_result_) =>
       Hexists L' I',
       \[    L' w = new_w_level
@@ -690,15 +689,15 @@ Definition forward_traversal_spec :
        ] \*
       match res with
       | F_FoundPath =>
-        g ~> GraphImpl G L' M I' E \*
+        g ~> GraphImpl G L' M I' \*
         \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
       | F_Done =>
         \[ (forall t, reachable (edge_to_upd G L new_w_level) w t ->
                      M t <> visited_backward)
-           /\ Inv0 G L' I' E
+           /\ Inv0 G L' I'
            /\ (forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level)
                          \/ enough_edges_below G L' x) ] \*
-        g ~> GraphImpl G L' M I' E
+        g ~> GraphImpl G L' M I'
       end).
 Proof.
   intros. xcf. xopen g. xpull; intros I HInv.
@@ -716,9 +715,7 @@ Proof.
     { applys~ Inv_acyclic. }
     { (* levels can only increase so they are still bigger than 1 *)
       intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
-    { intros x Hx. rewrites~ <-(>>Inv_levels_outside_graph HInv x). }
-    { applys~ Inv_entries_domain. }
-    { applys~ Inv_entries_inj. } }
+    { intros x Hx. rewrites~ <-(>>Inv_levels_outside_graph HInv x). } }
 Qed.
 
 End Forward_traversal.

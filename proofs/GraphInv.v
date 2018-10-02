@@ -9,7 +9,6 @@ Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
 
-Require Import Entry.
 Require Import GraphImpl.
 
 Open Scope graph_scope.
@@ -29,7 +28,6 @@ Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
-Implicit Types E : map node entry.
 
 Definition levels_pseudotopo G L :=
   forall x y,
@@ -40,7 +38,7 @@ Definition enough_edges_below G L x :=
   L x > 1 ->
   L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
 
-Record Inv0 G L I E : Prop := {
+Record Inv0 G L I : Prop := {
   Inv_acyclic :
     acyclic G;
   Inv_pseudotopo :
@@ -51,31 +49,27 @@ Record Inv0 G L I E : Prop := {
     forall x, x \notin nodes G -> L x = 1;
   Inv_incoming :
     I = incoming_level G L;
-  Inv_entries_domain :
-    dom E = nodes G;
-  Inv_entries_inj :
-    injective E;
 }.
 
-Record Inv G L I E : Prop := {
+Record Inv G L I : Prop := {
   Inv_Inv0 :
-    Inv0 G L I E;
+    Inv0 G L I;
   Inv_edges_below x :
     enough_edges_below G L x;
 }.
 
 Hint Resolve Inv_Inv0.
 
-Lemma Inv_incoming_extens : forall G L I E x y,
-  Inv G L I E ->
+Lemma Inv_incoming_extens : forall G L I x y,
+  Inv G L I ->
   y \in I x ->
   incoming_level G L x y.
 Proof.
   intros. rewrites~ <-(>> Inv_incoming).
 Qed.
 
-Lemma Inv_incoming_in_dom : forall G L I E x,
-  Inv G L I E ->
+Lemma Inv_incoming_in_dom : forall G L I x,
+  Inv G L I ->
   foreach (fun y => y \in nodes G) (I x).
 Proof.
   introv HInv. intros y Hy.
@@ -94,16 +88,16 @@ Proof.
   introv He. forwards~: LP.
 Qed.
 
-Lemma Inv_pseudotopo_reachable : forall G L I E x y,
-  Inv G L I E ->
+Lemma Inv_pseudotopo_reachable : forall G L I x y,
+  Inv G L I ->
   reachable (has_edge G) x y ->
   L x <= L y.
 Proof.
   intros. forwards~: pseudotopo_reachable. applys~ Inv_pseudotopo.
 Qed.
 
-Lemma Inv_reachable_same_level : forall G L I E x y,
-  Inv G L I E ->
+Lemma Inv_reachable_same_level : forall G L I x y,
+  Inv G L I ->
   reachable (has_edge G) x y ->
   L x = L y ->
   reachable (incoming_level G L) y x.
@@ -217,14 +211,14 @@ Proof.
   set_prove.
 Qed.
 
-Lemma Inv_add_edge : forall G L I E x y,
+Lemma Inv_add_edge : forall G L I x y,
   x \in nodes G ->
   y \in nodes G ->
-  Inv0 G L I E ->
+  Inv0 G L I ->
   ~ reachable (has_edge G) y x ->
   L x <= L y ->
   (forall z, enough_edges_below (G \+> (x, y)) L z) ->
-  Inv (G \+> (x, y)) L (If L x = L y then fupdate_add I y x else I) E.
+  Inv (G \+> (x, y)) L (If L x = L y then fupdate_add I y x else I).
 Proof.
   introv Hx Hy HInv Hpath HLxy Henough.
   constructor; [constructor|]; try (solve [ autos | apply HInv ]).
@@ -250,12 +244,11 @@ Proof.
        split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
    { apply HEQ. intros x' y'. unfold incoming_level. rewrite~ has_edge_add_edge.
      split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
-  { rewrite nodes_add_edge. applys~ HInv. }
 Qed.
 
 Lemma Inv_card_edges_lower_bound_rec :
-  forall G L I E k,
-  Inv G L I E ->
+  forall G L I k,
+  Inv G L I ->
   (exists x, L x = k) ->
   ((IZR k-1)² / 2 <=
    IZR (card (set_st (fun '(x, y) => has_edge G x y /\ L x < k /\ L y < k)%Z)))%R.
@@ -287,8 +280,8 @@ Proof.
   rewrite set_in_union_eq, set_in_inter_eq, !in_set_st_eq. now intuition math.
 Qed.
 
-Lemma Inv_card_edges_lower_bound : forall G L I E k,
-  Inv G L I E ->
+Lemma Inv_card_edges_lower_bound : forall G L I k,
+  Inv G L I ->
   (exists x, L x = k) ->
   ((IZR k-1)² / 2 <= IZR (card (edges G)))%R.
 Proof.
@@ -297,8 +290,8 @@ Proof.
   apply incl_prove. intros [u v]. rewrite in_set_st_eq. intuition.
 Qed.
 
-Lemma Inv_level_upper_bound_edges : forall G L I E k,
-  Inv G L I E ->
+Lemma Inv_level_upper_bound_edges : forall G L I k,
+  Inv G L I ->
   (exists x, L x = k) ->
   k <= Z.sqrt_up (2 * card (edges G)) + 1.
 Proof.
@@ -306,12 +299,12 @@ Proof.
   { apply Z.sqrt_up_nonneg. }
   etransitivity; [|now apply Z.sqrt_sqrt_up_spec; math].
   apply le_IZR. rewrite !mult_IZR, minus_IZR.
-  forwards Hle : Inv_card_edges_lower_bound G L I E k; [now auto..|].
+  forwards Hle : Inv_card_edges_lower_bound G L I k; [now auto..|].
   unfold Rsqr in Hle. lra.
 Qed.
 
-Lemma Inv_card_nodes_lower_bound_rec : forall G L I E k,
-  Inv G L I E ->
+Lemma Inv_card_nodes_lower_bound_rec : forall G L I k,
+  Inv G L I ->
   (exists x, L x = k) ->
   (2/3 * (IZR k-1) * sqrt (IZR k-1) <=
      IZR (card (set_st (fun x => x \in nodes G /\ L x < k)%Z)))%R.
@@ -373,8 +366,8 @@ Proof.
   - lra.
 Qed.
 
-Lemma Inv_card_nodes_lower_bound : forall G L I E k,
-  Inv G L I E ->
+Lemma Inv_card_nodes_lower_bound : forall G L I k,
+  Inv G L I ->
   (exists x, L x = k) ->
   (2/3 * (IZR k-1) * sqrt (IZR k-1) <= IZR (card (nodes G)))%R.
 Proof.
@@ -387,8 +380,8 @@ Qed.
 Definition power_two_third (x : R) : R :=
   if Rle_dec x 0 then 0 else Rpower x (2/3).
 
-Lemma Inv_level_upper_bound_nodes : forall G L I E k,
-  Inv G L I E ->
+Lemma Inv_level_upper_bound_nodes : forall G L I k,
+  Inv G L I ->
   (exists x, L x = k) ->
   k <= Int_part (power_two_third (3/2 * IZR (card (nodes G)))) + 1.
 Proof.
@@ -401,7 +394,7 @@ Proof.
       match goal with
       | |- context [Int_part ?X] => destruct (base_Int_part X) as [_ ?]; lra
       end. }
-  forwards Hbound : Inv_card_nodes_lower_bound G L I E k; [now auto..|].
+  forwards Hbound : Inv_card_nodes_lower_bound G L I k; [now auto..|].
   assert (1 <= IZR k)%R as Hk1.
   { apply IZR_le. destruct Hk as [x <-]. eauto using Inv_levels. }
   unfold power_two_third. destruct Rle_dec as [?|?%Rnot_le_lt].
@@ -422,8 +415,8 @@ Definition level_upper_bound G : Z :=
   Z.min (Z.sqrt_up (2 * card (edges G)))
        (Int_part (power_two_third (3/2 * IZR (card (nodes G))))) + 1.
 
-Lemma Inv_level_upper_bound : forall G L I E k,
-  Inv G L I E ->
+Lemma Inv_level_upper_bound : forall G L I k,
+  Inv G L I ->
   (exists x, L x = k) ->
   k <= level_upper_bound G.
 Proof.
@@ -440,8 +433,8 @@ Definition anti_potential G L : Z :=
 Definition potential G L : Z :=
   potential_max G - anti_potential G L.
 
-Lemma Inv_potential_pos : forall G L I E,
-  Inv G L I E ->
+Lemma Inv_potential_pos : forall G L I,
+  Inv G L I ->
   0 <= potential G L.
 Proof.
   intros. unfold potential, anti_potential, potential_max.
