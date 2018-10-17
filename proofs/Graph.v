@@ -14,18 +14,19 @@ Context `{GM: GraphModel node}.
 Definition Graph G L M r: hprop :=
   Hexists I,
   r ~> GraphImpl G L M I
+  \* \$ potential G L
   \* \[ Inv G L I ].
 
 (* Boilerplate lemmas for folding/unfolding the predicate *)
 
 Lemma Graph_open : forall r G L M,
   r ~> Graph G L M ==>
-  Hexists I, r ~> GraphImpl G L M I \* \[ Inv G L I ].
+  Hexists I, r ~> GraphImpl G L M I \* \$ potential G L \* \[ Inv G L I ].
 Proof. intros. xunfolds~ Graph. Qed.
 
 Lemma Graph_close : forall r G L M I,
   Inv G L I ->
-  r ~> GraphImpl G L M I ==> r ~> Graph G L M.
+  r ~> GraphImpl G L M I \* \$ potential G L ==> r ~> Graph G L M.
 Proof. intros. xunfolds~ Graph. Qed.
 
 End Graph.

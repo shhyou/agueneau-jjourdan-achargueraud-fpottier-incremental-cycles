@@ -28,7 +28,7 @@ COQINCLUDE := \
 ##############################################################################
 # Instrument the produced CF to enable reasoning about time credits
 
-# CFML_FLAGS := -credits
+CFML_FLAGS := -credits
 
 ##############################################################################
 # Define ML.

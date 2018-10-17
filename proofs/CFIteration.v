@@ -1,6 +1,8 @@
 Set Implicit Arguments.
 Require Import TLC.LibTactics TLC.LibListZ TLC.LibInt.
 Require Import CFML.CFHeaps CFML.CFApp CFML.CFPrint CFML.CFTactics.
+Require Import BigO.CFMLBigO.
+Require Import BigO.Filter.
 
 (* -------------------------------------------------------------------------- *)
 
@@ -385,20 +387,23 @@ Variable complete : list A -> Prop.
 Variable I : list A -> B -> bool -> hprop.
 Variable S : C -> hprop.
 Variable S' : C -> hprop.
+Variable init_cost : int.
+Variable step_cost : int.
 
 Definition InterruptibleFold :=
-  forall f c,
-  (
-    forall x xs accu,
-    permitted (xs & x) ->
-    call f x accu
-      PRE  (                         S' c \* I  xs      accu true)
-      POST (fun '(accu, continue) => S' c \* I (xs & x) accu continue)
-  ) ->
-  forall accu,
-  app ifold [f c accu]
-    PRE  (S c \* I nil accu true)
-    POST (fun '(accu, continue) => Hexists xs,
-      S c \* I xs accu continue \* \[ if continue then complete xs else permitted xs ]).
+    forall f c,
+    (
+      forall x xs accu,
+      permitted (xs & x) ->
+      call f x accu
+        PRE  (                         S' c \* I  xs      accu true)
+        POST (fun '(accu, continue) => S' c \* I (xs & x) accu continue
+                                    \* (if continue then \$ step_cost else \[]))
+    ) ->
+    forall accu,
+    app ifold [f c accu]
+      PRE  (S c \* I nil accu true \* \$ init_cost)
+      POST (fun '(accu, continue) => Hexists xs,
+        S c \* I xs accu continue \* \[ if continue then complete xs else permitted xs ]).
 
 End InterruptibleFold.
