@@ -15,6 +15,9 @@ Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import GraphModel GraphImpl GraphInv Graph Paths.
 Require Import IFold_proof.
 
+(* XX *)
+Require Backward_traversal_proof.
+
 Require Traversal.
 
 Open Scope set_scope.
