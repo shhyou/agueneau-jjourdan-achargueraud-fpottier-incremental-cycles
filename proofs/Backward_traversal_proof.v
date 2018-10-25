@@ -17,6 +17,8 @@ Require Import IFold_proof.
 
 Require Import BigO.CFMLBigO.
 
+Require Import elia.
+
 Require Traversal.
 
 Open Scope set_scope.
@@ -195,7 +197,7 @@ Require Import BigO.Filter.
 Require Import PolTac.PolTac.
 Global Transparent Z.mul Z.add Z.sub Z.div.
 Global Transparent N.mul N.add N.sub N.div.
-Global Transparent Nat.mul Nat.add Nat.sub Nat.div.
+Global Transparent Nat.mul Nat.add Nat.sub Nat.div Nat.max.
 Global Transparent Zplus Zmult Zopp.
 
 Arguments Z.add : simpl nomatch.
@@ -291,8 +293,11 @@ Ltac xapply_core H cont1 cont2 ::=
   -> subgoal: c1 <= c2
 *)
 
-(* Require Import BigO.Generic BigO.DominatedNary BigO.LimitNary. *)
+Require Import BigO.Generic BigO.DominatedNary BigO.LimitNary.
 Require Import BigO.LibZExtra.
+Require Import BigO.UltimatelyGreater.
+
+Instance Zle_rew : RelationClasses.RewriteRelation Z.le.
 
 Lemma visit_backward_spec :
   specO (product_filterType Z_filterType Z_filterType) ZZle
@@ -324,7 +329,9 @@ Proof.
   begin defer assuming step_cost stop_cost in _g.
   let t := type of step_cost in unify t int.
   let t := type of stop_cost in unify t int.
-  xspecO_refine recursive. intros cost Mcost Dcost ?.
+  begin defer assuming a b c in gcost.
+  xspecO (fun '(x, y) => a * x + b * y + c).
+  defer Ha: (0 <= a). defer Hb: (0 <= b).
   introv. sets_eq measure: (fuel + length stack). gen M visited_edge fuel stack.
   induction_wf IH: (downto (-1)) measure. hide IH.
   introv -> Hfuel HInv Hinvb.
@@ -338,8 +345,6 @@ Proof.
   rewrites~ (>> Inv_incoming) in Hincoming.
   xfun as ifoldf. hide Sifoldf.
 
-  (* pose_big step_cost int. *)
-  (* pose_big stop_cost int. *)
   pose cred_inv fuel continue :=
     (Z.max 0 fuel * step_cost + if continue then stop_cost else 0).
 
@@ -371,6 +376,7 @@ Proof.
       \$ cred_inv fuel' continue \*
       \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
          (if continue then ys'' = ys' else True) /\
+         fuel' <= fuel /\
          invfuel continue fuel' /\
          fuel' + length stack'' <= fuel + length stack' /\
          finite visited_edge' /\
@@ -384,7 +390,7 @@ Proof.
   (* body of the loop *)
   { intros y ys' [stack'' fuel'] Hys.
     xpull. intros M' visited_edge' ys''.
-    intros (Hinvb' & -> & Hfuel' & Hmeasure & Hf & Hvis & Hx).
+    intros (Hinvb' & -> & ? & Hfuel' & Hmeasure & Hf & Hvis & Hx).
     unfold ccai_normal.
 
     weaken. xapp. xpay. xmatch. xrets~. xif_guard.
@@ -420,7 +426,7 @@ Proof.
         rewrite ?Z.mul_0_l ?Z.add_0_r ?Z.add_0_l.
         rewrite Z.max_l. by apply cost_nonneg. defer in _g. }
       { repeat case_max; pols.
-        - rewrite Hcred_step //. rewrite <-Hcred_nonneg. pols. defer in _g.
+        - rewrite Hcred_step // -Hcred_nonneg. pols. defer in _g.
         - rewrite (Hcred_step fuel') //. pols. defer in _g.
         - rewrite (Hcred_step fuel') //. pols. defer in _g.
         - rewrite (Hcred_stop fuel') //. pols. defer in _g. } } }
@@ -430,19 +436,17 @@ Proof.
 
   (* the rest of the program *)
   subst invfuel. xpull. intros ys' M' visited_edge' ys''.
-  intros (Hinvb' & Hys'' & Hfuel' & Hmeasure & Hf & Hvis & Hx) Hys'.
-  hide _g. hide Hcred_step. hide Hcred_stop. hide Hcred_nonneg.
-  (* set cred_inv_rest := \$ cred_inv _ _. *)
+  intros (Hinvb' & Hys'' & Hfuel'le & Hfuel' & Hmeasure & Hf & Hvis & Hx) Hys'.
   xmatch. xif. xrets. xif.
   { (* VB_Timeout *)
-    xrets. (* subst cred_inv_rest. affine.  *)apply Hcred_nonneg.
+    xrets. apply Hcred_nonneg.
     case_if~;[]. case_if~;[]. splits~; try now apply Hinvb'.
     rewrite <-Hvis. rewrites~ <-(>> edges_rev_card visited_edge').
     rewrite <-to_nat_le_nat_le, !to_nat_nat by math.
     applys~ card_le_of_incl. applys~ invb_visited_edge_at_level.
   }
   { (* VB_Found *)
-    xrets. (* subst cred_inv_rest. affine.  *)apply Hcred_nonneg.
+    xrets. apply Hcred_nonneg.
     case_if~;[]. case_if~;[].
     splits; try solve [apply Hinvb']. applys~ invb_target_notmarked.
     branches Hfuel'; [| false; math ]; unpack.
@@ -450,94 +454,53 @@ Proof.
 
   case_if~; []. subst ys'.
   (* Tail-recursive call *)
-  (* set cred_inv_rest := \$ cred_inv _ _. *)
-  (* stop_refine.  *)
-  (* weaken. *) xapp~. now rew_list~.
+  (* weaken. FIXME *) xapp~. now rew_list~.
 
-  match goal with |- _ \* \$ ?c ==> _ \* _ =>
-    enough (cost (fuel', fuel' + length stack'') - cred_inv fuel' true <= c) by admit
+  match goal with |- \$ ?cl \* \$ ?c ==> _ \* \$ ?cr =>
+    enough (cr - cl <= c) by admit
   end.
 
-  unfold cred_inv.
-  transitivity (cost (fuel, (fuel + length (x::stack')) - 1) - stop_cost).
-  { admit. (* TODO *) }
+  unfold cred_inv. rewrite (Z.max_r _ fuel') //.
+  transitivity ((a - step_cost) * fuel' + b * (fuel' + length stack'') + c - stop_cost). math_nia.
+  defer?: (0 <= a - step_cost).
+  transitivity ((a - step_cost) * fuel + b * (fuel + length stack') + c - stop_cost). math_nia.
+  assert (length stack' = length (x :: stack') - 1) as -> by rew_list~. rewrite Z.add_sub_assoc.
   reflexivity.
 
   intros res. hpull; intros M'' (? & ? & ? & ?). hsimpl~.
   splits~. destruct~ res. by case_if~.
 
-  (* etransitivity. apply Mcost. *)
-  (* match goal with |- ZZle _ ?x => *)
-  (*   evar (x1 : int); *)
-  (*   evar (x2 : int); *)
-  (*   unify x (x1, x2); *)
-  (*   subst x1; subst x2 *)
-  (* end. *)
-  (* unfold ZZle. split. *)
-  (* { assert (fuel' <= fuel) as -> by admit. reflexivity. } *)
-  (* { apply Hmeasure. } *)
-  (* assert (length stack' = length (x :: stack') - 1) as -> by rew_list~. *)
-  (* rewrite Z.add_sub_assoc. reflexivity. *)
-
   simpl.
   assert (Hfs: 0 <= fuel + length stack) by rew_list~.
-  generalize fuel (fuel + length stack) Hfuel Hfs. defer.
-
-  (* intros res. hpull; intros M'' (? & ? & ? & ?). hsimpl~. *)
-  (* unfold cred_inv. rewrite Z.max_r //. *)
-  (* (* case_if~.  *) *)
-  (* generalize fuel' Hfuel'. by defer. *)
-  (* splits~. destruct~ res. by case_if~. *)
-
-  (* { rewrite (Z.max_l 0 0) // (Z.max_r 0 fuel) // Z.add_0_r. *)
-  (*   generalize fuel Hfuel. by defer. } *)
-  close cost.
-
-  begin defer assuming a b c.
-  exists (fun '(x, y) => a * x + b * y + c).
-
-  repeat split.
-  { intros x y Hx Hy.
-    defer?: (0 <= a). defer?: (0 <= b).
+  generalize fuel (fuel + length stack) Hfuel Hfs.
+  intros x y Hx Hy. clears Hfuel Hfs.
+  { rewrite (Z.max_r 0 0) // (Z.max_r 0 x) //. rewrite Z.max_r. math_lia.
     repeat case_max; pols.
-    - defer: (1 <= c). math_nia.
+    - deferred; intros. defer: (1 <= c). math_nia.
     - rewrite <-Hy. pols.
-      defer?: (step_cost <= a). rewrite (Z.mul_comm a x). rewrite <-H1. pols. defer.
-    -
+      transitivity (step_cost * x + c). pols. defer. pols. deferred; math_nia.
+    - apply (Zplus_le_reg_r _ _ b). pols. defer.
+    - deferred. math_nia. }
 
-  }
+  { intros [x1 y1] [x2 y2] [Hle1 Hle2]. deferred. math_nia. }
+  { apply_nary dominated_sum_distr_nary.
+    { apply_nary dominated_sum_nary.
+      { apply ultimately_lift1. ultimately_greater. }
+      { apply ultimately_lift2. ultimately_greater. }
+      { Dominated.dominated. }
+      { Dominated.dominated. } }
+    { Dominated.dominated. } }
 
-
-
-  exists (fun fuel : Z_filterType => fuel * step_cost + stop_cost).
-
-  (* exists (fun fuel : Z_filterType => *)
-  (*   Z.max *)
-  (*     ((fuel * step_cost) + stop_cost) *)
-  (*     (1 + Z.max 0 (Z.max (cost incoming_spec tt + (cost ifold_remaining_spec tt + ((fuel * step_cost) + stop_cost))) 0))). *)
-
-  repeat split. math_lia.
-  intros. repeat case_max.
-  { deferred?: (0 <= step_cost). enough (1 <= stop_cost) by math_nia. defer. }
-  { pols.
-
-
-  math_lia.
-  cleanup_cost.
-
-  deferred?: (0 <= step_cost).
-  Monotonic.monotonic. Dominated.dominated.
-
-  end defer.
-  exists_big step_cost int. exists_big stop_cost int. repeat split; big.
-  big_close stop_cost. big_close step_cost.
+  end defer. elia. end defer. elia.
 Qed.
 
 Hint Extern 1 (RegisterSpec visit_backward) =>
   Provide (provide_specO visit_backward_spec).
 
+Arguments Filter.sort : simpl never.
+
 Lemma backward_traversal_spec :
-  specZ [cost \in_O id] (
+  specZ [cost \in_O (fun i => i)] (
     forall g G L M (v w: node),
     v <> w ->
     v \in nodes G ->
@@ -572,64 +535,43 @@ Lemma backward_traversal_spec :
   ).
 Proof.
   xspecO_refine straight_line.
-  introv Hvw Hv Hw Hlevels. xcf. xopen g. xpull. intros I HInv.
-  xpay. xapp as freshmark. intros Hfreshmark.
-  set p := \$ potential _ _.
-
-  match goal with |- PRE _ \* \$ ?c \* ?H POST ?Q CODE ?C =>
-    enough (PRE \$ c \* p \* H POST Q CODE C) by admit
-  end.
-
-  xspec. intro S. xapply S. autos.
-  hsimpl_setup true.
-
-
+  introv Hvw Hv Hw Hlevels. xcf.
+  match goal with |- _ (\$ ?c \* _) _ => set (toto := \$ c) end.
+  xopen g. (* FIXME *)
+  subst toto.
+  xpull. intros I HInv.
+  weaken. xpay. xapp as freshmark. intros Hfreshmark.
   xapps~. xapps~.
   xapp~ as visit_res.
   { forwards~: Inv_levels HInv v. }
   { apply~ invb_init. intro x. fupdate_case. tauto.
     iff HH; now false~. }
-  match goal with |- \$ ?c \* _ ==> _ \* \$ ?c2 =>
-    enough (c <= c2) by admit
-  end. set Lv := L v. reflexivity.
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VB_Found *)
-    xclose~ g.
-    match goal with |- PRE ?X \* \$ ?c \* ?H POST ?Q CODE ?C =>
-      enough (PRE \$ c \* X \* H POST Q CODE C) by admit
-    end.
-    xrets.
+    xclose~ g. xrets.
     apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
     rel_crush. }
   { (* visit_res = VB_Timeout *)
-    xcleanpat. xclose~ g.
-    match goal with |- PRE ?X \* \$ ?c \* ?H POST ?Q CODE ?C =>
-      enough (PRE \$ c \* X \* H POST Q CODE C) by admit
-    end.
-    xrets~. splits~.
+    xcleanpat. xclose~ g. xrets~. splits~.
     intros. applys~ exploit_reachable_incoming_level. }
   { (* visit_res = VB_Complete *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
-      xclose~ g.
-    match goal with |- PRE ?X \* \$ ?c \* ?H POST ?Q CODE ?C =>
-      enough (PRE \$ c \* X \* H POST Q CODE C) by admit
-    end.
-      xrets~. splits~.
+      xclose~ g. xrets~. splits~.
       intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres w.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
-      xclose~ g.
-    match goal with |- PRE ?X \* \$ ?c \* ?H POST ?Q CODE ?C =>
-      enough (PRE \$ c \* X \* H POST Q CODE C) by admit
-    end.
-      xrets~. splits~.
+      xclose~ g. xrets~. splits~.
       { intros. applys~ exploit_reachable_incoming_level. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 
-  cleanup_cost.
-  Monotonic.monotonic. Dominated.dominated.
+  set Lv := L v. rew_list. reflexivity.
+  cleanup_cost. unfold id.
+  Monotonic.monotonic.
+  Dominated.dominated. etransitivity.
+  apply Dominated.dominated_comp. by apply cost_dominated. by Limit.limit.
+  simpl. Dominated.dominated.
 Qed.
 
 End Backward_traversal.
