@@ -7,53 +7,32 @@ Import ListNotations MonadNotation.
 Inductive expr :=
 | EVar : nat -> bool -> expr
 | EAdd : expr -> expr -> expr
-| EAbstr : nat -> bool -> expr.
+| EAbstr : Z -> bool -> expr.
 
-Ltac find_in t l nl kfound knotfound :=
-  lazymatch l with
-  | [] => knotfound tt
-  | ?t' :: ?l' =>
-    match nl with S ?nl' =>
-    lazymatch t with
-    | t' => kfound nl'
-    | _ => find_in t l' nl' kfound knotfound
-    end end
-  end.
-
-Ltac reflect_expr' term sign abstr nabstr cont :=
+Ltac reflect_expr' term sign cont :=
   lazymatch term with
   | tApp (tConst "Coq.ZArith.BinIntDef.Z.add" []) [?x; ?y] =>
-    reflect_expr' x sign abstr nabstr ltac:(fun e1 abstr1 nabstr1 =>
-    reflect_expr' y sign abstr1 nabstr1 ltac:(fun e2 abstr2 nabstr2 =>
-    cont (EAdd e1 e2) abstr2 nabstr2))
+    reflect_expr' x sign ltac:(fun e1 =>
+    reflect_expr' y sign ltac:(fun e2 =>
+    cont (EAdd e1 e2)))
   | tApp (tConst "Coq.ZArith.BinIntDef.Z.sub" []) [?x; ?y] =>
     let sign_op := eval cbv in (negb sign) in
-    reflect_expr' x sign abstr nabstr ltac:(fun e1 abstr1 nabstr1 =>
-    reflect_expr' y sign_op abstr1 nabstr1 ltac:(fun e2 abstr2 nabstr2 =>
-    cont (EAdd e1 e2) abstr2 nabstr2))
+    reflect_expr' x sign ltac:(fun e1 =>
+    reflect_expr' y sign_op ltac:(fun e2 =>
+    cont (EAdd e1 e2)))
   | tRel ?n =>
-    cont (EVar n sign) abstr nabstr
+    cont (EVar n sign)
   | ?x =>
-    denote_term x ltac:(fun dx =>
-    find_in dx abstr nabstr
-      ltac:(fun id => cont (EAbstr id sign) abstr nabstr)
-      ltac:(fun tt => cont (EAbstr nabstr sign) (dx :: abstr) (S nabstr)))
-  end.
-
-Ltac list_rev_aux l acc :=
-  lazymatch l with
-  | [] => constr:(acc)
-  | ?x :: ?xs => list_rev_aux xs constr:(x :: acc)
+    denote_term x ltac:(fun dx => cont (EAbstr dx sign))
   end.
 
 Ltac reflect_expr term cont :=
-  reflect_expr' term true (@nil Z) O
-    ltac:(fun e abstr nabstr => cont e ltac:(list_rev_aux abstr (@nil Z))).
+  reflect_expr' term true cont.
 
 Goal 5 + 3 + 5 - 2 + 5 = 0.
   match goal with |- ?X = _ =>
     quote_term X ltac:(fun t =>
-    reflect_expr t ltac:(fun e abstr => idtac e abstr))
+    reflect_expr t ltac:(fun e => idtac e))
   end.
 Abort.
 
@@ -84,31 +63,27 @@ Ltac skip_ex t cont :=
 Ltac quote_under_ex term cont :=
   quote_term term ltac:(fun t => skip_ex t cont).
 
-Ltac reflect_ineqs' term abstr nabstr cont :=
+Ltac reflect_ineqs term cont :=
   lazymatch term with
   | tApp (tInd {| inductive_mind := "Coq.Init.Logic.and"; inductive_ind := 0 |} [])
       [?x; ?y] =>
-    reflect_ineqs' x abstr nabstr ltac:(fun rx abstr1 nabstr1 =>
-    reflect_ineqs' y abstr1 nabstr1 ltac:(fun ry abstr2 nabstr2 =>
-    cont constr:(rx ++ ry) abstr2 nabstr2))
+    reflect_ineqs x ltac:(fun rx =>
+    reflect_ineqs y ltac:(fun ry =>
+    cont constr:(rx ++ ry)))
   | tApp (tConst "Coq.ZArith.BinInt.Z.le" []) [?x; ?y] =>
-    reflect_expr' x true abstr nabstr ltac:(fun e1 abstr1 nabstr1 =>
-    reflect_expr' y true abstr1 nabstr1 ltac:(fun e2 abstr2 nabstr2 =>
-    cont constr:([(e1, e2)]) abstr2 nabstr2))
+    reflect_expr x ltac:(fun e1 =>
+    reflect_expr y ltac:(fun e2 =>
+    cont constr:([(e1, e2)])))
   | tApp (tConst "Coq.ZArith.BinInt.Z.ge" []) [?x; ?y] =>
-    reflect_expr' x true abstr nabstr ltac:(fun e1 abstr1 nabstr1 =>
-    reflect_expr' y true abstr1 nabstr1 ltac:(fun e2 abstr2 nabstr2 =>
-    cont constr:([(e2, e1)]) abstr2 nabstr2))
+    reflect_expr x ltac:(fun e1 =>
+    reflect_expr y ltac:(fun e2 =>
+    cont constr:([(e2, e1)])))
   end.
-
-Ltac reflect_ineqs term cont :=
-  reflect_ineqs' term (@nil Z) O
-    ltac:(fun e abstr nabstr => cont e ltac:(list_rev_aux abstr (@nil Z))).
 
 Goal 3 + 5 - 2 <= 0.
   match goal with |- ?X =>
     quote_term X ltac:(fun t =>
-    reflect_ineqs t ltac:(fun e abstr => idtac e abstr))
+    reflect_ineqs t ltac:(fun e => idtac e))
   end.
 Abort.
 
@@ -116,7 +91,7 @@ Fixpoint add_var (l: list (nat * bool)) (n: nat) (b: bool): option (list (nat * 
   match l with
   | [] => ret [(n, b)]
   | (n', b') :: l' =>
-    if Nat.eq_dec n n' then (
+    if Nat.eqb n n' then (
       if bool_eq b b' then None
       else ret l'
     ) else
@@ -135,7 +110,7 @@ Fixpoint merge_vars (l1 l2: list (nat * bool)): option (list (nat * bool)) :=
 Notation "'do' ( x , y ) <- c1 ;; c2" := (@bind _ _ _ _ c1 (fun '(x,y) => c2))
     (at level 100, c1 at next level, right associativity) : monad_scope.
 
-Notation exprnf := (list (nat * bool) * list (nat * bool))%type.
+Notation exprnf := (list (nat * bool) * list (Z * bool))%type.
 
 Definition add_nf (e1 e2: exprnf): option exprnf :=
   let '(vars1, cst1) := e1 in
@@ -184,7 +159,7 @@ Fixpoint split_var (var: nat) (l: list (nat * bool)): option (bool * list (nat *
   match l with
   | [] => None
   | (n, b) :: l' =>
-    if Nat.eq_dec var n then
+    if Nat.eqb var n then
       ret (b, l')
     else
       do (b', l'') <- split_var var l' ;;
@@ -252,66 +227,45 @@ Definition reduce {A} (f: A -> A -> A) (l : list A) (a: A) : A
      | x :: xs => fold_left f xs x
      end.
 
-Inductive constant :=
-  | CAbstr : nat -> constant
-  | COpp : constant -> constant
-  | CAdd : constant -> constant -> constant
-  | CSub : constant -> constant -> constant
-  | CMax : constant -> constant -> constant
-  | CMin : constant -> constant -> constant
-  | C0 : constant.
-
-Definition compute_exprnf_cst (cst: list (nat * bool)): constant :=
+Definition compute_exprnf_cst (cst: list (Z * bool)): Z :=
   match cst with
-  | [] => C0
+  | [] => 0
   | (e, b) :: cst' =>
     fold_left (fun acc '(e, b) =>
-      if (b:bool) then CAdd acc (CAbstr e) else CSub acc (CAbstr e)
-    ) cst' (if (b:bool) then CAbstr e else COpp (CAbstr e))
+      if (b:bool) then acc + e else acc - e
+    ) cst' (if (b:bool) then e else - e)
   end.
 
 Fixpoint compute_assign
-  (maxvar assignClen: nat) (assign: list var_assign) (assignC: list constant) :
-  option (list constant)
+  (maxvar assignZlen: nat) (assign: list var_assign) (assignZ: list Z) :
+  option (list Z)
 :=
   match assign with
-  | [] => ret assignC
+  | [] => ret assignZ
   | a :: assign' =>
     let get_value := (fun var =>
       let revidx := (maxvar - var)%nat in
-      let idx := (assignClen - 1 - revidx)%nat in
-      nth_error assignC idx
+      let idx := (assignZlen - 1 - revidx)%nat in
+      nth_error assignZ idx
     ) in
     let compute_exprnf := (fun '(vars, cst) =>
       monad_fold_left (fun acc '(var, b) =>
         var_value <- get_value var ;;
-        ret (if (b:bool) then CAdd acc var_value else CSub acc var_value)
+        ret (if (b:bool) then acc + var_value else acc - var_value)
       ) vars (compute_exprnf_cst cst)
     ) in
     match a with
-    | whatever => compute_assign maxvar (S assignClen) assign' (C0 :: assignC)
+    | whatever => compute_assign maxvar (S assignZlen) assign' (0 :: assignZ)
     | maxof l =>
       lc <- monad_map compute_exprnf l ;;
-      a_assign <- reduce_error CMax lc ;;
-      compute_assign maxvar (S assignClen) assign' (a_assign :: assignC)
+      a_assign <- reduce_error Z.max lc ;;
+      compute_assign maxvar (S assignZlen) assign' (a_assign :: assignZ)
     | minof l =>
       lc <- monad_map compute_exprnf l ;;
-      a_assign <- reduce_error CMin lc ;;
-      compute_assign maxvar (S assignClen) assign' (a_assign :: assignC)
+      a_assign <- reduce_error Z.min lc ;;
+      compute_assign maxvar (S assignZlen) assign' (a_assign :: assignZ)
     end
   end.
-
-(* Fixpoint expr_abstract_terms (e: expr): list Z := *)
-(*   match e with *)
-(*   | EAdd e1 e2 => expr_abstract_terms e1 ++ expr_abstract_terms e2 *)
-(*   | EVar _ _ => [] *)
-(*   | EAbstr x _ => [x] *)
-(*   end. *)
-
-(* Definition ineqs_abstract_terms (ineqs: list (expr * expr)): list Z := *)
-(*   fold_left (fun acc '(e1, e2) => *)
-(*     acc ++ expr_abstract_terms e1 ++ expr_abstract_terms e2 *)
-(*   ) ineqs []. *)
 
 Definition main_pre (ineqs: list (expr * expr)): option (nat * list exprnf) :=
   maxvar <- fold_left (fun acc ee =>
@@ -328,56 +282,52 @@ Definition main_pre (ineqs: list (expr * expr)): option (nat * list exprnf) :=
   ) ineqs ;;
   ret (maxvar, ineqs_nf).
 
-Definition main (ineqs: list (expr * expr)): option (list constant * list constant) :=
+Definition main (ineqs: list (expr * expr)): option (list Z * list Z) :=
   do (maxvar, ineqs_nf) <- main_pre ineqs ;;
   do (assign, final_ineqs) <- loop 5000 0 maxvar [] ineqs_nf ;;
-  assignC <- compute_assign maxvar O assign [] ;;
+  assignZ <- compute_assign maxvar O assign [] ;;
   final_ineqs <- monad_map (fun (e: exprnf) =>
     match e with
     | ([], cst) => Some (compute_exprnf_cst cst)
     | _ => None
     end
   ) final_ineqs ;;
-  ret (assignC, final_ineqs).
+  ret (assignZ, final_ineqs).
 
-Fixpoint denote_constant (abstr: list Z) (c: constant) : option Z :=
-  match c with
-  | CAbstr n => nth_error abstr n
-  | COpp c =>
-    z <- denote_constant abstr c ;;
-    ret (- z)
-  | CAdd c1 c2 =>
-    z1 <- denote_constant abstr c1 ;;
-    z2 <- denote_constant abstr c2 ;;
-    ret (z1 + z2)
-  | CSub c1 c2 =>
-    z1 <- denote_constant abstr c1 ;;
-    z2 <- denote_constant abstr c2 ;;
-    ret (z1 - z2)
-  | CMax c1 c2 =>
-    z1 <- denote_constant abstr c1 ;;
-    z2 <- denote_constant abstr c2 ;;
-    ret (Z.max z1 z2)
-  | CMin c1 c2 =>
-    z1 <- denote_constant abstr c1 ;;
-    z2 <- denote_constant abstr c2 ;;
-    ret (Z.min z1 z2)
-  | C0 => Some 0
+Declare Reduction elia_red :=
+  cbn [add_var merge_vars add_nf neg_nf nf
+       maxvar maxvar2
+       split_var classify_ineqs step loop
+       compute_exprnf_cst compute_assign
+       main_pre main
+       monad_map monad_fold_left reduce_error reduce fold_left nth_error
+       ret bind option_monad
+       Nat.max Nat.sub Nat.eqb Nat.ltb Nat.leb
+       List.app List.map bool_eq negb
+      ].
+
+Fixpoint expr_abstract_terms (e: expr): list Z :=
+  match e with
+  | EAdd e1 e2 => expr_abstract_terms e1 ++ expr_abstract_terms e2
+  | EVar _ _ => []
+  | EAbstr x _ => [x]
   end.
 
-Definition denote_assign (abstr: list Z) (assign: list constant): option (list Z)
-:=
-  monad_map (denote_constant abstr) assign.
+Definition ineqs_abstract_terms (ineqs: list (expr * expr)): list Z :=
+  fold_left (fun acc '(e1, e2) =>
+    acc ++ expr_abstract_terms e1 ++ expr_abstract_terms e2
+  ) ineqs [].
 
-Definition denote_final_ineqs
-  (abstr: list Z) (final_ineqs: list constant) : option Prop
-:=
-  ineqs <-
-    monad_map (fun c =>
-      z <- denote_constant abstr c ;;
-      ret (z <= 0)
-    ) final_ineqs ;;
-  ret (reduce and ineqs True).
+Declare Reduction abstract_terms_red :=
+  cbn [expr_abstract_terms ineqs_abstract_terms
+       List.app fold_left].
+
+Definition ineqs_of_csts (csts: list Z): Prop :=
+  let ineqs := List.map (fun (x: Z) => (x <= 0)) csts in
+  reduce and ineqs True.
+
+Declare Reduction ineqs_of_csts_red :=
+  cbn [ineqs_of_csts List.map reduce fold_left].
 
 Ltac do_ex l :=
   lazymatch l with
@@ -390,21 +340,6 @@ Ltac do_ex l :=
 Require Import Psatz.
 Require Import ssreflect.
 
-(* Ltac abstract_over tms cont := *)
-(*   lazymatch tms with *)
-(*   | [] => cont ltac:(fun tt => idtac) ltac:(fun tt => idtac) *)
-(*   | ?tm :: ?tms' => *)
-(*     let X := fresh "x" in *)
-(*     let XH := fresh in *)
-(*     let z := fresh "z" in *)
-(*     set X := tm; assert (X = tm) as XH by reflexivity; *)
-(*     revert XH; generalize X; clear X; intros; *)
-(*     abstract_over tms' ltac:(fun concretize cleanup => *)
-(*       cont ltac:(fun tt => subst X; concretize tt) *)
-(*            ltac:(fun tt => clear XH; cleanup tt) *)
-(*     ) *)
-(*   end. *)
-
 Ltac abstract_over tms cont :=
   lazymatch tms with
   | [] => cont constr:(@nil Z)
@@ -416,17 +351,24 @@ Ltac abstract_over tms cont :=
 
 Goal 0 <= 1.
   let tms := constr:([0;1]) in
-  abstract_over tms ltac:(fun XS => idtac XS).
+  abstract_over tms ltac:(fun XS => pose XS).
 Abort.
 
-Ltac abstract_quote cont :=
+Ltac quote_ineqs cont :=
   match goal with |- ?X =>
     quote_under_ex X ltac:(fun t =>
-      reflect_ineqs t ltac:(fun rt abstr =>
-        abstract_over abstr ltac:(fun abstr' =>
-        cont rt abstr'
-      )))
+      reflect_ineqs t ltac:(fun rt =>
+        let rt := eval cbn [List.app] in rt in
+        cont rt
+    ))
   end.
+
+Ltac abstract_over_abstract cont :=
+  quote_ineqs ltac:(fun rt =>
+    let abstr := eval abstract_terms_red in (ineqs_abstract_terms rt) in
+    abstract_over abstr ltac:(fun abstr' =>
+    cont abstr'
+  )).
 
 Ltac subst_all l :=
   lazymatch l with
@@ -435,26 +377,16 @@ Ltac subst_all l :=
   end.
 
 Ltac elia_core :=
-  abstract_quote ltac:(fun rt abstr =>
-    let main_ret := eval cbn in (main rt) in
-    match main_ret with
-    | Some (?l, ?final) =>
-      let final :=
-          eval cbn [denote_final_ineqs denote_constant
-                    monad_map reduce fold_left nth_error
-                    ret bind option_monad]
-      in (denote_final_ineqs abstr final) in
-      let l :=
-          eval cbn [denote_assign denote_constant
-                    nth_error monad_map ret bind option_monad]
-      in (denote_assign abstr l) in
-      match final with Some ?finalP =>
-      match l with Some ?l =>
+  abstract_over_abstract ltac:(fun abstr =>
+    quote_ineqs ltac:(fun rt =>
+      let main_ret := eval elia_red in (main rt) in
+      match main_ret with
+      | Some (?l, ?final) =>
+        let finalP := eval ineqs_of_csts_red in (ineqs_of_csts final) in
         cut finalP; cycle 1;
-        [ subst_all abstr | intro; do_ex l ]
-      end end
-    end
-    ).
+        [ subst_all abstr; cbn | intro; do_ex l ]
+      end
+    )).
 
 Ltac elia :=
   elia_core;
