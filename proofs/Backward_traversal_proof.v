@@ -6,20 +6,27 @@ Require Import CFML.Stdlib.Pervasives_proof.
 (* Load the CF definitions. *)
 Require Import Simple_sparse_ml.
 
+Require Import BigO.CFMLBigO.
+Require Import ssreflect.
+Require Import PolTac.PolTac.
+Require Import elia.
+
 From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
-Require Import Label.Plugin.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import GraphModel GraphImpl GraphInv Graph Paths.
 Require Import IFold_proof.
-
-Require Import BigO.CFMLBigO.
-
-Require Import elia.
-
 Require Traversal.
+
+Ltac done ::= solve [autos~].
+
+(* TODO: move *)
+Ltac case_max :=
+  match goal with |- context [Z.max ?n ?m] =>
+    destruct (Z.max_spec_le n m) as [(_ & ->) | (_ & ->)]
+  end.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -175,130 +182,6 @@ Qed.
 
 (******************************************************************************)
 
-  Hypothesis cred_pre_split : forall A (F:~~A) H Q c1 c2,
-    F (\$ c1 \* \$ c2 \* H) Q ->
-    F (\$ (c1 + c2) \* H) Q.
-
-
-
-From Coq Require Import ssreflect.
-
-Ltac done ::= solve [autos~].
-
-Require Import BigO.BigEnough.
-
-Ltac case_max :=
-  match goal with |- context [Z.max ?n ?m] =>
-    destruct (Z.max_spec_le n m) as [(_ & ->) | (_ & ->)]
-  end.
-
-Require Import BigO.Filter.
-
-Require Import PolTac.PolTac.
-Global Transparent Z.mul Z.add Z.sub Z.div.
-Global Transparent N.mul N.add N.sub N.div.
-Global Transparent Nat.mul Nat.add Nat.sub Nat.div Nat.max.
-Global Transparent Zplus Zmult Zopp.
-
-Arguments Z.add : simpl nomatch.
-Arguments Z.mul : simpl nomatch.
-Arguments Z.opp : simpl nomatch.
-
-(* XXX close *)
-Ltac big_close i :=
-  instantiate (1 := 0) in (Value of i);
-  exists i; reflexivity.
-
-Lemma local_frame_with_credits : forall B H1 H2 (Q1: B->hprop) (F:~~B) H Q c1 c2,
-  is_local F ->
-  F H1 Q1 ->
-  \$ c1 \* H ==> H1 \* H2 ->
-  Q1 \*+ (\$ c2 \* H2) ===> Q ->
-  F (\$ (c1 + c2) \* H) Q.
-Proof.
-  introv L F1 HI1 HI2.
-  rewrite credits_split_eq.
-  xapply F1. xchange HI1. hsimpl. xchange HI2. hsimpl.
-Qed.
-
-Ltac cfml_postcondition_contains_credits tt :=
-  let Q := cfml_get_postcondition tt in
-  lazymatch Q with
-  | context [ \$ _ ] => constr:(true : bool)
-  | _ => constr:(false : bool)
-  end.
-
-Ltac xapply_core H cont1 cont2 ::=
-  forwards_nounfold_then H ltac:(fun K =>
-    match cfml_postcondition_is_evar tt with
-    | true => eapply local_frame; [ xlocal | sapply K | cont1 tt | try xok ]
-    | false =>
-      match cfml_postcondition_contains_credits tt with
-      | true =>
-        eapply local_frame_with_credits; [ xlocal | sapply K | cont1 tt | cont2 tt ]
-      | false =>
-        eapply local_frame_gc; [ xlocal | sapply K | cont1 tt | cont2 tt ]
-      end
-    end).
-
-(* FIXME: this function is too specific to the hsimpl called after xapply in
-   xapp? *)
-(* Ltac hsimpl_inst_credits_cost_setup tt ::= *)
-(*   match goal with *)
-(*   | |- \$ ?cost ==> _ => is_evar cost; apply hsimpl_start_1 *)
-(*   | |- \$ ?cost \* _ ==> _ => is_evar cost *)
-(*   (* | |- \$ (?cost _) ==> _ => is_evar cost; apply hsimpl_start_1 *) *)
-(*   (* | |- \$ (?cost _) \* _ ==> _ => is_evar cost *) *)
-(*   (* these cases should not be necessary, because of refine_credits_preprocess? *) *)
-(*   end; *)
-(*   lazymatch goal with *)
-(*   | |- _ ==> _ \* \$ _ => apply hsimpl_starify *)
-(*   | |- _ ==> \$ _ \* _ => apply hsimpl_starify_left *)
-(*   | |- _ ==> _ \* \$ _ \* _ => idtac *)
-(*   (* FIXME? *) *)
-(*   | |- _ ==> (_ \* \$ _) \* _ => apply hsimpl_assoc_right_1 *)
-(*   | |- _ ==> (\$ _ \* _) \* _ => apply hsimpl_assoc_right_2 *)
-(*   | |- _ ==> (_ \* \$ _ \* _) \* _ => apply hsimpl_assoc_right_3 *)
-(*   (* *) *)
-(*   | |- _ ==> ?Q => *)
-(*     lazymatch Q with *)
-(*     | context [ \$ _ ] => *)
-(*       (* for example, if the credits are behind a Hexists... *) *)
-(* (*          TODO: this is a workaround, find a better solution *) *)
-(*       fail *)
-(*     | _ \* _ => apply intro_zero_credits_right *)
-(*     end *)
-(*   end. *)
-
-(* instantiate c with c1 + c2 *)
-(* Lemma L : forall A B H1 (H2: A -> B -> hprop) c1 c2, *)
-(*   exists c, *)
-(*   \$ c \* H1 ==> Hexists x y, \$ c1 \* H2 x y \* \$ c2. *)
-(* Abort. *)
-
-(* PRE \$ xx \* \$ ?yy \* .. POST _ CODE _
-
-  yy should be put in front before calling a reasoning rule w/ refine credits
-*)
-
-(* \$ ?c1 \* .. ==> Hexists x, \$ c2 \* .. *)
-(* currently works by chance with standard hsimpl (because of hsimpl_find_same)
-   if we avoid doing stupid stuff in hsimpl_inst_credits_cost_setup *)
-
-(*
-  \$ ?c1 \* .. ==> \$ c2 \* ..
-
-  when unify c1 c2 fails
-
-  -> subgoal: c1 <= c2
-*)
-
-Require Import BigO.Generic BigO.DominatedNary BigO.LimitNary.
-Require Import BigO.LibZExtra.
-Require Import BigO.UltimatelyGreater.
-
-Instance Zle_rew : RelationClasses.RewriteRelation Z.le.
-
 Lemma visit_backward_spec :
   specO (product_filterType Z_filterType Z_filterType) ZZle
   (fun cost =>
@@ -369,7 +252,6 @@ Proof.
   ).
 
   xlet as [[stack'' fuel'] continue].
-  (* eapply cred_pre_split. (* FIXME: ? *) *)
   xapp_spec~ (spec ifold_remaining_spec) (* FIXME *)
     (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
       Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I \*
@@ -401,16 +283,14 @@ Proof.
         subst y. xbreak~. subst invfuel. splits~. }
       xapps~. xapps~. xif.
       { (* M y = m *)
-        (* FIXME: two credits in post under a Hexists. *)
-        (* eapply cred_pre_split.  *)xcontinue~.
+        xcontinue~.
         subst invfuel. rewrite mkedges_cons in Hinvb'.
         split. applys~ invb_skip_marked x. splits~.
         { apply~ finite_union. apply~ finite_single. }
         { case_if~. case_if~. rewrite <-Hvis.
           rewrite~ card_disjoint_union_single. } }
       { (* Mark y and add it to the stack *)
-        xapps~.
-        (* eapply cred_pre_split.  *)xcontinue~.
+        xapps~. xcontinue~.
         rewrite mkedges_cons in Hinvb'.
         subst invfuel. split. applys~ invb_mark. splits~.
         { rew_listx. math. }

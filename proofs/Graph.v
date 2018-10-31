@@ -14,7 +14,7 @@ Context `{GM: GraphModel node}.
 Definition Graph G L M r: hprop :=
   Hexists I,
   r ~> GraphImpl G L M I
-  \* \$ potential G L
+  \* \$ potential G L (* TODO change *)
   \* \[ Inv G L I ].
 
 (* Boilerplate lemmas for folding/unfolding the predicate *)

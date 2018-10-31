@@ -15,12 +15,6 @@ Require Import BigO.CFMLBigO.
 Require Import Psatz.
 
 (******************************************************************************)
-Require Import BigO.Filter.
-(* FIXME: without it, cleanup_cost fails...??? *)
-
-Require Import BigO.Monotonic.
-Require Import BigO.Dominated.
-Require Import BigO.UltimatelyGreater.
 
 Ltac case_max :=
   match goal with |- context [Z.max ?n ?m] =>

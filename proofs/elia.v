@@ -20,6 +20,9 @@ Ltac reflect_expr' term sign cont :=
     reflect_expr' x sign ltac:(fun e1 =>
     reflect_expr' y sign_op ltac:(fun e2 =>
     cont (EAdd e1 e2)))
+  | tApp (tConst "Coq.ZArith.BinIntDef.Z.opp" []) [?x] =>
+    let sign_op := eval cbv in (negb sign) in
+    reflect_expr' x sign_op ltac:(fun e1 => cont e1)
   | tRel ?n =>
     cont (EVar n sign)
   | ?x =>
@@ -32,7 +35,7 @@ Ltac reflect_expr term cont :=
 Goal 5 + 3 + 5 - 2 + 5 = 0.
   match goal with |- ?X = _ =>
     quote_term X ltac:(fun t =>
-    reflect_expr t ltac:(fun e => idtac e))
+    reflect_expr t ltac:(fun e => pose e))
   end.
 Abort.
 
@@ -78,12 +81,13 @@ Ltac reflect_ineqs term cont :=
     reflect_expr x ltac:(fun e1 =>
     reflect_expr y ltac:(fun e2 =>
     cont constr:([(e2, e1)])))
+  | ?z => fail 100 "reflect_ineqs: unrecognized term" z
   end.
 
 Goal 3 + 5 - 2 <= 0.
   match goal with |- ?X =>
     quote_term X ltac:(fun t =>
-    reflect_ineqs t ltac:(fun e => idtac e))
+    reflect_ineqs t ltac:(fun e => pose e))
   end.
 Abort.
 
