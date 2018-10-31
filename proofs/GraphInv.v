@@ -4,7 +4,7 @@ From Coq Require Import Reals.
 From Coq.micromega Require Import Lra.
 
 From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics
-                        LibEpsilon LibWf.
+                        LibEpsilon LibWf LibFun.
 Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
@@ -451,6 +451,79 @@ Proof.
   - intros Hlst. rewrite LibList.fold_cons, LibList.length_cons. simpl.
     rewrite Z_of_nat_S, Z.mul_succ_l, Z.add_comm.
     eauto 10 using Inv_level_upper_bound, Zplus_le_compat.
+Qed.
+
+Import LibList.
+
+Lemma card_out_edges_as_list : forall G x,
+  card (out_edges G x) =
+  length (map snd (filter (fun '(u, v) => u = x) (to_list (edges G)))).
+Proof.
+  intros. apply list_repr_inv_card. split.
+  { assert (HH: noduplicates (to_list (edges G))).
+    { eapply noduplicates_of_list_repr.
+      apply list_repr_to_list_of_finite. apply finite_graph_edges. }
+    revert HH. generalize (to_list (edges G)).
+    induction 1 as [|[u v] l' HM Hl HI] using noduplicates_ind .
+    - rewrite filter_nil, map_nil. apply noduplicates_nil.
+    - rewrite filter_cons. case_if.
+      + subst u. rewrite map_cons. simpl. apply~ noduplicates_cons.
+        intros HM'. forwards~ [uv' [H1 H2]]: map_mem. destruct uv' as [u' v'].
+        simpl in H2. subst v'. forwards~ [? ?]: mem_filter_inv. simpl in *. subst~.
+      + auto. }
+  { intro z. split; intro HH.
+    { unfold out_edges. rew_set. forwards~ [[u' v'] [H2 ?]]: map_mem HH.
+      simpl in *. subst v'. forwards~ [? ->]: mem_filter_inv H2.
+      rewrite~ finite_in_iff_mem_to_list. apply finite_graph_edges. }
+    { unfold out_edges in HH. rew_set in HH.
+      change z with (snd (x, z)). apply mem_map. apply~ mem_filter.
+      rewrite~ <-finite_in_iff_mem_to_list. apply finite_graph_edges. } }
+Qed.
+
+Lemma anti_potential_bump_level : forall G L x,
+  anti_potential G L + card (out_edges G x) = anti_potential G (fupdate L x (L x + 1)).
+Proof.
+  intros. unfold anti_potential.
+  rewrite !fold_eq_fold_to_list, card_out_edges_as_list.
+  generalize (to_list (edges G)). intro edges. induction edges as [|[u v] edges' IH].
+  { rewrite fold_nil, length_nil, Z.add_0_r. reflexivity. }
+  { rewrite fold_cons, filter_cons, fold_cons. case_if.
+    { subst u. rewrite map_cons, length_cons.
+      fupdate_case. rewrite <-IH. unfold LibMonoid.monoid_oper. math. }
+    { fupdate_case. rewrite <-IH. unfold LibMonoid.monoid_oper. math. } }
+Qed.
+
+Lemma anti_potential_weaken_level : forall G L x l,
+  L x <= l ->
+  anti_potential G L <= anti_potential G (fupdate L x l).
+Proof.
+  introv Hl. unfold anti_potential.
+  rewrite !fold_eq_fold_to_list.
+  generalize (to_list (edges G)). intro edges. induction edges as [|[u v] edges' IH].
+  { rewrite !fold_nil. reflexivity. }
+  { rewrite !fold_cons. simpl. fupdate_case. subst. math. }
+Qed.
+
+Lemma potential_bump_level : forall G L x,
+  potential G L = potential G (fupdate L x (L x + 1)) + card (out_edges G x).
+Proof.
+  intros. unfold potential. rewrite~ <-anti_potential_bump_level.
+Qed.
+
+Lemma potential_weaken_level : forall G L x l,
+  L x <= l ->
+  potential G (fupdate L x l) <= potential G L.
+Proof.
+  intros. unfold potential. forwards~: anti_potential_weaken_level G L.
+Qed.
+
+Lemma potential_weaken_bump_level : forall G L x l,
+  L x < l ->
+  potential G (fupdate L x l) + card (out_edges G x) <= potential G L.
+Proof.
+  intros. rewrite (potential_bump_level G L x). apply Zplus_le_compat_r.
+  etransitivity; cycle 1. applys (>>potential_weaken_level x l).
+  now fupdate_case. now rewrite fupdate_fupdate_same.
 Qed.
 
 End GraphInv.

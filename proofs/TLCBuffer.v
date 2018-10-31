@@ -324,6 +324,13 @@ Qed.
 Definition fupdate_add A B (f: A -> set B) a b :=
   fupdate f a (f a \u \{b}).
 
+Lemma finite_in_iff_mem_to_list : forall A (E: set A) (x: A),
+  LibSet.finite E ->
+  (x \in E <-> LibList.mem x (to_list E)).
+Proof.
+  introv HF. rewrite~ finite_eq_in_iff_mem_to_list in HF.
+Qed.
+
 End Set_.
 
 (******************************************************************************)
@@ -359,6 +366,12 @@ Ltac fupdate_case :=
 
 Ltac fupdate_case_in H :=
   rewrite fupdate_eq in H; case_if~.
+
+Lemma fupdate_fupdate_same : forall A B f (x:A) (y y':B),
+  fupdate (fupdate f x y) x y' = fupdate f x y'.
+Proof.
+  intros. apply fun_ext_1. intro. repeat fupdate_case.
+Qed.
 
 (******************************************************************************)
 

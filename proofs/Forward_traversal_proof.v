@@ -633,14 +633,12 @@ Proof.
     2 * potential_cst + cred_inv ys stack L true).
   { intros. rewrite /cred_inv length_cons. by pols. }
 
-  assert (Hcredbump: forall y ys stack L,
-    L y < new_level ->
-    cred_inv ys (y :: stack) (fupdate L y new_level) true <=
-    potential_cst + cred_inv ys stack L true).
+  assert (Hcredbump: forall y ys stack L',
+    L' y < new_level ->
+    cred_inv ys (y :: stack) (fupdate L' y new_level) true <=
+    potential_cst + cred_inv ys stack L' true).
   { intros. rewrite /cred_inv stack_potential_cons.
-    pols.
-    assert (Hpot: potential G (fupdate L1 y new_level) + card (out_edges G y) <= potential G L1) by admit.
-    rewrite -Hpot //. by pols. }
+    pols. rewrite -(potential_weaken_bump_level G L') //. by pols. }
 
   assert (Hcredstop: forall ys stack L,
     cred_inv ys stack L true = cred_inv ys stack L false + stop_cost).
@@ -845,22 +843,8 @@ Proof.
     end.
     rewrite -/potential_cst stack_potential_cons stack_potential_nil. pols.
     assert (0 <= potential_cst) by admit. (* FIXME! *)
-    assert (Hpot:
-      potential G (fupdate L w new_w_level) + card (out_edges G w) <=
-      potential G L) by admit.
-    transitivity (
-      2 * potential_cst * (
-        (potential G (fupdate L w new_w_level) + card (out_edges G w)) -
-        potential G L
-      ) + potential_cst).
-    math_lia.
-    transitivity (
-      2 * potential_cst * (
-        potential G L -
-        potential G L
-      ) + potential_cst).
-    math_nia.
-    (* pols *) rewrite Z.sub_diag Z.mul_0_r Z.add_0_l. reflexivity. }
+    forwards~: potential_weaken_bump_level G L w new_w_level.
+    transitivity potential_cst. math_nia. reflexivity. }
 
   intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). destruct res.
   { hsimpl; try splits~.
