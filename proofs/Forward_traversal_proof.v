@@ -38,12 +38,6 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 Ltac done ::= solve [autos~].
 
-(* TODO: move *)
-Ltac case_max :=
-  match goal with |- context [Z.max ?n ?m] =>
-    destruct (Z.max_spec_le n m) as [(_ & ->) | (_ & ->)]
-  end.
-
 (******************************************************************************)
 
 Definition edge_to_upd G L0 new_level :=

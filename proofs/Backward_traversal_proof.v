@@ -22,12 +22,6 @@ Require Traversal.
 
 Ltac done ::= solve [autos~].
 
-(* TODO: move *)
-Ltac case_max :=
-  match goal with |- context [Z.max ?n ?m] =>
-    destruct (Z.max_spec_le n m) as [(_ & ->) | (_ & ->)]
-  end.
-
 Open Scope set_scope.
 Open Scope graph_scope.
 
