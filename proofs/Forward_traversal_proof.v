@@ -540,7 +540,11 @@ Definition stack_potential G stack :=
 
 Lemma stack_potential_nonneg : forall G stack,
   0 <= stack_potential G stack.
-Admitted.
+Proof.
+  unfold stack_potential. induction stack as [|x stack' HI].
+  { rewrite LibList.fold_nil. reflexivity. }
+  { rewrite LibList.fold_cons. simpl. rewrite~ <-HI. }
+Qed.
 
 Lemma stack_potential_cons : forall G x stack,
   stack_potential G (x :: stack) =
@@ -599,7 +603,7 @@ Proof.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~.
     rewrite -stack_potential_nonneg //.
-    rewrite -Inv_potential_pos //. admit. (* TODO *)
+    rewrite -Inv_potential_pos //. admit. (* TODO! *)
     forwards~: invf_complete0. unpack. splits~.
     { now applys~ invf_level_increases. }
     { now applys~ invf_level_source. }
