@@ -16,11 +16,6 @@ Require Import Psatz.
 
 (******************************************************************************)
 
-Ltac case_max :=
-  match goal with |- context [Z.max ?n ?m] =>
-    destruct (Z.max_spec_le n m) as [(? & ->) | (? & ->)]
-  end.
-
 (*
 Lemma ifold_spec : forall A (l: list A) B Inv,
   InterruptibleFold Simple_sparse_ml.ifold
