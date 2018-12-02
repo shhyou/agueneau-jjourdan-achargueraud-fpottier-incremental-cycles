@@ -595,11 +595,7 @@ Proof.
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
   gen L M I visited visited_edge stack. induction_wf IH: (downto 0) measure; hide IH.
   introv -> HInv.
-  xcf.
-  match goal with |- PRE ?H1 \* ?H2 \* ?H3 \* ?H4 POST ?Q CODE ?C =>
-    enough (PRE H3 \* H1 \* H2 \* H4 POST Q CODE C) by admit
-  end.
-  weaken. xpay. xmatch_no_intros.
+  xcf. weaken costf. xpay. xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~.
     rewrite -stack_potential_nonneg //.
@@ -843,7 +839,7 @@ Proof.
   { applys~ invf_init. }
   { match goal with |- \$ ?c1 \* \$ ?c2 ==> ?H \* \$ ?c3 \* \$ ?c4 =>
       unify H \[]; (*??*)
-      enough (c3 + c4 - c1 <= c2) by admit
+      enough (c3 + c4 - c2 <= c1) by admit
     end.
     rewrite -/potential_cst stack_potential_cons stack_potential_nil. pols.
     assert (0 <= potential_cst) by admit. (* FIXME! *)
