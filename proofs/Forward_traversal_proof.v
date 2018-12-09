@@ -557,6 +557,7 @@ Proof. intros. reflexivity. Qed.
 
 Definition visit_forward_spec :
   sigT (fun (potential_cst : Z) =>
+  (0 <= potential_cst) *
   spec1 [cost] (
     forall g G L0 L M I0 I,
     forall (new_level: int) (source: node)
@@ -569,6 +570,9 @@ Definition visit_forward_spec :
            g ~> GraphImpl G L M I)
       POST (fun (res: forward_traversal_result_) =>
         Hexists L' I', g ~> GraphImpl G L' M I' \*
+        (match res with
+         | F_FoundPath => \[]
+         | F_Done => \$ (2 * potential_cst * potential G L') end) \*
         \[
           (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
           (L' source = new_level) /\
@@ -585,11 +589,11 @@ Definition visit_forward_spec :
              (forall x, x \notin nodes G -> L' x = L0 x) /\
              (forall t, reachable (edge_to_upd G L0 new_level) source t ->
                         M t <> m)
-           end ]))).
+           end ])))%type.
 Proof.
   begin defer assuming potential_cst stop_cost in _g. exists potential_cst.
   let t := type of stop_cost in unify t int.
-  defer Ha: (0 <= potential_cst).
+  defer Ha: (0 <= potential_cst). split; [ apply Ha |].
   begin defer assuming costf in gcost.
   xspecO (fun (_:unit) => costf). defer Hcost: (0 <= costf).
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
@@ -599,7 +603,6 @@ Proof.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~.
     rewrite -stack_potential_nonneg //.
-    rewrite -Inv_potential_pos //. admit. (* TODO! *)
     forwards~: invf_complete0. unpack. splits~.
     { now applys~ invf_level_increases. }
     { now applys~ invf_level_source. }
@@ -628,6 +631,11 @@ Proof.
      2 * potential_cst * potential G L +
      if continue then stop_cost else 0).
 
+  (* assert (cred_inv_pos: forall ys stack L continue, *)
+  (*   0 <= cred_inv ys stack L continue). *)
+  (* { intros. rewrite /cred_inv. repeat apply Z.add_nonneg_nonneg; auto. *)
+  (*   math_nia. forwards: stack_potential_nonneg G stack. math_nia. *)
+
   assert (Hcredys: forall y ys stack L,
     cred_inv (y :: ys) stack L true =
     2 * potential_cst + cred_inv ys stack L true).
@@ -647,7 +655,7 @@ Proof.
   (* Loop invariant for fold *)
   xlet as [stack'' continue].
 
-  erewrite credits_split_eq. (* FIXME *)
+  (* erewrite credits_split_eq. (* FIXME *) *)
   xapp_spec~ (spec ifold_remaining_spec) (* FIXME *)
     (fun (ys': list node) (stack'': list node) (continue: bool) =>
       Hexists L' I' visited visited_edge ys'', g ~> GraphImpl G L' M I' \*
@@ -698,13 +706,10 @@ Proof.
     { rewrite Hcredys. pols. defer in _g. }
     { rewrite Hcredstop. pols. deferred in _g; by auto. } }
 
-  { match goal with |- \$?c1 \* \$?c2 \* \$?cc ==> ?H \* \$?c4 =>
-      unify H \[]; (* ?? *)
-      enough (cc = c4 - c1 - c2) by admit
-    end.
+  { piggybank+ (cost ifold_remaining_spec _). piggybank: *. rewrite <-Z.le_sub_le_add_l.
     rewrite /cred_inv stack_potential_cons. pols.
-    assert (length ys = nat_to_Z (card (out_edges G x))) as -> by admit.
-    pols. reflexivity. }
+    rewrite length_eq. erewrite -> (@length_to_set_noduplicates _ ys) by eassumption.
+    pols. piggybank: * done. }
 
   (* entering the loop *)
   { split. now applys~ invf_stack_pop. splits~. }
@@ -713,8 +718,7 @@ Proof.
   xpull. intros ys' L' I' visited' visited_edge' ys'' (Hinv'&?&?&?&?) Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
-    case_if~;[].
-    xrets~. admit. splits~.
+    case_if~;[]. xrets~. (* FIXME! *) admit. splits~.
     now apply~ invf_level_increases.
     now applys~ invf_level_source.
     { intros x'. forwards~ [?|[? ?]]: invf_level_increases Hinv' x'.
@@ -724,9 +728,10 @@ Proof.
 
   case_if~;[]. subst ys'' ys'.
   (* Tail-recursive call. *)
-  stop_refine. xapp~ Hinv'. now rew_list~.
-  { hsimpl_credits. (* FIXME? *)
-    rewrite /cred_inv length_nil. pols. defer in gcost. }
+  xapp~ Hinv'. (* FIXME?: super slow *)
+  now rew_list~.
+  { piggybank: *0. rewrite /cred_inv length_nil. pols. defer in gcost. }
+  hsimpl~.
 
   { repeat case_max; pols. (*hmm*)
     defer in gcost.
@@ -763,13 +768,11 @@ Proof.
     instantiate (1 := 0) in (Value of i);
     exists i; reflexivity
   end.
-
-  (* elia_core; [| math_lia]. pols. *)
-  Unshelve. (* ??? *) auto.
 Qed.
 
 Definition potential_cst : Z := projT1 visit_forward_spec.
-Definition visit_forward_specO := projT2 visit_forward_spec.
+Definition potential_cst_nonneg := fst (projT2 visit_forward_spec).
+Definition visit_forward_specO := snd (projT2 visit_forward_spec).
 
 (******************************************************************************)
 
@@ -809,7 +812,10 @@ Definition forward_traversal_spec :
     L w < new_w_level ->
     M w <> visited_backward ->
     app forward_traversal [g w new_w_level visited_backward]
-      PRE (\$ cost tt \* g ~> GraphImpl G L M I \* \$ (2 * potential_cst * potential G L) \* \[ Inv G L I ])
+      PRE (\$ cost tt \*
+           \$ (2 * potential_cst * potential G L) \*
+           g ~> GraphImpl G L M I \*
+           \[ Inv G L I ])
       POST (fun (res: forward_traversal_result_) =>
         Hexists L' I',
         \[    L' w = new_w_level
@@ -820,31 +826,24 @@ Definition forward_traversal_spec :
           g ~> GraphImpl G L' M I' \*
           \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
         | F_Done =>
+          g ~> GraphImpl G L' M I' \*
+          \$ (2 * potential_cst * potential G L') \*
           \[ (forall t, reachable (edge_to_upd G L new_w_level) w t ->
                        M t <> visited_backward)
              /\ Inv0 G L' I'
              /\ (forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level)
-                           \/ enough_edges_below G L' x) ] \*
-          g ~> GraphImpl G L' M I'
+                           \/ enough_edges_below G L' x) ]
         end)).
 Proof.
   xspecO_refine straight_line.
   intros. xcf. intro HInv.
-  (* match goal with |- PRE \$ ?c \* _ POST _ CODE _ => set (toto := c) end. *)
-  (* xopen g. *)
-  (* subst toto. *)
-  (* xpull; intros I HInv. *)
   xpay. xapp~. xapp~.
   xapp_spec (spec visit_forward_specO g G L (fupdate L w new_w_level)).
   { applys~ invf_init. }
-  { match goal with |- \$ ?c1 \* \$ ?c2 ==> ?H \* \$ ?c3 \* \$ ?c4 =>
-      unify H \[]; (*??*)
-      enough (c3 + c4 - c2 <= c1) by admit
-    end.
+  { piggybank: *.
     rewrite -/potential_cst stack_potential_cons stack_potential_nil. pols.
-    assert (0 <= potential_cst) by admit. (* FIXME! *)
-    forwards~: potential_weaken_bump_level G L w new_w_level.
-    transitivity potential_cst. math_nia. reflexivity. }
+    forwards~ Hpot: potential_weaken_bump_level G L w new_w_level.
+    rewrite -Hpot //; [|apply potential_cst_nonneg]. pols. piggybank: * done. }
 
   intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). destruct res.
   { hsimpl; try splits~.
@@ -858,7 +857,7 @@ Proof.
       intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
     { intros x Hx. rewrites~ <-(>>Inv_levels_outside_graph HInv x). } }
 
-  cleanup_cost. monotonic. apply cost_monotonic. dominated.
+  cleanup_cost. monotonic. dominated.
 Qed.
 
 End Forward_traversal.

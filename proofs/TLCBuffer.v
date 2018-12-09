@@ -91,6 +91,15 @@ Lemma mem_to_set : forall A (L: list A) x,
   mem x L = x \in to_set L.
 Admitted.
 
+Lemma length_to_set_noduplicates: forall A (L: list A) S,
+  noduplicates L ->
+  to_set L = S ->
+  length L = card S.
+Proof.
+  introv ? <-. erewrite list_repr_inv_card with (L:=L). auto.
+  split~. intros. rewrite mem_to_set. reflexivity.
+Qed.
+
 End List_Set.
 
 (******************************************************************************)

@@ -246,7 +246,24 @@ Proof.
   ).
 
   xlet as [[stack'' fuel'] continue].
-  xapp_spec~ (spec ifold_remaining_spec) (* FIXME *)
+  (* xapp_no_simpl_core (spec ifold_remaining_spec) *)
+  (*   (fun (ys': list node) '(stack'', fuel') (continue: bool) => *)
+  (*     Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I \* *)
+  (*     \$ cred_inv fuel' continue \* *)
+  (*     \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\ *)
+  (*        (if continue then ys'' = ys' else True) /\ *)
+  (*        fuel' <= fuel /\ *)
+  (*        invfuel continue fuel' /\ *)
+  (*        fuel' + length stack'' <= fuel + length stack' /\ *)
+  (*        finite visited_edge' /\ *)
+  (*        (If fuel' = -1 then *)
+  (*           (nat_to_Z(card visited_edge') = card visited_edge + fuel) *)
+  (*         else *)
+  (*           (card visited_edge' + fuel' = card visited_edge + fuel)) /\ *)
+  (*        M' x = m *)
+  (*      ]) ltac:(fun _ => xauto~). *)
+
+  xapp_spec (spec ifold_remaining_spec) (* FIXME *)
     (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
       Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I \*
       \$ cred_inv fuel' continue \*
@@ -329,26 +346,22 @@ Proof.
   case_if~; []. subst ys'.
   (* Tail-recursive call *)
   (* weaken. FIXME *) xapp~. now rew_list~.
+  { piggybank: *. rewrite <-Z.le_sub_le_add_l.
+    unfold cred_inv. rewrite (Z.max_r _ fuel') //.
+    transitivity ((a - step_cost) * fuel' + b * (fuel' + length stack'') + c - stop_cost). math_nia.
+    defer?: (0 <= a - step_cost).
+    transitivity ((a - step_cost) * fuel + b * (fuel + length stack') + c - stop_cost). math_nia.
+    assert (length stack' = length (x :: stack') - 1) as -> by rew_list~. rewrite Z.add_sub_assoc.
+    piggybank: * done. }
 
-  match goal with |- \$ ?cl \* \$ ?c ==> _ \* \$ ?cr =>
-    enough (cr - cl <= c) by admit
-  end.
-
-  unfold cred_inv. rewrite (Z.max_r _ fuel') //.
-  transitivity ((a - step_cost) * fuel' + b * (fuel' + length stack'') + c - stop_cost). math_nia.
-  defer?: (0 <= a - step_cost).
-  transitivity ((a - step_cost) * fuel + b * (fuel + length stack') + c - stop_cost). math_nia.
-  assert (length stack' = length (x :: stack') - 1) as -> by rew_list~. rewrite Z.add_sub_assoc.
-  reflexivity.
-
-  intros res. hpull; intros M'' (? & ? & ? & ?). hsimpl~.
+  intros res. hpull; intros M'' (? & ? & ? & ?). hsimpl.
   splits~. destruct~ res. by case_if~.
 
   simpl.
   assert (Hfs: 0 <= fuel + length stack) by rew_list~.
   generalize fuel (fuel + length stack) Hfuel Hfs.
   intros x y Hx Hy. clears Hfuel Hfs.
-  { rewrite (Z.max_r 0 0) // (Z.max_r 0 x) //. rewrite Z.max_r. math_lia.
+  { rewrite (Z.max_r 0 0) // Z.add_0_l (Z.max_r 0 x) //. rewrite Z.max_r. math_lia.
     repeat case_max; pols.
     - deferred; intros. defer: (1 <= c). math_nia.
     - rewrite <-Hy. pols.
@@ -410,33 +423,32 @@ Lemma backward_traversal_spec :
 Proof.
   xspecO_refine straight_line.
   introv Hvw Hv Hw Hlevels. xcf.
-  match goal with |- _ (\$ ?c \* _) _ => set (toto := \$ c) end.
-  xopen g. (* FIXME *)
-  subst toto.
+  (* FIXME *)
+  Ltac hsimpl_postprocess ::= fail.
+  xopen g. (* hsimpl XX *) rewrite star_neutral_l. apply pred_incl_refl.
+  Ltac hsimpl_postprocess ::= hsimplpp_pay_with_piggybank.
   xpull. intros I HInv.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
-  xapps~. xapps~.
-  xapp~ as visit_res.
+  xapps~. xapps~. xapp~ as visit_res.
   { forwards~: Inv_levels HInv v. }
-  { apply~ invb_init. intro x. fupdate_case. tauto.
-    iff HH; now false~. }
+  { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~. }
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VB_Found *)
-    xclose~ g. xrets.
+    xclose~ g. (* FIXME *) xrets.
     apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
     rel_crush. }
   { (* visit_res = VB_Timeout *)
-    xcleanpat. xclose~ g. xrets~. splits~.
+    xcleanpat. xclose~ g. (* FIXME *) xrets~. splits~.
     intros. applys~ exploit_reachable_incoming_level. }
   { (* visit_res = VB_Complete *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
-      xclose~ g. xrets~. splits~.
+      xclose~ g. (* FIXME *) xrets~. splits~.
       intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres w.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
-      xclose~ g. xrets~. splits~.
+      xclose~ g. (* FIXME *) xrets~. splits~.
       { intros. applys~ exploit_reachable_incoming_level. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 
