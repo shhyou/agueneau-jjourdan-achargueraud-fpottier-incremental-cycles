@@ -526,6 +526,36 @@ Proof.
   now fupdate_case. now rewrite fupdate_fupdate_same.
 Qed.
 
+(* The difference of potential when moving node [x] from level [l1] to [l2]. *)
+Definition deltap G L x l1 l2 :=
+  potential G (fupdate L x l1) - potential G (fupdate L x l2).
+
+Lemma deltap_nonneg: forall G L x l1 l2,
+  l1 <= l2 ->
+  0 <= deltap G L x l1 l2.
+Proof.
+  intros. unfold deltap. rewrite Z.le_0_sub.
+  assert (fupdate L x l2 = fupdate (fupdate L x l1) x l2) as ->.
+  { now rewrite fupdate_fupdate_same. }
+  apply potential_weaken_level. rewrite~ fupdate_same.
+Qed.
+
+Lemma potential_bump_levels: forall G L x l,
+  L x < l ->
+  potential G L = potential G (fupdate L x l)
+                  + card (out_edges G x)
+                  + deltap G L x (L x + 1) l.
+Proof.
+  intros. rewrite (potential_bump_level G L x). unfold deltap. math.
+Qed.
+
+Lemma potential_bump_levels_sub: forall G L x l,
+  L x < l ->
+  potential G (fupdate L x l) = potential G L
+                                - card (out_edges G x)
+                                - deltap G L x (L x + 1) l.
+Proof. intros. forwards~: potential_bump_levels G L x l. Qed.
+
 End GraphInv.
 
 Hint Resolve Inv_Inv0.

@@ -105,6 +105,12 @@ Proof.
   split~. intros. rewrite mem_to_set. reflexivity.
 Qed.
 
+Lemma double_inclusion : forall A (s1 s2 : set A),
+  s1 \c s2 ->
+  s2 \c s1 ->
+  s1 = s2.
+Proof. introv H1 H2. rew_set in *. firstorder. Qed.
+
 End List_Set.
 
 (******************************************************************************)

@@ -135,6 +135,58 @@ Proof.
 Qed.
 
 (******************************************************************************)
+(* Auxiliary definitions for the complexity analysis in the case where the
+   algorithm detects a cycle. *)
+
+Definition edges_unvisited G L new_level :=
+  set_st (fun '(x, y) => has_edge G x y /\ L x < new_level).
+
+Lemma edges_unvisited_edges: forall G L new_level,
+  edges_unvisited G L new_level \c edges G.
+Proof.
+  intros. unfold edges_unvisited. rew_set. intros [? ?]. rew_set. tauto.
+Qed.
+
+(* TODO: cleanup this mess *)
+Lemma edges_unvisited_fupdate : forall G L x new_level,
+  L x < new_level ->
+  card (edges_unvisited G (fupdate L x new_level) new_level) + card (out_edges G x) =
+  card (edges_unvisited G L new_level).
+Proof.
+  introv HLx.
+  rewrite -plus_nat_eq_plus_int.
+  apply eq_int_of_eq_nat.
+  assert (card (out_edges G x) = card (set_st (fun '(x', y) => has_edge G x' y /\ x = x'))) as ->.
+  { etransitivity.
+    { symmetry. apply injective_image_card with (f := (fun y => (x, y))).
+      { congruence. } eapply finite_incl; [| eapply (finite_graph G)]. unfold out_edges. rew_set. intro.
+      rew_set. autos~. }
+    { fequal. apply double_inclusion.
+      { rew_set. intro. rew_set. unfold LibFun.image. rew_set. intros [? [? ?]]. subst. autos~. }
+      { rew_set. intros [? ?]. rew_set. unfold LibFun.image. rew_set. intros [? ?]. subst.
+        eexists. splits~. autos~. } } }
+
+  rewrite -card_disjoint_union.
+  { eapply finite_incl. apply edges_unvisited_edges. apply finite_graph_edges. }
+  { eapply finite_incl; [| eapply (finite_graph_edges G)]. unfold edges_unvisited. rew_set. intros [? ?].
+    rew_set. tauto. }
+  { unfold edges_unvisited. rew_set. intros [? ?]. rew_set. intros [? ?] [? ?]. subst.
+    match goal with h: _ |- _ => fupdate_case_in h end. math. }
+
+  fequal. apply double_inclusion.
+  { rew_set. intros [? ?]. unfold edges_unvisited. rew_set. intros H.
+    fupdate_case_in H; branches; unpack; subst; splits~. }
+  { rew_set. intros [? ?]. unfold edges_unvisited. rew_set. intros [? ?].
+    fupdate_case. }
+Qed.
+
+Lemma edges_unvisited_fupdate_sub : forall G L x new_level,
+  L x < new_level ->
+  nat_to_Z (card (edges_unvisited G (fupdate L x new_level) new_level)) =
+  card (edges_unvisited G L new_level) - card (out_edges G x).
+Proof. intros. forwards~: edges_unvisited_fupdate G L x new_level. Qed.
+
+(******************************************************************************)
 
 Hint Resolve noduplicates_cons_tail noduplicates_cons_nomem.
 
@@ -431,12 +483,6 @@ Proof.
   { forwards~: invf_stack HI. rew_listx in *. tauto. }
 Qed.
 
-Lemma double_inclusion : forall A (s1 s2 : set A),
-  s1 \c s2 ->
-  s2 \c s1 ->
-  s1 = s2.
-Proof. introv H1 H2. rew_set in *. firstorder. Qed.
-
 Lemma invf_complete0 : forall G L0 L M I0 I new_level source target visited visited_edge,
   invf G L0 L M I0 I new_level source target visited visited_edge nil nil ->
      levels_pseudotopo G L
@@ -555,6 +601,11 @@ Lemma stack_potential_nil : forall G,
   stack_potential G nil = 0.
 Proof. intros. reflexivity. Qed.
 
+Definition pot_inv G L new_level leftover_credits :=
+     card (edges_unvisited G L new_level)
+     <= potential G L + card (edges G) + leftover_credits
+  /\ 0 <= leftover_credits.
+
 Ltac xbreakcontinue_nosimpl :=
   let b := fresh in
   let H := fresh in
@@ -562,85 +613,6 @@ Ltac xbreakcontinue_nosimpl :=
   first [ rewrite <-isTrue_eq_false_eq, isTrue_istrue in H
         | rewrite istrue_eq_eq_true in H ];
   subst b.
-
-(* TODO better name *)
-Definition edges_unvisited G L new_level :=
-  set_st (fun '(x, y) => has_edge G x y /\ L x < new_level).
-
-Lemma edges_unvisited_edges: forall G L new_level,
-  edges_unvisited G L new_level \c edges G.
-Proof.
-  intros. unfold edges_unvisited. rew_set. intros [? ?]. rew_set. tauto.
-Qed.
-
-(* TODO: cleanup this mess *)
-Lemma edges_unvisited_fupdate : forall G L x new_level,
-  L x < new_level ->
-  card (edges_unvisited G (fupdate L x new_level) new_level) + card (out_edges G x) =
-  card (edges_unvisited G L new_level).
-Proof.
-  introv HLx.
-  rewrite -plus_nat_eq_plus_int.
-  apply eq_int_of_eq_nat.
-  assert (card (out_edges G x) = card (set_st (fun '(x', y) => has_edge G x' y /\ x = x'))) as ->.
-  { etransitivity.
-    { symmetry. apply injective_image_card with (f := (fun y => (x, y))).
-      { congruence. } eapply finite_incl; [| eapply (finite_graph G)]. unfold out_edges. rew_set. intro.
-      rew_set. autos~. }
-    { fequal. apply double_inclusion.
-      { rew_set. intro. rew_set. unfold LibFun.image. rew_set. intros [? [? ?]]. subst. autos~. }
-      { rew_set. intros [? ?]. rew_set. unfold LibFun.image. rew_set. intros [? ?]. subst.
-        eexists. splits~. autos~. } } }
-
-  rewrite -card_disjoint_union.
-  { eapply finite_incl. apply edges_unvisited_edges. apply finite_graph_edges. }
-  { eapply finite_incl; [| eapply (finite_graph_edges G)]. unfold edges_unvisited. rew_set. intros [? ?].
-    rew_set. tauto. }
-  { unfold edges_unvisited. rew_set. intros [? ?]. rew_set. intros [? ?] [? ?]. subst.
-    match goal with h: _ |- _ => fupdate_case_in h end. math. }
-
-  fequal. apply double_inclusion.
-  { rew_set. intros [? ?]. unfold edges_unvisited. rew_set. intros H.
-    fupdate_case_in H; branches; unpack; subst; splits~. }
-  { rew_set. intros [? ?]. unfold edges_unvisited. rew_set. intros [? ?].
-    fupdate_case. }
-Qed.
-
-Lemma edges_unvisited_fupdate_sub : forall G L x new_level,
-  L x < new_level ->
-  nat_to_Z (card (edges_unvisited G (fupdate L x new_level) new_level)) =
-  card (edges_unvisited G L new_level) - card (out_edges G x).
-Proof. intros. forwards~: edges_unvisited_fupdate G L x new_level. Qed.
-
-Definition pot_inv G L new_level leftover_credits :=
-     card (edges_unvisited G L new_level)
-     <= potential G L + card (edges G) + leftover_credits
-  /\ 0 <= leftover_credits.
-
-Definition deltap G L x l1 l2 :=
-  potential G (fupdate L x l1) - potential G (fupdate L x l2).
-
-Lemma deltap_nonneg: forall G L x l1 l2,
-  l1 <= l2 ->
-  0 <= deltap G L x l1 l2.
-Proof.
-  intros. rewrite /deltap Z.le_0_sub.
-  assert (fupdate L x l2 = fupdate (fupdate L x l1) x l2) as ->.
-  { now rewrite fupdate_fupdate_same. }
-  apply potential_weaken_level. rewrite~ fupdate_same.
-Qed.
-
-Lemma potential_bump_levels: forall G L x l,
-  L x < l ->
-  potential G L = potential G (fupdate L x l) + card (out_edges G x) + deltap G L x (L x + 1) l.
-Proof.
-  intros. rewrite (potential_bump_level G L x). pols. unfold deltap. math.
-Qed.
-
-Lemma potential_bump_levels_sub: forall G L x l,
-  L x < l ->
-  potential G (fupdate L x l) = potential G L - card (out_edges G x) - deltap G L x (L x + 1) l.
-Proof. intros. forwards~: potential_bump_levels G L x l. Qed.
 
 Definition visit_forward_spec :
   sigT (fun (potential_cst : Z) =>
@@ -734,9 +706,10 @@ Proof.
   assert (Hcredbump: forall y ys stack L',
     L' y < new_level ->
     cred_inv ys (y :: stack) (fupdate L' y new_level) true =
-    potential_cst + cred_inv ys stack L' true - 2 * potential_cst * deltap G L' y (L' y + 1) new_level).
+    potential_cst + cred_inv ys stack L' true
+    - 2 * potential_cst * deltap G L' y (L' y + 1) new_level).
   { intros. rewrite /cred_inv stack_potential_cons. pols.
-    rewrite (@potential_bump_levels G L' y new_level); math_lia. }
+    rewrite potential_bump_levels_sub; math_lia. }
 
   assert (Hcredstop: forall ys stack L,
     cred_inv ys stack L true = cred_inv ys stack L false + stop_cost).
