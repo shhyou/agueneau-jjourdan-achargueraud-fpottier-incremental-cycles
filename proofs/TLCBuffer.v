@@ -1,6 +1,7 @@
 Set Implicit Arguments.
 From TLC Require Import LibTactics LibEqual LibLogic LibFun LibInt.
 From TLC Require LibSet LibMap LibList LibListZ LibListSub.
+From TLC Require LibIntTactics.
 
 Section Map.
 
@@ -43,6 +44,7 @@ Qed.
 Definition id_on {A} (D: set A): map A A :=
   ((fun x => Some x) : map A A) \| D.
 
+(*
 Lemma dom_id_on : forall A (D: set A),
   dom (id_on D) = D.
 Admitted.
@@ -66,6 +68,7 @@ Lemma read_const_on : forall A B `{Inhab B} (D: set A) (c: B) (x: A),
   x \in D ->
   (const_on D c)[x] = c.
 Admitted.
+*)
 
 Definition injective {A B} (M: map A B) :=
   forall a1 a2 b,
@@ -74,8 +77,10 @@ Definition injective {A B} (M: map A B) :=
     a1 = a2.
 End Map.
 
+(*
 Hint Rewrite dom_id_on : rew_map.
 Hint Rewrite dom_const_on : rew_map.
+*)
 
 (******************************************************************************)
 
@@ -89,7 +94,7 @@ Proof. intros. extens. rewrite Forall_eq_forall_mem. splits~. Qed.
 
 Lemma mem_to_set : forall A (L: list A) x,
   mem x L = x \in to_set L.
-Admitted.
+Proof. intros. extens. unfold to_set. rew_set. tauto. Qed.
 
 Lemma length_to_set_noduplicates: forall A (L: list A) S,
   noduplicates L ->
@@ -109,10 +114,21 @@ Hint Rewrite LibList.mem_rev_eq : rew_listx.
 Section ListZ.
 Import LibListZ.
 
-Lemma mem_take : forall A x n (l: list A),
+Lemma mem_take_nat : forall A (l: list A) x (n: nat),
+  mem x (LibList.take n l) ->
+  mem x l.
+Proof.
+  induction l; intros; rew_listx in *.
+  - tauto.
+  - destruct n; rew_listx in *.
+    + tauto.
+    + branches; [ left~ | right ]. eauto using IHl.
+Qed.
+
+Lemma mem_take : forall A (l: list A) x n,
   mem x (take n l) ->
   mem x l.
-Admitted.
+Proof. introv H. applys (>> mem_take_nat H). Qed.
 
 End ListZ.
 
@@ -216,7 +232,7 @@ Hint Resolve prefix_last_mem suffix_cons_mem.
 
 Section Set_.
 
-Import TLC.LibSet.
+Import TLC.LibSet TLC.LibIntTactics.
 Open Scope set_scope.
 
 Lemma comprehension_incl : forall A (E: set A) (P: A -> Prop),
@@ -253,13 +269,30 @@ Lemma card_diff_incl' : forall A (s1 s2: set A),
   finite s2 ->
   s2 \c s1 ->
   Z_of_nat (card (s1 \- s2)) = card s1 - card s2.
-Admitted.
+Proof.
+  introv ? ? HI. forwards~ HH: card_diff_incl s1 s2. rewrite HH.
+  enough (card s2 <= card s1) by math_lia.
+  apply~ card_le_of_incl.
+Qed.
+
+Lemma card_le_of_incl' : forall A (X Y: set A),
+  LibSet.finite Y ->
+  X \c Y ->
+  (card X <= card Y)%Z.
+Proof.
+  intros. forwards~: card_le_of_incl; eauto. math.
+Qed.
 
 Lemma card_diff_single' : forall (A : Type) (E : set A) (x : A),
   finite E ->
   x \in E ->
   Z_of_nat (card (E \-- x)) = (card E) - 1.
-Admitted.
+Proof.
+  intros. rewrite~ card_diff_single. enough (1 <= card E) by math_lia.
+  assert (1 = Z.of_nat 1%nat) as -> by math_lia.
+  rewrite <-(card_single x). apply~ card_le_of_incl'.
+  rew_set. intro. rew_set. intros ->. auto.
+Qed.
 
 Lemma disj_union_singl : forall A (E1 E2: set A) (x: A),
   ~ x \in E1 ->
@@ -269,14 +302,6 @@ Proof.
   introv Hx HD. rew_set in *.
   intros z ? ?. rew_set in *. specializes HD z.
   branches~. subst z. false.
-Qed.
-
-Lemma card_le_of_incl' : forall A (X Y: set A),
-  LibSet.finite Y ->
-  X \c Y ->
-  (card X <= card Y)%Z.
-Proof.
-  intros. forwards~: card_le_of_incl; eauto. math.
 Qed.
 
 Definition prod {A B} (a : set A) (b : set B) : set (A * B) :=
