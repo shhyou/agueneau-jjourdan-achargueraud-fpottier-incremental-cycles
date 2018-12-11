@@ -4,7 +4,7 @@ From Coq Require Import Reals.
 From Coq.micromega Require Import Lra.
 
 From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics
-                        LibEpsilon LibWf LibFun.
+                        LibEpsilon LibWf LibFun LibIntTactics.
 Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
@@ -411,33 +411,41 @@ Proof.
     rewrite Rpower_plus, Rpower_1, Rpower_sqrt; lra.
 Qed.
 
-Definition level_upper_bound G : Z :=
-  Z.min (Z.sqrt_up (2 * card (edges G)))
-       (Int_part (power_two_third (3/2 * IZR (card (nodes G))))) + 1.
+Definition level_upper_bound (m n : Z) :=
+  Z.min
+    (Z.sqrt_up (2 * m))
+    (Int_part (power_two_third (3/2 * IZR n)))
+  + 1.
+
+(* Definition graph_level_upper_bound G : Z := *)
+(*   level_upper_bound (card (edges G)) (card (nodes G)). *)
 
 Lemma Inv_level_upper_bound : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
-  k <= level_upper_bound G.
+  k <= level_upper_bound (card (edges G)) (card (nodes G)).
 Proof.
   introv ??. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
   eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_nodes.
 Qed.
 
-Definition potential_max G : Z :=
-  card (edges G) * level_upper_bound G.
+Definition potential_max (m n : Z) :=
+  m * level_upper_bound m n.
+
+Definition graph_potential_max G : Z :=
+  potential_max (card (edges G)) (card (nodes G)).
 
 Definition anti_potential G L : Z :=
   fold (LibMonoid.monoid_make Zplus 0) (fun '(u, v) => L u) (edges G).
 
 Definition potential G L : Z :=
-  potential_max G - anti_potential G L.
+  graph_potential_max G - anti_potential G L.
 
 Lemma Inv_potential_pos : forall G L I,
   Inv G L I ->
   0 <= potential G L.
 Proof.
-  intros. unfold potential, anti_potential, potential_max.
+  intros. unfold potential, anti_potential, graph_potential_max, potential_max.
   rewrite fold_eq_fold_to_list, card_eq_length_to_list at 1;
     [|apply finite_graph_edges].
   apply Zle_minus_le_0.
@@ -555,6 +563,25 @@ Lemma potential_bump_levels_sub: forall G L x l,
                                 - card (out_edges G x)
                                 - deltap G L x (L x + 1) l.
 Proof. intros. forwards~: potential_bump_levels G L x l. Qed.
+
+(******************************************************************************)
+(* Variation of [potential_max] when adding an edge/vertex *)
+
+Lemma level_upper_bound_mono_l : forall m m' n,
+  m <= m' ->
+  level_upper_bound m n <= level_upper_bound m' n.
+Proof.
+  intros. unfold level_upper_bound.
+  forwards~: Z.sqrt_up_le_mono (2 * m) (2 * m'). math_lia.
+Qed.
+
+Lemma delta_potential_max_add_edge : forall m n,
+  0 <= m ->
+  level_upper_bound m n <= potential_max (m + 1) n - potential_max m n.
+Proof.
+  intros. unfold potential_max. rewrite Z.mul_add_distr_r, Z.mul_1_l.
+  forwards~ lub_mono: level_upper_bound_mono_l m (m+1) n. math_nia.
+Qed.
 
 End GraphInv.
 

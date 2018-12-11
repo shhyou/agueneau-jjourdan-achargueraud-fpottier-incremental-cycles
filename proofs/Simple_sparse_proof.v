@@ -17,6 +17,8 @@ Require Import GraphModel GraphImpl GraphInv Graph Paths.
 Require Import Backward_traversal_proof.
 Require Import Forward_traversal_proof.
 
+Require Import BigO.CFMLBigO.
+
 Open Scope set_scope.
 Open Scope graph_scope.
 
@@ -112,25 +114,29 @@ Proof.
   intros u ? ?. forwards~ [?|?]: HLoR u. false. forwards~: rtclosure_trans.
 Qed.
 
-Lemma check_path_spec : forall g G L M x y,
-  x \in nodes G ->
-  y \in nodes G ->
-  app check_path [g x y]
-    PRE (g ~> Graph G L M)
-    POST (fun (b:bool) =>
-      Hexists M' I' L', g ~> GraphImpl G L' M' I' \*
-      if b then
-        \[ reachable (has_edge G) x y ]
-      else
-        \[    ~ reachable (has_edge G) x y
-           /\ L' y <= L' x
-           /\ Inv0 G L' I'
-           /\ (forall z, enough_edges_below (G \+> (y, x)) L' z)]).
+Lemma check_path_spec :
+  specZ [cost \in_O (fun n => n)] (
+    forall g G L M x y,
+    x \in nodes G ->
+    y \in nodes G ->
+    app check_path [g x y]
+      PRE (\$ cost (L y) \* g ~> Graph G L M)
+      POST (fun (b:bool) =>
+        Hexists M' I' L', g ~> GraphImpl G L' M' I' \*
+        if b then
+          \[ reachable (has_edge G) x y ]
+        else
+          \$ ϕ G L'
+          \* \[ ~ reachable (has_edge G) x y
+             /\ L' y <= L' x
+             /\ Inv0 G L' I'
+             /\ (forall z, enough_edges_below (G \+> (y, x)) L' z)])).
 Proof.
+  xspecO_refine straight_line.
   intros. xcf. xopen g. xpull; intros I HInv.
-  xapps~. xif.
+  xpay. xapps~. xif.
   { (* x = y *)
-    subst y. xrets. apply rtclosure_refl. }
+    subst y. xrets. applys~ ϕ_nonneg. apply rtclosure_refl. }
   xapps~. xapps~. xif as CC.
   { (* L x > L y *)
     xrets. splits~.
@@ -138,21 +144,26 @@ Proof.
     { intro z. forwards~: Inv_edges_below z. } }
 
   asserts~: (L x <= L y). clear CC.
-  xclose~ g. xapp~ L as bres. intros M' Hres. xmatch.
+  xapp~ L as bres. set (Ly := L y). piggybank: *rhs.
+  intros M' (HI & Hres). xmatch.
   { (* B_Found *)
-    xret. xopen g. hsimpl~. }
+    xrets~. applys~ ϕ_nonneg. }
   { (* B_Done *)
-    xopen g. xpull;=> I' HI'. xrets. unpack. splits~.
+    xrets. unpack. splits~.
     intro z. forwards~: Inv_edges_below z. }
   { (* B_Continue *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
-    xapp~ as fres. { branches; math. }
+    xapp~ as fres.
+    { branches; math. }
+    { unfold ϕ. rewrite Z.mul_add_distr_l, credits_split_eq.
+      hsimpl. piggybank: *rhs. }
     intros L' I' (HL'x & HL'). xmatch.
     { (* F_FoundPath *)
       xpull. intros (t&Ht1&Ht2). xrets.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
       xpull. intros (Rnomark & HI' & Henough). xrets.
+      { unfold ϕ. rewrite Z.mul_add_distr_l, credits_split_eq. hsimpl. }
       destruct Hres4 as [(Lxy & Ly & RLy) | (Ly & HEy)].
       { assert (~ reachable (has_edge G) x y).
         { intro Rxy.
@@ -169,12 +180,15 @@ Proof.
         assert (L' y + 1 = new_level).
         { forwards~ [?|?]: HL' y. false. }
         splits~;[]. intro. applys~ enough_edges_below2. } } }
+
+  cleanup_cost. monotonic. dominated.
 Qed.
 
 Hint Extern 1 (RegisterSpec check_path) =>
   Provide check_path_spec.
 
-Lemma add_edge_nodes_spec : forall g G L M v w,
+Lemma add_edge_nodes_spec :
+  forall g G L M v w,
   v \in nodes G ->
   w \in nodes G ->
   app add_edge_nodes [g v w]

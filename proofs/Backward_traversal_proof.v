@@ -16,7 +16,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import GraphModel GraphImpl GraphInv Graph Paths.
+Require Import GraphModel GraphImpl GraphInv Paths.
 Require Import IFold_proof.
 Require Traversal.
 
@@ -388,17 +388,19 @@ Arguments Filter.sort : simpl never.
 
 Lemma backward_traversal_spec :
   specZ [cost \in_O (fun i => i)] (
-    forall g G L M (v w: node),
+    forall g G L M I (v w: node),
     v <> w ->
     v \in nodes G ->
     w \in nodes G ->
     L w <= L v ->
+    Inv G L I ->
     app backward_traversal [g v w]
-      PRE (\$ cost (L v) \* g ~> Graph G L M)
+      PRE (\$ cost (L v) \* g ~> GraphImpl G L M I)
       POST (fun (res: backward_traversal_result_) =>
         Hexists M',
-          g ~> Graph G L M' \*
-          \[ match res with
+          g ~> GraphImpl G L M' I \*
+          \[ Inv G L I /\
+             match res with
              | B_Found => reachable (has_edge G) w v
              | B_Done => L v = L w /\ ~ reachable (has_edge G) w v
              | B_Continue new_w_level visited_mark =>
@@ -422,7 +424,7 @@ Lemma backward_traversal_spec :
   ).
 Proof.
   xspecO_refine straight_line.
-  introv Hvw Hv Hw Hlevels. xcf. xopen g. xpull. intros I HInv.
+  introv Hvw Hv Hw Hlevels HInv. xcf.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
   xapps~. xapps~. xapp~ as visit_res.
   { forwards~: Inv_levels HInv v. }
@@ -430,20 +432,20 @@ Proof.
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VB_Found *)
-    xclose~ g. xrets.
+    xrets. splits~;[].
     apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
     rel_crush. }
   { (* visit_res = VB_Timeout *)
-    xcleanpat. xclose~ g. xrets~. splits~.
+    xcleanpat. xrets. splits~.
     intros. applys~ exploit_reachable_incoming_level. }
   { (* visit_res = VB_Complete *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
-      xclose~ g. xrets~. splits~.
+      xrets. splits~.
       intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres w.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
-      xclose~ g. xrets~. splits~.
+      xrets. splits~.
       { intros. applys~ exploit_reachable_incoming_level. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 

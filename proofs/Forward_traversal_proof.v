@@ -11,7 +11,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import GraphModel GraphImpl GraphInv Graph Paths.
+Require Import GraphModel GraphImpl GraphInv Paths.
 Require Import IFold_proof.
 
 Require Import BigO.CFMLBigO.
@@ -873,7 +873,7 @@ Proof.
 Qed.
 
 Definition potential_cst : Z := projT1 visit_forward_spec.
-Definition potential_cst_nonneg := fst (projT2 visit_forward_spec).
+Definition potential_cst_nonneg : 0 <= potential_cst := fst (projT2 visit_forward_spec).
 Definition visit_forward_specO := snd (projT2 visit_forward_spec).
 
 (******************************************************************************)
