@@ -735,12 +735,11 @@ Proof.
          /\ (card (nodes_below G L' new_level) + length stack'' <=
              card (nodes_below G L new_level) + length stack')
          /\ pot_inv G L' new_level leftover
-         /\ (leftover_credits <= leftover)
     ])).
 
   (* body of the loop *)
   { intros y ys' stack'' Hys'. xpull.
-    intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&(Hpot&Hleft)&Hleftover).
+    intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&Hpot&Hleft).
     unfold ccai_normal.
     (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' true). xapp. xpay.
     xapps~. xapps~. xif.
@@ -809,7 +808,7 @@ Proof.
   }
 
   (* the rest of the program. *)
-  xpull. intros ys' L' I' visited' visited_edge' ys'' leftover (Hinv'&?&?&?&?&(Hpot&Hleft)&Hleftover) Hcontinue.
+  xpull. intros ys' L' I' visited' visited_edge' ys'' leftover (Hinv'&?&?&?&?&Hpot&Hleft) Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
     case_if~;[].
