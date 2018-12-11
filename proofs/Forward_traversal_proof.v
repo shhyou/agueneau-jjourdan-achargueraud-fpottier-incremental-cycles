@@ -555,6 +555,93 @@ Lemma stack_potential_nil : forall G,
   stack_potential G nil = 0.
 Proof. intros. reflexivity. Qed.
 
+Ltac xbreakcontinue_nosimpl :=
+  let b := fresh in
+  let H := fresh in
+  xapp; intros [? b]; xpull; intros [-> H];
+  first [ rewrite <-isTrue_eq_false_eq, isTrue_istrue in H
+        | rewrite istrue_eq_eq_true in H ];
+  subst b.
+
+(* TODO better name *)
+Definition edges_unvisited G L new_level :=
+  set_st (fun '(x, y) => has_edge G x y /\ L x < new_level).
+
+Lemma edges_unvisited_edges: forall G L new_level,
+  edges_unvisited G L new_level \c edges G.
+Proof.
+  intros. unfold edges_unvisited. rew_set. intros [? ?]. rew_set. tauto.
+Qed.
+
+(* TODO: cleanup this mess *)
+Lemma edges_unvisited_fupdate : forall G L x new_level,
+  L x < new_level ->
+  card (edges_unvisited G (fupdate L x new_level) new_level) + card (out_edges G x) =
+  card (edges_unvisited G L new_level).
+Proof.
+  introv HLx.
+  rewrite -plus_nat_eq_plus_int.
+  apply eq_int_of_eq_nat.
+  assert (card (out_edges G x) = card (set_st (fun '(x', y) => has_edge G x' y /\ x = x'))) as ->.
+  { etransitivity.
+    { symmetry. apply injective_image_card with (f := (fun y => (x, y))).
+      { congruence. } eapply finite_incl; [| eapply (finite_graph G)]. unfold out_edges. rew_set. intro.
+      rew_set. autos~. }
+    { fequal. apply double_inclusion.
+      { rew_set. intro. rew_set. unfold LibFun.image. rew_set. intros [? [? ?]]. subst. autos~. }
+      { rew_set. intros [? ?]. rew_set. unfold LibFun.image. rew_set. intros [? ?]. subst.
+        eexists. splits~. autos~. } } }
+
+  rewrite -card_disjoint_union.
+  { eapply finite_incl. apply edges_unvisited_edges. apply finite_graph_edges. }
+  { eapply finite_incl; [| eapply (finite_graph_edges G)]. unfold edges_unvisited. rew_set. intros [? ?].
+    rew_set. tauto. }
+  { unfold edges_unvisited. rew_set. intros [? ?]. rew_set. intros [? ?] [? ?]. subst.
+    match goal with h: _ |- _ => fupdate_case_in h end. math. }
+
+  fequal. apply double_inclusion.
+  { rew_set. intros [? ?]. unfold edges_unvisited. rew_set. intros H.
+    fupdate_case_in H; branches; unpack; subst; splits~. }
+  { rew_set. intros [? ?]. unfold edges_unvisited. rew_set. intros [? ?].
+    fupdate_case. }
+Qed.
+
+Lemma edges_unvisited_fupdate_sub : forall G L x new_level,
+  L x < new_level ->
+  nat_to_Z (card (edges_unvisited G (fupdate L x new_level) new_level)) =
+  card (edges_unvisited G L new_level) - card (out_edges G x).
+Proof. intros. forwards~: edges_unvisited_fupdate G L x new_level. Qed.
+
+Definition pot_inv G L new_level leftover_credits :=
+     card (edges_unvisited G L new_level)
+     <= potential G L + card (edges G) + leftover_credits
+  /\ 0 <= leftover_credits.
+
+Definition deltap G L x l1 l2 :=
+  potential G (fupdate L x l1) - potential G (fupdate L x l2).
+
+Lemma deltap_nonneg: forall G L x l1 l2,
+  l1 <= l2 ->
+  0 <= deltap G L x l1 l2.
+Proof.
+  intros. rewrite /deltap Z.le_0_sub.
+  assert (fupdate L x l2 = fupdate (fupdate L x l1) x l2) as ->.
+  { now rewrite fupdate_fupdate_same. }
+  apply potential_weaken_level. rewrite~ fupdate_same.
+Qed.
+
+Lemma potential_bump_levels: forall G L x l,
+  L x < l ->
+  potential G L = potential G (fupdate L x l) + card (out_edges G x) + deltap G L x (L x + 1) l.
+Proof.
+  intros. rewrite (potential_bump_level G L x). pols. unfold deltap. math.
+Qed.
+
+Lemma potential_bump_levels_sub: forall G L x l,
+  L x < l ->
+  potential G (fupdate L x l) = potential G L - card (out_edges G x) - deltap G L x (L x + 1) l.
+Proof. intros. forwards~: potential_bump_levels G L x l. Qed.
+
 Definition visit_forward_spec :
   sigT (fun (potential_cst : Z) =>
   (0 <= potential_cst) *
@@ -562,17 +649,23 @@ Definition visit_forward_spec :
     forall g G L0 L M I0 I,
     forall (new_level: int) (source: node)
            (m: mark) (stack: list node) (visited: set node) (visited_edge: set (node * node)),
+    forall leftover_credits,
     invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
+    pot_inv G L new_level leftover_credits ->
     app visit_forward [g new_level m stack]
       PRE (\$ cost tt \*
            \$ (potential_cst * stack_potential G stack) \*
            \$ (2 * potential_cst * potential G L) \*
+           \$ (2 * potential_cst * card (edges G)) \*
+           \$ (2 * potential_cst * leftover_credits) \*
            g ~> GraphImpl G L M I)
       POST (fun (res: forward_traversal_result_) =>
         Hexists L' I', g ~> GraphImpl G L' M I' \*
         (match res with
          | F_FoundPath => \[]
-         | F_Done => \$ (2 * potential_cst * potential G L') end) \*
+         | F_Done => \$ (2 * potential_cst * potential G L') \*
+                     \$ (2 * potential_cst * card (edges G))
+         end) \*
         \[
           (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
           (L' source = new_level) /\
@@ -597,12 +690,13 @@ Proof.
   begin defer assuming costf in gcost.
   xspecO (fun (_:unit) => costf). defer Hcost: (0 <= costf).
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
-  gen L M I visited visited_edge stack. induction_wf IH: (downto 0) measure; hide IH.
-  introv -> HInv.
+  gen L M I visited visited_edge stack leftover_credits. induction_wf IH: (downto 0) measure; hide IH.
+  introv -> HInv Hpotinv.
   xcf. weaken costf. xpay. xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~.
     rewrite -stack_potential_nonneg //.
+    unfold pot_inv in *. math_nia.
     forwards~: invf_complete0. unpack. splits~.
     { now applys~ invf_level_increases. }
     { now applys~ invf_level_source. }
@@ -624,17 +718,13 @@ Proof.
   assert (L0 x < new_level).
   { forwards~: invf_stack __. rew_listx~ in *. }
 
-  pose cred_inv (ys stack: list node) L continue :=
+  pose (cred_inv := fun (ys stack: list node) L continue =>
     (potential_cst + (* kept for paying the recursive call afterwards *)
      2 * potential_cst * length ys +
      potential_cst * stack_potential G stack +
      2 * potential_cst * potential G L +
-     if continue then stop_cost else 0).
-
-  (* assert (cred_inv_pos: forall ys stack L continue, *)
-  (*   0 <= cred_inv ys stack L continue). *)
-  (* { intros. rewrite /cred_inv. repeat apply Z.add_nonneg_nonneg; auto. *)
-  (*   math_nia. forwards: stack_potential_nonneg G stack. math_nia. *)
+     2 * potential_cst * card (edges G) +
+     if continue then stop_cost else 0)).
 
   assert (Hcredys: forall y ys stack L,
     cred_inv (y :: ys) stack L true =
@@ -643,10 +733,10 @@ Proof.
 
   assert (Hcredbump: forall y ys stack L',
     L' y < new_level ->
-    cred_inv ys (y :: stack) (fupdate L' y new_level) true <=
-    potential_cst + cred_inv ys stack L' true).
-  { intros. rewrite /cred_inv stack_potential_cons.
-    pols. rewrite -(potential_weaken_bump_level G L') //. by pols. }
+    cred_inv ys (y :: stack) (fupdate L' y new_level) true =
+    potential_cst + cred_inv ys stack L' true - 2 * potential_cst * deltap G L' y (L' y + 1) new_level).
+  { intros. rewrite /cred_inv stack_potential_cons. pols.
+    rewrite (@potential_bump_levels G L' y new_level); math_lia. }
 
   assert (Hcredstop: forall ys stack L,
     cred_inv ys stack L true = cred_inv ys stack L false + stop_cost).
@@ -656,10 +746,13 @@ Proof.
   xlet as [stack'' continue].
 
   (* erewrite credits_split_eq. (* FIXME *) *)
-  xapp_spec~ (spec ifold_remaining_spec) (* FIXME *)
+  (* xapp_spec~ (spec ifold_remaining_spec) (* FIXME *) *)
+  xapply (>> (spec ifold_remaining_spec)
     (fun (ys': list node) (stack'': list node) (continue: bool) =>
-      Hexists L' I' visited visited_edge ys'', g ~> GraphImpl G L' M I' \*
+      Hexists L' I' visited visited_edge ys'', Hexists leftover,
+      g ~> GraphImpl G L' M I' \*
       \$ cred_inv ys'' stack'' L' continue \*
+      \$ (2 * potential_cst * leftover) \*
       \[ invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'')
          /\ (if continue then ys'' = ys' else True)
          /\ x \in visited
@@ -668,35 +761,60 @@ Proof.
                reachable (edge_to_upd G L0 new_level) source t)
          /\ (card (nodes_below G L' new_level) + length stack'' <=
              card (nodes_below G L new_level) + length stack')
-    ]).
+         /\ pot_inv G L' new_level leftover
+         /\ (leftover_credits <= leftover)
+    ])).
 
   (* body of the loop *)
   { intros y ys' stack'' Hys'. xpull.
-    intros L' I' visited' visited_edge' ys'' (Hinv&->&Hxv&Hstop&Hcard).
+    intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&(Hpot&Hleft)&Hleftover).
     unfold ccai_normal.
-    weaken. xapp. xpay.
+    (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' true). xapp. xpay.
     xapps~. xapps~. xif.
     { (* we found a cycle; stop the traversal *)
-      xbreak~. splits~;[].
-      exists y. splits~. apply rtclosure_r with x. now applys~ Hinv.
-      unfolds~. }
+      xbreakcontinue_nosimpl.
+      hsimpl leftover. piggybank: *rhs. splits~;[|].
+      { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv. unfolds~. }
+      { split~. } }
 
     assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
     xapps~. xif_guard as CC.
     { (* L' y < new_level *)
-      xapps~. xapps~. xcontinue~. split. now apply~ invf_bump_lower_level.
-      rew_set. rew_listx. splits~;[].
-      rewrite~ nodes_below_fupdate. rewrite~ card_diff_single'.
-      { apply finite_nodes_below. }
-      { unfold nodes_below. rew_set. splits~. } }
+      xapps~. xapps~.
+      xbreakcontinue_nosimpl.
+      set delta := deltap G L' y (L' y + 1) new_level.
+      assert (0 <= delta) by apply~ deltap_nonneg.
+      hsimpl (leftover + delta); hsimpl_hint_remove tt.
+      rewrite (Z.mul_add_distr_l _ leftover) credits_split_eq. hsimpl.
+      (* FIXME *) piggybank: *rhs.
+      (* xcontinue~. *) (* FIXME *)
+      split. now apply~ invf_bump_lower_level.
+      rew_set. rew_listx. (*splits~;[|].*) splits~.
+      { rewrite~ nodes_below_fupdate. rewrite~ card_diff_single'.
+        { apply finite_nodes_below. }
+        { unfold nodes_below. rew_set. splits~. } }
+      { split; [| math]. rewrite~ potential_bump_levels_sub.
+        apply Zplus_le_reg_r with (p := card (out_edges G y)). ring_simplify.
+        rewrite~ edges_unvisited_fupdate. } }
+
     xrets~. xif_guard as CC2.
     { (* L' y = new_level *)
-      xapps~. xcontinue~. split. now apply~ invf_already_at_level.
-      rew_set. tauto. }
+      xapps~.
+      xbreakcontinue_nosimpl.
+      hsimpl leftover; hsimpl_hint_remove tt. hsimpl.
+      piggybank: *rhs.
+      (*xcontinue~. *)
+      split. now apply~ invf_already_at_level.
+      rew_set. (*tauto.*) splits~. split; math.
+    }
     { (* L' y > new_level *)
       asserts~: (L' y > new_level).
-      xcontinue~. split. now apply~ invf_skip_higher_level.
-      rew_set. tauto. }
+      xbreakcontinue_nosimpl.
+      hsimpl leftover; hsimpl_hint_remove tt. hsimpl.
+      piggybank: *rhs.
+      (*xcontinue~. *)split. now apply~ invf_skip_higher_level.
+      rew_set. (*tauto.*) splits~. split; math.
+    }
 
     repeat case_if; repeat case_max.
     { rewrite Hcredys Hcredbump //. pols. defer in _g. }
@@ -706,19 +824,29 @@ Proof.
     { rewrite Hcredys. pols. defer in _g. }
     { rewrite Hcredstop. pols. deferred in _g; by auto. } }
 
-  { piggybank+ (cost ifold_remaining_spec _). piggybank: *. rewrite <-Z.le_sub_le_add_l.
+  (* ifold pourrait couter 0, ou plutôt le stop pourrait couter 0 *)
+  (* est-ce que le set est vraiment nécessaire, ou est-ce que l'identité opaque suffit pour éviter d'être instancié par rewrite *)
+  { hsimpl leftover_credits. piggybank+ (cost ifold_remaining_spec _). piggybank: *. rewrite <-Z.le_sub_le_add_l.
     rewrite /cred_inv stack_potential_cons. pols.
     rewrite length_eq. erewrite -> (@length_to_set_noduplicates _ ys) by eassumption.
-    pols. piggybank: * done. }
+    pols. piggybank: * done. (*}*)
 
   (* entering the loop *)
-  { split. now applys~ invf_stack_pop. splits~. }
+  (*{*) split. now applys~ invf_stack_pop. splits~.
+  }
 
   (* the rest of the program. *)
-  xpull. intros ys' L' I' visited' visited_edge' ys'' (Hinv'&?&?&?&?) Hcontinue.
+  xpull. intros ys' L' I' visited' visited_edge' ys'' leftover (Hinv'&?&?&?&?&(Hpot&Hleft)&Hleftover) Hcontinue.
   xmatch;[]. xif.
   { (* F_FoundPath *)
-    case_if~;[]. xrets~. (* FIXME! *) admit. splits~.
+    case_if~;[].
+    rewrite (star_assoc (\$ _) (\$ _)) -credits_split_eq.
+    xrets~.
+    { rewrite le_zarith. unfold cred_inv.
+      rewrite Z.add_0_r. polf. apply Z.mul_nonneg_nonneg. now deferred.
+      forwards~: stack_potential_nonneg G stack''. }
+
+    splits~.
     now apply~ invf_level_increases.
     now applys~ invf_level_source.
     { intros x'. forwards~ [?|[? ?]]: invf_level_increases Hinv' x'.
@@ -730,8 +858,9 @@ Proof.
   (* Tail-recursive call. *)
   xapp~ Hinv'. (* FIXME?: super slow *)
   now rew_list~.
+  split~.
   { piggybank: *0. rewrite /cred_inv length_nil. pols. defer in gcost. }
-  hsimpl~.
+  hsimpl~; piggybank: *0.
 
   { repeat case_max; pols. (*hmm*)
     defer in gcost.
@@ -814,6 +943,7 @@ Definition forward_traversal_spec :
     app forward_traversal [g w new_w_level visited_backward]
       PRE (\$ cost tt \*
            \$ (2 * potential_cst * potential G L) \*
+           \$ (2 * potential_cst * card (edges G)) \*
            g ~> GraphImpl G L M I \*
            \[ Inv G L I ])
       POST (fun (res: forward_traversal_result_) =>
@@ -828,6 +958,7 @@ Definition forward_traversal_spec :
         | F_Done =>
           g ~> GraphImpl G L' M I' \*
           \$ (2 * potential_cst * potential G L') \*
+          \$ (2 * potential_cst * card (edges G)) \*
           \[ (forall t, reachable (edge_to_upd G L new_w_level) w t ->
                        M t <> visited_backward)
              /\ Inv0 G L' I'
@@ -838,14 +969,19 @@ Proof.
   xspecO_refine straight_line.
   intros. xcf. intro HInv.
   xpay. xapp~. xapp~.
-  xapp_spec (spec visit_forward_specO g G L (fupdate L w new_w_level)).
+  xapply (>> spec visit_forward_specO g G L (fupdate L w new_w_level)
+             __ (deltap G L w (L w + 1) new_w_level)).
   { applys~ invf_init. }
-  { piggybank: *.
+  { unfold pot_inv. split; [| apply~ deltap_nonneg].
+    rewrite potential_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
+    rewrite -Inv_potential_pos // Z.add_0_l. apply card_le_of_incl'.
+    now apply finite_graph_edges. now apply edges_unvisited_edges. }
+  { hsimpl. piggybank+ (cost visit_forward_specO _). piggybank: *.
     rewrite -/potential_cst stack_potential_cons stack_potential_nil. pols.
-    forwards~ Hpot: potential_weaken_bump_level G L w new_w_level.
-    rewrite -Hpot //; [|apply potential_cst_nonneg]. pols. piggybank: * done. }
+    rewrite potential_bump_levels_sub //. pols. piggybank: * done. }
 
-  intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). destruct res.
+  intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). piggybank: *0.
+  destruct res.
   { hsimpl; try splits~.
     { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
       applys~ covariant_rtclosure. rel_crush. } }

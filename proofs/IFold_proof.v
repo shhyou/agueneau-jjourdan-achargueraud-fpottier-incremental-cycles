@@ -190,7 +190,7 @@ Ltac xbreakcontinue_core :=
   first [ rewrite <-isTrue_eq_false_eq, isTrue_istrue in H
         | rewrite istrue_eq_eq_true in H ];
   subst b;
-  hsimpl.
+  hsimpl_autorefine_credits.
 
 Tactic Notation "xcontinue" :=
   xbreakcontinue_core.

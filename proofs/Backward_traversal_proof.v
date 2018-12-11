@@ -422,12 +422,7 @@ Lemma backward_traversal_spec :
   ).
 Proof.
   xspecO_refine straight_line.
-  introv Hvw Hv Hw Hlevels. xcf.
-  (* FIXME *)
-  Ltac hsimpl_postprocess ::= fail.
-  xopen g. (* hsimpl XX *) rewrite star_neutral_l. apply pred_incl_refl.
-  Ltac hsimpl_postprocess ::= hsimplpp_pay_with_piggybank.
-  xpull. intros I HInv.
+  introv Hvw Hv Hw Hlevels. xcf. xopen g. xpull. intros I HInv.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
   xapps~. xapps~. xapp~ as visit_res.
   { forwards~: Inv_levels HInv v. }
@@ -435,20 +430,20 @@ Proof.
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VB_Found *)
-    xclose~ g. (* FIXME *) xrets.
+    xclose~ g. xrets.
     apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
     rel_crush. }
   { (* visit_res = VB_Timeout *)
-    xcleanpat. xclose~ g. (* FIXME *) xrets~. splits~.
+    xcleanpat. xclose~ g. xrets~. splits~.
     intros. applys~ exploit_reachable_incoming_level. }
   { (* visit_res = VB_Complete *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
-      xclose~ g. (* FIXME *) xrets~. splits~.
+      xclose~ g. xrets~. splits~.
       intro Hpath. forwards~: prove_path_reverse Hpath. forwards~: Hres w.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
-      xclose~ g. (* FIXME *) xrets~. splits~.
+      xclose~ g. xrets~. splits~.
       { intros. applys~ exploit_reachable_incoming_level. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 
