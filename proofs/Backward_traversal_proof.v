@@ -176,39 +176,43 @@ Qed.
 
 (******************************************************************************)
 
-Lemma visit_backward_spec :
-  specO (product_filterType Z_filterType Z_filterType) ZZle
-  (fun cost =>
-    forall g G L M I,
-    forall (source target: node) (m: mark) (fuel: int) visited_edge (stack: list node),
-      0 <= fuel ->
-      Inv G L I ->
-      invb G L M m source target visited_edge stack nil ->
-      app visit_backward [g target m fuel stack]
-        PRE (\$ cost (fuel, fuel + length stack) \* g ~> GraphImpl G L M I)
-        POST (fun (res: visit_backward_result_) =>
-          Hexists M', g ~> GraphImpl G L M' I \*
-          \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
-             M' target <> m /\
-             M' source = m /\
-             match res with
-             | VB_Found =>
-               reachable (incoming_level G L) source target
-             | VB_Complete =>
-               forall x, reachable (incoming_level G L) source x -> M' x = m
-             | VB_Timeout =>
-               card visited_edge + fuel <= card (coacc_edges_at_level G L (L source) source)
-             end
-          ]
-        )
-  ) (fun '(m, n) => m + n).
+Lemma visit_backward_spec_raw :
+  sigT (fun a =>
+  sigT (fun b =>
+  sig (fun c =>
+  0 <= a /\
+  0 <= b /\
+  (forall g G L M I,
+   forall (source target: node) (m: mark) (fuel: int) visited_edge (stack: list node),
+   let cost := (fun '(x, y) => a * x + b * y + c) in
+     0 <= fuel ->
+     Inv G L I ->
+     invb G L M m source target visited_edge stack nil ->
+     app visit_backward [g target m fuel stack]
+       PRE (\$ cost (fuel, fuel + length stack) \* g ~> GraphImpl G L M I)
+       POST (fun (res: visit_backward_result_) =>
+         Hexists M', g ~> GraphImpl G L M' I \*
+         \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
+            M' target <> m /\
+            M' source = m /\
+            match res with
+            | VB_Found =>
+              reachable (incoming_level G L) source target
+            | VB_Complete =>
+              forall x, reachable (incoming_level G L) source x -> M' x = m
+            | VB_Timeout =>
+              card visited_edge + fuel <= card (coacc_edges_at_level G L (L source) source)
+            end
+         ]
+       )
+  )))).
 Proof.
   begin defer assuming step_cost stop_cost in _g.
   let t := type of step_cost in unify t int.
   let t := type of stop_cost in unify t int.
   begin defer assuming a b c in gcost.
-  xspecO (fun '(x, y) => a * x + b * y + c).
   defer Ha: (0 <= a). defer Hb: (0 <= b).
+  exists a b c. splits~.
   introv. sets_eq measure: (fuel + length stack). gen M visited_edge fuel stack.
   induction_wf IH: (downto (-1)) measure. hide IH.
   introv -> Hfuel HInv Hinvb.
@@ -222,7 +226,7 @@ Proof.
   rewrites~ (>> Inv_incoming) in Hincoming.
   xfun as ifoldf. hide Sifoldf.
 
-  pose cred_inv fuel continue :=
+  pose cred_inv fuel (continue : bool) :=
     (Z.max 0 fuel * step_cost + if continue then stop_cost else 0).
 
   assert (Hcred_step: forall fuel, fuel > 0 ->
@@ -246,23 +250,6 @@ Proof.
   ).
 
   xlet as [[stack'' fuel'] continue].
-  (* xapp_no_simpl_core (spec ifold_remaining_spec) *)
-  (*   (fun (ys': list node) '(stack'', fuel') (continue: bool) => *)
-  (*     Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I \* *)
-  (*     \$ cred_inv fuel' continue \* *)
-  (*     \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\ *)
-  (*        (if continue then ys'' = ys' else True) /\ *)
-  (*        fuel' <= fuel /\ *)
-  (*        invfuel continue fuel' /\ *)
-  (*        fuel' + length stack'' <= fuel + length stack' /\ *)
-  (*        finite visited_edge' /\ *)
-  (*        (If fuel' = -1 then *)
-  (*           (nat_to_Z(card visited_edge') = card visited_edge + fuel) *)
-  (*         else *)
-  (*           (card visited_edge' + fuel' = card visited_edge + fuel)) /\ *)
-  (*        M' x = m *)
-  (*      ]) ltac:(fun _ => xauto~). *)
-
   xapp_spec (spec ifold_remaining_spec) (* FIXME *)
     (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
       Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I \*
@@ -369,61 +356,65 @@ Proof.
     - apply (Zplus_le_reg_r _ _ b). pols. defer.
     - deferred. math_nia. }
 
-  { intros [x1 y1] [x2 y2] [Hle1 Hle2]. deferred. math_nia. }
-  { apply_nary dominated_sum_distr_nary.
-    { apply_nary dominated_sum_nary.
-      { apply ultimately_lift1. ultimately_greater. }
-      { apply ultimately_lift2. ultimately_greater. }
-      { Dominated.dominated. }
-      { Dominated.dominated. } }
-    { Dominated.dominated. } }
-
   end defer. elia. end defer. elia.
 Qed.
 
+Definition visit_backward_cost_a := projT1 visit_backward_spec_raw.
+Definition visit_backward_cost_b := projT1 (projT2 visit_backward_spec_raw).
+Definition visit_backward_cost_c := proj1_sig (projT2 (projT2 visit_backward_spec_raw)).
+Definition visit_backward_cost_a_nonneg : 0 <= visit_backward_cost_a :=
+  proj1 (proj2_sig (projT2 (projT2 visit_backward_spec_raw))).
+Definition visit_backward_cost_b_nonneg : 0 <= visit_backward_cost_b :=
+  proj1 (proj2 (proj2_sig (projT2 (projT2 visit_backward_spec_raw)))).
+Definition visit_backward_spec :=
+  proj2 (proj2 (proj2_sig (projT2 (projT2 visit_backward_spec_raw)))).
+
 Hint Extern 1 (RegisterSpec visit_backward) =>
-  Provide (provide_specO visit_backward_spec).
+  Provide visit_backward_spec.
 
 Arguments Filter.sort : simpl never.
 
-Lemma backward_traversal_spec :
-  specZ [cost \in_O (fun i => i)] (
-    forall g G L M I (v w: node),
-    v <> w ->
-    v \in nodes G ->
-    w \in nodes G ->
-    L w <= L v ->
-    Inv G L I ->
-    app backward_traversal [g v w]
-      PRE (\$ cost (L v) \* g ~> GraphImpl G L M I)
-      POST (fun (res: backward_traversal_result_) =>
-        Hexists M',
-          g ~> GraphImpl G L M' I \*
-          \[ Inv G L I /\
-             match res with
-             | B_Found => reachable (has_edge G) w v
-             | B_Done => L v = L w /\ ~ reachable (has_edge G) w v
-             | B_Continue new_w_level visited_mark =>
-               M' v = visited_mark
-               /\ M' w <> visited_mark
-               /\ (forall x,
-                      M' x = visited_mark ->
-                      L x = L v /\ reachable (has_edge G) x v)
-               /\ ((L w < L v /\
-                    new_w_level = L v /\
-                    (forall x,
-                        L x = L v ->
-                        reachable (has_edge G) x v ->
-                        M' x = visited_mark))
-                   \/
-                   (new_w_level = L v + 1 /\
-                    L v <= card (coacc_edges_at_level G L (L v) v)))
-             end
-          ]
-      )
-  ).
+Lemma backward_traversal_spec_raw :
+  sigT (fun a =>
+  sig (fun b =>
+  0 <= a /\
+  (forall g G L M I (v w: node),
+   let cost := (fun n => a * n + b) in
+   v <> w ->
+   v \in nodes G ->
+   w \in nodes G ->
+   L w <= L v ->
+   Inv G L I ->
+   app backward_traversal [g v w]
+     PRE (\$ cost (L v) \* g ~> GraphImpl G L M I)
+     POST (fun (res: backward_traversal_result_) =>
+       Hexists M',
+         g ~> GraphImpl G L M' I \*
+         \[ Inv G L I /\
+            match res with
+            | B_Found => reachable (has_edge G) w v
+            | B_Done => L v = L w /\ ~ reachable (has_edge G) w v
+            | B_Continue new_w_level visited_mark =>
+              M' v = visited_mark
+              /\ M' w <> visited_mark
+              /\ (forall x,
+                     M' x = visited_mark ->
+                     L x = L v /\ reachable (has_edge G) x v)
+              /\ ((L w < L v /\
+                   new_w_level = L v /\
+                   (forall x,
+                       L x = L v ->
+                       reachable (has_edge G) x v ->
+                       M' x = visited_mark))
+                  \/
+                  (new_w_level = L v + 1 /\
+                   L v <= card (coacc_edges_at_level G L (L v) v)))
+            end
+         ]
+     )))).
 Proof.
-  xspecO_refine straight_line.
+  begin defer assuming a b. exists a b.
+  defer Ha: (0 <= a). splits~.
   introv Hvw Hv Hw Hlevels HInv. xcf.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
   xapps~. xapps~. xapp~ as visit_res.
@@ -449,15 +440,25 @@ Proof.
       { intros. applys~ exploit_reachable_incoming_level. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 
-  set Lv := L v. rew_list. reflexivity.
-  cleanup_cost. unfold id.
-  Monotonic.monotonic.
-  Dominated.dominated. etransitivity.
-  apply Dominated.dominated_comp. by apply cost_dominated. by Limit.limit.
-  simpl. Dominated.dominated.
+  set Lv := L v. rew_list.
+  rewrite -/visit_backward_cost_c -/visit_backward_cost_b -/visit_backward_cost_a.
+  rewrite (Z.max_l 0 0) // ?Z.add_0_l ?Z.add_0_r. apply Z.eq_le_incl.
+  (* TODO: polf + argument? *)
+  defer ->: (a = visit_backward_cost_a + visit_backward_cost_b). pols. defer.
+  end defer. do 2 eexists; splits~.
+  now rewrite -visit_backward_cost_a_nonneg -visit_backward_cost_b_nonneg.
 Qed.
+
+Definition backward_traversal_cost_a :=
+  projT1 backward_traversal_spec_raw.
+Definition backward_traversal_cost_b :=
+  proj1_sig (projT2 backward_traversal_spec_raw).
+Definition backward_traversal_cost_a_nonneg : 0 <= backward_traversal_cost_a :=
+  proj1 (proj2_sig (projT2 backward_traversal_spec_raw)).
+Definition backward_traversal_spec :=
+  proj2 (proj2_sig (projT2 backward_traversal_spec_raw)).
 
 End Backward_traversal.
 
 Hint Extern 1 (RegisterSpec backward_traversal) =>
-  Provide (provide_specO backward_traversal_spec).
+  Provide backward_traversal_spec.
