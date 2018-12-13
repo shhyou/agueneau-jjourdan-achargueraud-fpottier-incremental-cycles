@@ -386,14 +386,10 @@ Definition power_two_third (x : R) : R :=
   if Rle_dec x 0 then 0%R else Rpower x (2/3).
 
 Lemma power_two_third_nonneg r :
-  (r <= 0 \/ 1 <= r)%R ->
   (0 <= power_two_third r)%R.
 Proof.
-  intros Hr.
   unfold power_two_third. case_if; [lra|].
-  assert (Rpower r 0 <= Rpower r (2/3))%R as Hpow.
-  { apply Rle_Rpower; lra. }
-  rewrite Rpower_O in Hpow; lra.
+  apply Rlt_le, exp_pos.
 Qed.
 
 Lemma Inv_level_upper_bound_nodes : forall G L I k,
@@ -611,10 +607,6 @@ Proof.
   apply~ Z.add_nonneg_nonneg. apply Z.min_glb.
   now apply Z.sqrt_up_nonneg. apply Int_part_nonneg.
   apply power_two_third_nonneg.
-  tests Cn: (n <= 0).
-  { left. forwards: IZR_le Cn. lra. }
-  { right. assert (Hn1: 1 <= n) by lia.
-    forwards: IZR_le Hn1. lra. }
 Qed.
 
 Lemma potential_max_mono_l : forall m m' n,
