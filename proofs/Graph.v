@@ -3,7 +3,8 @@ Set Implicit Arguments.
 Require Import CFML.CFLib.
 Require Import TLC.LibIntTactics.
 
-Require Import GraphModel GraphImpl GraphInv.
+Require Import GraphModel GraphImpl.
+Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import Forward_traversal_proof.
 
 (******************************************************************************)

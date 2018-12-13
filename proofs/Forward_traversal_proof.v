@@ -11,7 +11,8 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import GraphModel GraphImpl GraphInv Paths.
+Require Import GraphModel GraphImpl Paths.
+Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import IFold_proof.
 
 Require Import BigO.CFMLBigO.
@@ -34,9 +35,8 @@ Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
 
-Ltac auto_tilde ::= eauto with graph maths.
-
-Ltac done ::= solve [autos~].
+Local Ltac auto_tilde ::= eauto with graph maths.
+Local Ltac done ::= solve [autos~].
 
 (******************************************************************************)
 

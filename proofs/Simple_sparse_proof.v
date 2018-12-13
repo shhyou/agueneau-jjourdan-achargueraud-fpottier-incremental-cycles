@@ -14,14 +14,15 @@ From TLC Require Import
 Require Import ssreflect.
 Require Import PolTac.PolTac.
 Require Import elia.
+Require Import BigO.CFMLBigO.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import GraphModel GraphImpl GraphInv Graph Paths.
+Require Import GraphModel GraphImpl Graph Paths.
+Require Import GraphFunctionalInvariants GraphCostInvariants.
+Require Import PowerTwoThird SqrtAsymptotics.
 
 Require Import Backward_traversal_proof.
 Require Import Forward_traversal_proof.
-
-Require Import BigO.CFMLBigO.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -36,7 +37,8 @@ Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
 
-Ltac auto_tilde ::= eauto with graph maths.
+Local Ltac auto_tilde ::= eauto with graph maths.
+Local Ltac done ::= solve [autos~].
 
 (******************************************************************************)
 
@@ -395,82 +397,17 @@ Proof.
   lets: ψ_cst_nonneg. math_nia.
 Qed.
 
-Lemma dominated_min A f1 f2 g1 g2 :
-  ultimately A (fun (x:A) => 0 <= f1 x) ->
-  ultimately A (fun (x:A) => 0 <= f2 x) ->
-  ultimately A (fun (x:A) => 0 <= g1 x) ->
-  ultimately A (fun (x:A) => 0 <= g2 x) ->
-  dominated A f1 g1 ->
-  dominated A f2 g2 ->
-  dominated A (fun (x:A) => Z.min (f1 x) (f2 x)) (fun (x:A) => Z.min (g1 x) (g2 x)).
+Lemma dominated_1_sqrt_pow23 :
+  dominated (product_filterType Z_filterType Z_filterType)
+    (fun '(_, _) => 1)
+    (fun '(t', x) => Z.min (Z.sqrt_up t') (Int_part (power_two_third (IZR x)))).
 Proof.
-  intros Pf1 Pf2 Pg1 Pg2 D1 D2.
-  forwards (c1 & c1_pos & U1): dominated_nonneg_const D1.
-  forwards (c2 & c2_pos & U2): dominated_nonneg_const D2.
-  exists (Z.max c1 c2).
-  revert Pf1 Pf2 Pg1 Pg2 U1 U2; filter_closed_under_intersection.
-  introv (? & ? & ? & ? & ? & ?).
-  math_nia.
-Qed.
-
-Lemma dominated_min_nary domain N f1 f2 g1 g2 :
-  ultimately (nFilterType domain N) (Fun' (fun p => 0 <= Generic.App f1 p)) ->
-  ultimately (nFilterType domain N) (Fun' (fun p => 0 <= Generic.App f2 p)) ->
-  ultimately (nFilterType domain N) (Fun' (fun p => 0 <= Generic.App g1 p)) ->
-  ultimately (nFilterType domain N) (Fun' (fun p => 0 <= Generic.App g2 p)) ->
-  dominated (nFilterType domain N) (Uncurry f1) (Uncurry g1) ->
-  dominated (nFilterType domain N) (Uncurry f2) (Uncurry g2) ->
-  dominated (nFilterType domain N)
-    (Fun' (fun p => Z.min (Generic.App f1 p) (Generic.App f2 p)))
-    (Fun' (fun p => Z.min (Generic.App g1 p) (Generic.App g2 p))).
-Proof. prove_nary dominated_min. Qed.
-
-Lemma dominated_min_distr A f g1 g2 :
-  dominated A f g1 ->
-  dominated A f g2 ->
-  dominated A f (fun (x:A) => Z.min (g1 x) (g2 x)).
-Proof.
-  intros D1 D2.
-  forwards (c1 & c1_pos & U1): dominated_nonneg_const D1.
-  forwards (c2 & c2_pos & U2): dominated_nonneg_const D2.
-  exists (Z.max c1 c2).
-  revert U1 U2; filter_closed_under_intersection.
-  introv (? & ?). math_nia.
-Qed.
-
-Lemma dominated_min_distr_nary domain N f g1 g2 :
-  dominated (nFilterType domain N) (Uncurry f) (Uncurry g1) ->
-  dominated (nFilterType domain N) (Uncurry f) (Uncurry g2) ->
-  dominated (nFilterType domain N)
-    (Uncurry f)
-    (Fun' (fun p => Z.min (Generic.App g1 p) (Generic.App g2 p))).
-Proof. prove_nary dominated_min_distr. Qed.
-
-Lemma dominated_sqrt_up A f g :
-  ultimately A (fun (x:A) => 0 <= g x) ->
-  dominated A f g ->
-  dominated A (fun (x:A) => Z.sqrt_up (f x)) (fun (x:A) => Z.sqrt_up (g x)).
-Proof.
-  intros P D.
-  forwards (c & c_pos & U): dominated_nonneg_const D.
-  exists (Z.sqrt_up c).
-  revert P U; filter_closed_under_intersection.
-  introv (Hg & H).
-  rewrite (Z.abs_eq (g a)) // in H.
-  rewrite !(Z.abs_eq (Z.sqrt_up _)); try apply Z.sqrt_up_nonneg.
-  tests: (0 <= f a).
-  { rewrite (Z.abs_eq (f a)) // in H.
-    rewrite (Z.sqrt_up_le_mono _ _ H). apply~ Z.sqrt_up_mul_above. }
-  { rewrite Z.sqrt_up_eqn0. math. eauto using Z.sqrt_up_nonneg with zarith. }
-Qed.
-
-Lemma dominated_sqrt_up_nary domain N f g :
-  ultimately (nFilterType domain N) (Fun' (fun p => 0 <= Generic.App g p)) ->
-  dominated (nFilterType domain N) (Uncurry f) (Uncurry g) ->
-  dominated (nFilterType domain N)
-    (Fun' (fun p => Z.sqrt_up (Generic.App f p)))
-    (Fun' (fun p => Z.sqrt_up (Generic.App g p))).
-Proof. prove_nary dominated_sqrt_up. Qed.
+  apply_nary dominated_min_distr_nary.
+  { apply_nary dominated_cst_limit_nary. limit. }
+  { limit. apply_nary dominated_cst_limit_nary. limit.
+    rewrite limitPZ. intros y. rewrite ZP.
+    (* TODO *) admit. }
+Admitted.
 
 Lemma ψ_dominated :
   dominated
@@ -481,32 +418,18 @@ Proof.
   unfold ψ. dominated.
   apply_nary dominated_sum_distr_nary.
   { unfold potential_max, level_upper_bound. dominated.
-    apply_nary dominated_sum_distr_nary.
-    { apply_nary dominated_min_nary.
-      { apply filter_universe_alt. intros [? ?]. apply Z.sqrt_up_nonneg. }
-      { apply filter_universe_alt. intros [? ?]. admit. }
-      { apply filter_universe_alt. intros [? ?]. apply Z.sqrt_up_nonneg. }
-      { apply filter_universe_alt. intros [? ?]. admit. }
-      { apply_nary dominated_sqrt_up_nary.
-        { apply ultimately_lift1. ultimately_greater. }
-        { dominated. } }
-      { admit. (* TODO *) } }
-    { apply_nary dominated_min_distr_nary.
-      { apply_nary dominated_cst_limit_nary. apply limit_lift1.
-        (* TODO: lemma *)
-        rewrite limitPZ. intros y. rewrite ZP.
-        tests: (0 <= y).
-        { exists (y * y). intros n Hn.
-          rewrite -(Z.sqrt_up_le_mono (y * y)) //.
-          rewrite Z.sqrt_up_square //. }
-        { exists 0. intros. rewrite -Z.sqrt_up_nonneg //. } }
-      { apply_nary dominated_cst_limit_nary. apply limit_lift2.
-        (* TODO: lemma *)
-        rewrite limitPZ. intros y. rewrite ZP.
-        (* TODO *) admit. } } }
+    apply_nary dominated_sum_distr_nary; [| apply dominated_1_sqrt_pow23].
+    apply_nary dominated_min_nary;
+      [ apply filter_universe_alt; intros [? ?] .. | | ];
+      try apply Z.sqrt_up_nonneg;
+      try apply Int_part_nonneg, power_two_third_nonneg.
+    { apply_nary dominated_sqrt_up_nary.
+      { apply ultimately_lift1. ultimately_greater. }
+      { dominated. } }
+    { admit. (* TODO *) } }
   { eapply dominated_transitive with (fun '(t, _) => t * 1). now dominated.
-    apply_nary dominated_mul_nary. apply dominated_reflexive.
-    (* TODO: lemma: same as before *) admit. }
-Qed.
+    apply_nary dominated_mul_nary. now dominated.
+    apply dominated_1_sqrt_pow23. }
+Admitted.
 
 End Simple_sparse.

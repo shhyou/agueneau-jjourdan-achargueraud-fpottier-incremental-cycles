@@ -11,19 +11,20 @@ Require Import LibRelationExtra.
 Require Import GraphModel Paths.
 
 Require Import GraphImpl.
+Require Import GraphFunctionalInvariants.
+Require Import PowerTwoThird.
 
 Open Scope graph_scope.
 Open Scope Z_scope.
-
-Ltac auto_tilde ::= eauto with maths graph.
-
 Close Scope boolean_if_scope.
 Open Scope general_if_scope.
 
-(******************************************************************************)
-(* Functional invariants *)
+Local Ltac auto_tilde ::= eauto with maths graph.
 
-Section GraphInv.
+(******************************************************************************)
+(* Cost invariants *)
+
+Section GraphCostInvariants.
 
 Context `{GM: GraphModel node}.
 
@@ -33,222 +34,36 @@ Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
 
-Definition levels_pseudotopo G L :=
-  forall x y,
-    has_edge G x y ->
-    L x <= L y.
+(******************************************************************************)
+(* Upper bound on the number of levels *)
 
-Definition enough_edges_below G L x :=
-  L x > 1 ->
-  L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
+Definition level_upper_bound (m n : Z) :=
+  Z.min
+    (Z.sqrt_up (2 * m))
+    (Int_part (power_two_third (3/2 * IZR n)))
+  + 1.
 
-Record Inv0 G L I : Prop := {
-  Inv_acyclic :
-    acyclic G;
-  Inv_pseudotopo :
-    levels_pseudotopo G L;
-  Inv_levels :
-    forall x, 1 <= L x;
-  Inv_levels_outside_graph :
-    forall x, x \notin nodes G -> L x = 1;
-  Inv_incoming :
-    I = incoming_level G L;
-}.
-
-Record Inv G L I : Prop := {
-  Inv_Inv0 :
-    Inv0 G L I;
-  Inv_edges_below x :
-    enough_edges_below G L x;
-}.
-
-Hint Resolve Inv_Inv0.
-
-Lemma Inv_incoming_extens : forall G L I x y,
-  Inv G L I ->
-  y \in I x ->
-  incoming_level G L x y.
+Lemma level_upper_bound_nonneg: forall m n,
+  0 <= level_upper_bound m n.
 Proof.
-  intros. rewrites~ <-(>> Inv_incoming).
+  intros. unfold level_upper_bound.
+  apply~ Z.add_nonneg_nonneg. apply Z.min_glb.
+  now apply Z.sqrt_up_nonneg. apply Int_part_nonneg.
+  apply power_two_third_nonneg.
 Qed.
 
-Lemma Inv_incoming_in_dom : forall G L I x,
-  Inv G L I ->
-  foreach (fun y => y \in nodes G) (I x).
+Lemma level_upper_bound_mono_l : forall m m' n,
+  m <= m' ->
+  level_upper_bound m n <= level_upper_bound m' n.
 Proof.
-  introv HInv. intros y Hy.
-  rewrites~ (>>Inv_incoming) in Hy.
-  forwards: edges_in_nodes y x;
-  repeat (match goal with H: _ |- _ => eapply H end; eauto).
+  intros. unfold level_upper_bound.
+  forwards~: Z.sqrt_up_le_mono (2 * m) (2 * m'). math_lia.
 Qed.
 
-Lemma pseudotopo_reachable : forall G L x y,
-  levels_pseudotopo G L ->
-  reachable (has_edge G) x y ->
-  L x <= L y.
-Proof.
-  introv LP R. intros.
-  applys~ rtclosure_ind_l (has_edge G) (fun x y => L x <= L y).
-  introv He. forwards~: LP.
-Qed.
+(******************************************************************************)
 
-Lemma Inv_pseudotopo_reachable : forall G L I x y,
-  Inv G L I ->
-  reachable (has_edge G) x y ->
-  L x <= L y.
-Proof.
-  intros. forwards~: pseudotopo_reachable. applys~ Inv_pseudotopo.
-Qed.
-
-Lemma Inv_reachable_same_level : forall G L I x y,
-  Inv G L I ->
-  reachable (has_edge G) x y ->
-  L x = L y ->
-  reachable (incoming_level G L) y x.
-Proof.
-  introv HInv H. apply prove_path_reverse in H. revert x y H.
-  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
-  { intros. apply rtclosure_refl. }
-  { intros y x z Hedge_xy Hreachable_yz Hreachable_yz_level Hlevel_xz.
-    assert (L y = L x).
-    { forwards~: Inv_pseudotopo Hedge_xy.
-      rewrite <-rtclosure_reverse in Hreachable_yz.
-      forwards~: Inv_pseudotopo_reachable Hreachable_yz. }
-    applys~ rtclosure_l y. unfold incoming_level. splits~. }
-Qed.
-
-Lemma edges_at_level_add_edge_incl : forall G L l x y,
-  x \in nodes G ->
-  y \in nodes G ->
-  edges_at_level G L l \c edges_at_level (G \+> (x, y)) L l.
-Proof.
-  introv Hx Hy. unfold edges_at_level. rew_set. intros [u v]. rew_set.
-  intros (? & ? & ?). splits~.
-Qed.
-
-Lemma coacc_edges_add_edge_incl : forall G z x y,
-  x \in nodes G ->
-  y \in nodes G ->
-  coacc_edges G z \c coacc_edges (G \+> (x, y)) z.
-Proof.
-  introv Hx Hy. rew_set. intros [u v]. unfold coacc_edges. rew_set.
-  intros (Huv & HR). splits~. applys~ covariant_rtclosure.
-Qed.
-
-Lemma coacc_edges_reachable : forall G x y,
-  reachable (has_edge G) x y ->
-  coacc_edges G x \c coacc_edges G y.
-Proof.
-  introv HR. rew_set. intros [u v]. unfold coacc_edges. rew_set.
-  intros (?&?). splits~. applys~ rtclosure_trans.
-Qed.
-
-Lemma coacc_edges_at_level_new_levels : forall G L L' l y,
-  (forall x,
-     reachable (has_edge G) x y ->
-     L x = l ->
-     L' x = L x) ->
-  coacc_edges_at_level G L l y \c coacc_edges_at_level G L' l y.
-Proof.
-  introv H.
-  unfold coacc_edges_at_level. rew_set. intros [u v].
-  unfold edges_at_level, coacc_edges. rew_set.
-  intros; unpack. splits~. split~.
-  rewrite~ (H u). rewrite~ (H v). apply~ (>>rtclosure_l v).
-Qed.
-
-Lemma enough_edges_below_add_edge1 : forall G L x y z,
-  x \in nodes G ->
-  y \in nodes G ->
-  enough_edges_below G L z ->
-  enough_edges_below (G \+> (y, x)) L z.
-Proof.
-  introv Hx Hy H. intros Hz. specializes H Hz.
-  transitivity (card (coacc_edges_at_level G L (L z - 1) z)); auto.
-  apply~ card_le_of_incl'.
-  unfold coacc_edges_at_level.
-  forwards~: edges_at_level_add_edge_incl G L (L z - 1) y x.
-  forwards~: coacc_edges_add_edge_incl G z y x.
-  set_prove.
-Qed.
-
-Hint Resolve enough_edges_below_add_edge1.
-
-Lemma enough_edges_below_reachable : forall G L x y,
-  enough_edges_below G L x ->
-  reachable (has_edge G) x y ->
-  L x = L y ->
-  enough_edges_below G L y.
-Proof.
-  introv Hx Hxy HLxy.
-  intros HLy. specializes Hx __. math.
-  transitivity (card (coacc_edges_at_level G L (L x - 1) x)); autos~.
-  apply~ card_le_of_incl'. rewrite HLxy. unfold coacc_edges_at_level.
-  forwards~: coacc_edges_reachable x y.
-  set_prove.
-Qed.
-
-Lemma enough_edges_below_add_edge2 : forall G L x y,
-  x \in nodes G ->
-  y \in nodes G ->
-  enough_edges_below G L x ->
-  L x = L y ->
-  enough_edges_below (G \+> (x, y)) L y.
-Proof.
-  introv ? ? Hx HLxy.
-  applys~ enough_edges_below_reachable. applys~ rtclosure_once.
-Qed.
-
-Lemma enough_edges_below_add_edge3 : forall G L x y,
-  x \in nodes G ->
-  y \in nodes G ->
-  L x <= card (coacc_edges_at_level G L (L x) x) ->
-  L y = L x + 1 ->
-  enough_edges_below (G \+> (x, y)) L y.
-Proof.
-  introv ? ? HLx HEx HLy.
-  rewrite HEx. ring_simplify. transitivity (card (coacc_edges_at_level G L (L x) x)); autos~.
-  apply~ card_le_of_incl'. unfold coacc_edges_at_level.
-  forwards~: edges_at_level_add_edge_incl G L (L x) x y.
-  forwards~: coacc_edges_add_edge_incl G x x y.
-  forwards~: coacc_edges_reachable (G \+> (x, y)) x y. now apply~ rtclosure_once.
-  set_prove.
-Qed.
-
-Lemma Inv_add_edge : forall G L I x y,
-  x \in nodes G ->
-  y \in nodes G ->
-  Inv0 G L I ->
-  ~ reachable (has_edge G) y x ->
-  L x <= L y ->
-  (forall z, enough_edges_below (G \+> (x, y)) L z) ->
-  Inv (G \+> (x, y)) L (If L x = L y then fupdate_add I y x else I).
-Proof.
-  introv Hx Hy HInv Hpath HLxy Henough.
-  constructor; [constructor|]; try (solve [ autos | apply HInv ]).
-  { applys~ acyclic_add_edge. apply HInv. }
-  { unfold levels_pseudotopo. intros x' y' Hx'y'.
-    rewrite~ has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
-    unpack; substs~. }
-  { intros z Hz. rewrite nodes_add_edge in Hz. applys~ HInv. }
-  { (* blerg *)
-    assert (HEQ: forall (X Y: node -> set node), (forall x y, X x y <-> Y x y) -> X = Y).
-    { introv HH. apply LibEqual.fun_ext_1. intro. rew_set. apply HH. }
-    assert (HIL: forall G L x y, y \in (incoming_level G L x:set node) = incoming_level G L x y).
-    { intros. reflexivity. }
-
-   rewrites~ (>> Inv_incoming HInv).
-   case_if.
-   { apply LibEqual.fun_ext_1. intro x'. rew_set. intro y'.
-     unfold fupdate_add. fupdate_case.
-     { subst x'. rew_set. rewrite !HIL. unfold incoming_level.
-       rewrite~ has_edge_add_edge. (* tauto ? *)
-       split; intro; repeat first [ branches~ | progress unpack | substs~ ]. }
-     { rewrite !HIL. unfold incoming_level. rewrite~ has_edge_add_edge.
-       split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
-   { apply HEQ. intros x' y'. unfold incoming_level. rewrite~ has_edge_add_edge.
-     split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
-Qed.
+(* If [Inv] holds, then the number of levels is indeed bounded by
+   [level_upper_bound]... *)
 
 Lemma Inv_card_edges_lower_bound_rec :
   forall G L I k,
@@ -380,17 +195,6 @@ Proof.
   apply incl_prove. intros u. rewrite in_set_st_eq. intuition.
 Qed.
 
-(* Coq's Rpower function is undefined when its first parameter is 0. *)
-Definition power_two_third (x : R) : R :=
-  if Rle_dec x 0 then 0%R else Rpower x (2/3).
-
-Lemma power_two_third_nonneg r :
-  (0 <= power_two_third r)%R.
-Proof.
-  unfold power_two_third. case_if; [lra|].
-  apply Rlt_le, exp_pos.
-Qed.
-
 Lemma Inv_level_upper_bound_nodes : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
@@ -422,12 +226,6 @@ Proof.
     rewrite Rpower_plus Rpower_1 ?Rpower_sqrt; lra.
 Qed.
 
-Definition level_upper_bound (m n : Z) :=
-  Z.min
-    (Z.sqrt_up (2 * m))
-    (Int_part (power_two_third (3/2 * IZR n)))
-  + 1.
-
 Lemma Inv_level_upper_bound : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
@@ -437,18 +235,25 @@ Proof.
   eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_nodes.
 Qed.
 
+(******************************************************************************)
+(* The potential detained by the graph structure, and responsible for the
+   amortization argument. *)
+
 Definition potential_max (m n : Z) :=
   m * level_upper_bound m n.
-
-Definition graph_potential_max G : Z :=
-  potential_max (card (edges G)) (card (nodes G)).
 
 Definition anti_potential G L : Z :=
   fold Zadd_monoid (fun '(u, v) => L u) (edges G).
 
+Definition graph_potential_max G : Z :=
+  potential_max (card (edges G)) (card (nodes G)).
+
 Definition potential G L : Z :=
   graph_potential_max G - anti_potential G L.
 
+(* TODO: rename -> Inv_potential_nonneg *)
+(* Basic correctness property for [potential]: if [Inv] holds, then it is
+   positive. *)
 Lemma Inv_potential_pos : forall G L I,
   Inv G L I ->
   0 <= potential G L.
@@ -469,32 +274,9 @@ Proof.
     eauto 10 using Inv_level_upper_bound, Zplus_le_compat.
 Qed.
 
-Import LibList.
+(******************************************************************************)
 
-Lemma card_out_edges_as_list : forall G x,
-  card (out_edges G x) =
-  length (map snd (filter (fun '(u, v) => u = x) (to_list (edges G)))).
-Proof.
-  intros. apply list_repr_inv_card. split.
-  { assert (HH: noduplicates (to_list (edges G))).
-    { eapply noduplicates_of_list_repr.
-      apply list_repr_to_list_of_finite. apply finite_graph_edges. }
-    revert HH. generalize (to_list (edges G)).
-    induction 1 as [|[u v] l' HM Hl HI] using noduplicates_ind .
-    - rewrite filter_nil map_nil. apply noduplicates_nil.
-    - rewrite filter_cons. case_if.
-      + subst u. rewrite map_cons. simpl. apply~ noduplicates_cons.
-        intros HM'. forwards~ [uv' [H1 H2]]: map_mem. destruct uv' as [u' v'].
-        simpl in H2. subst v'. forwards~ [? ?]: mem_filter_inv. simpl in *. subst~.
-      + auto. }
-  { intro z. split; intro HH.
-    { unfold out_edges. rew_set. forwards~ [[u' v'] [H2 ?]]: map_mem HH.
-      simpl in *. subst v'. forwards~ [? ->]: mem_filter_inv H2.
-      rewrite~ finite_in_iff_mem_to_list. apply finite_graph_edges. }
-    { unfold out_edges in HH. rew_set in HH.
-      change z with (snd (x, z)). apply mem_map. apply~ mem_filter.
-      rewrite~ <-finite_in_iff_mem_to_list. apply finite_graph_edges. } }
-Qed.
+Import LibList.
 
 Lemma anti_potential_bump_level : forall G L x,
   anti_potential G L + card (out_edges G x) = anti_potential G (fupdate L x (L x + 1)).
@@ -575,23 +357,6 @@ Proof. intros. forwards~: potential_bump_levels G L x l. Qed.
 (******************************************************************************)
 (* Variation of [potential_max] when adding an edge/vertex *)
 
-Lemma level_upper_bound_mono_l : forall m m' n,
-  m <= m' ->
-  level_upper_bound m n <= level_upper_bound m' n.
-Proof.
-  intros. unfold level_upper_bound.
-  forwards~: Z.sqrt_up_le_mono (2 * m) (2 * m'). math_lia.
-Qed.
-
-Lemma level_upper_bound_nonneg: forall m n,
-  0 <= level_upper_bound m n.
-Proof.
-  intros. unfold level_upper_bound.
-  apply~ Z.add_nonneg_nonneg. apply Z.min_glb.
-  now apply Z.sqrt_up_nonneg. apply Int_part_nonneg.
-  apply power_two_third_nonneg.
-Qed.
-
 Lemma potential_max_mono_l : forall m m' n,
   0 <= m <= m' ->
   potential_max m n <= potential_max m' n.
@@ -640,7 +405,4 @@ Lemma delta_potential_add_edge : forall G L v w,
   graph_potential_max (G \+> (v, w)) - graph_potential_max G - L v.
 Proof. intros. rewrite /potential anti_potential_add_edge //. math. Qed.
 
-End GraphInv.
-
-Hint Resolve Inv_Inv0.
-Hint Resolve enough_edges_below_add_edge1.
+End GraphCostInvariants.

@@ -190,6 +190,31 @@ Proof.
   rew_set. intros [? ?]. rew_set. unfold has_edge in Hxy. congruence.
 Qed.
 
+Lemma card_out_edges_as_list : forall G x,
+  card (out_edges G x) =
+  length (map snd (filter (fun '(u, v) => u = x) (to_list (edges G)))).
+Proof.
+  intros. apply list_repr_inv_card. split.
+  { assert (HH: noduplicates (to_list (edges G))).
+    { eapply noduplicates_of_list_repr.
+      apply list_repr_to_list_of_finite. apply finite_graph_edges. }
+    revert HH. generalize (to_list (edges G)).
+    induction 1 as [|[u v] l' HM Hl HI] using noduplicates_ind .
+    - rewrite filter_nil map_nil. apply noduplicates_nil.
+    - rewrite filter_cons. case_if.
+      + subst u. rewrite map_cons. simpl. apply~ noduplicates_cons.
+        intros HM'. forwards~ [uv' [H1 H2]]: map_mem. destruct uv' as [u' v'].
+        simpl in H2. subst v'. forwards~ [? ?]: mem_filter_inv. simpl in *. subst~.
+      + auto. }
+  { intro z. split; intro HH.
+    { unfold out_edges. rew_set. forwards~ [[u' v'] [H2 ?]]: map_mem HH.
+      simpl in *. subst v'. forwards~ [? ->]: mem_filter_inv H2.
+      rewrite~ finite_in_iff_mem_to_list. apply finite_graph_edges. }
+    { unfold out_edges in HH. rew_set in HH.
+      change z with (snd (x, z)). apply mem_map. apply~ mem_filter.
+      rewrite~ <-finite_in_iff_mem_to_list. apply finite_graph_edges. } }
+Qed.
+
 End Graph.
 
 Notation "G \++ x" := (@graph_add_node _ _ G x)
