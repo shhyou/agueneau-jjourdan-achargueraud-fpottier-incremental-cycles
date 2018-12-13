@@ -194,7 +194,10 @@ Lemma mem_to_set_incoming : forall G L x y ys,
   to_set ys = incoming_level G L x ->
   incoming_level G L x y ->
   mem y ys.
-Admitted.
+Proof.
+  introv Hys Hinc. rewrite mem_to_set, Hys.
+  apply Hinc.
+Qed.
 
 Hint Resolve mem_to_set_incoming.
 
