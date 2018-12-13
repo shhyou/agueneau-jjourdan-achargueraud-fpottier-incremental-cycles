@@ -16,62 +16,6 @@ Require Import Psatz.
 
 (******************************************************************************)
 
-(*
-Lemma ifold_spec : forall A (l: list A) B Inv,
-  InterruptibleFold Simple_sparse_ml.ifold
-    (@ccai_normal A B)
-    (* permitted sequences of visited elements *)
-    (fun visited => prefix visited l)
-    (* complete sequences of visited elements *)
-    (fun visited => visited = l)
-    (@length A)
-    Inv (fun (c: list A) => \[c = l]) (fun (c: list A) => \[c = l]).
-Proof.
-  intros. unfold ccai_normal.
-  xspecO_refine recursive. intros costf M D ? f c S acc.
-  xpull; intros <-.
-  pose (c' := c).
-  enough (
-    PRE \$ costf (length c') \* Inv nil acc true
-    POST fun '(accu, continue) =>
-         Hexists xs,
-         \[ c = c] \* Inv xs accu continue \* \[ (if continue then xs = c else prefix xs c)]
-    CODE (app ifold [f c' acc])
-  ) by auto.
-  pose (xs := @nil A). change (Inv nil acc true) with (Inv xs acc true).
-  asserts~ HH: (xs ++ c' = c). gen S acc. revert HH.
-  generalize c' xs. subst xs c'.
-  induction c'.
-  { intros. rew_listx in HH. xcf. rewrite length_nil.
-    weaken. xpay. xmatch. xrets~. rew_cost. defer. }
-  { introv E S. xcf. rewrite length_cons.
-    weaken. xpay. xmatch;[]. xlet as [accu continue]. xapps~.
-    { rewrite <-E. applys~ prove_prefix_snoc. }
-    xpull. intros _. xif.
-    { xapp. { subst c. rew_listx~. } intros. apply~ S. }
-    { xrets~. applys* prove_prefix_snoc. }
-    { rew_cost. forwards~ HL: length_nonneg c'.
-      generalize (length c') HL. defer. } }
-  close_cost.
-
-  begin defer assuming a b.
-  exists (fun n => If n < 0 then 1 else a * n + b).
-  repeat split.
-  { case_if~. ring_simplify. defer. }
-  { intros. case_if; [math|]. case_if; [math|].
-    ring_simplify. defer Ha: (0 <= a).
-    rewrite Z.max_l; [| deferred; math_nia].
-    defer ?: (1 <= a). math. }
-  cleanup_cost.
-
-  { deferred;=>. intros ? ? ?. case_if~; case_if~; math_nia. }
-  { admit. }
-  { intros. deferred. case_if~; math_nia. }
-  end defer.
-  exists 1 1. math.
-Qed.
-*)
-
 Lemma ifold_spec :
   spec1 [cost] (
     forall A (l: list A) B Inv,
