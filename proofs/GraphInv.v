@@ -5,7 +5,6 @@ From Coq.micromega Require Import Lra Lia.
 
 From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics
                         LibEpsilon LibWf LibFun LibIntTactics.
-Require Import MathLemmas.
 Require Import ssreflect.
 Require Import TLCBuffer.
 Require Import LibRelationExtra.
@@ -429,9 +428,6 @@ Definition level_upper_bound (m n : Z) :=
     (Int_part (power_two_third (3/2 * IZR n)))
   + 1.
 
-(* Definition graph_level_upper_bound G : Z := *)
-(*   level_upper_bound (card (edges G)) (card (nodes G)). *)
-
 Lemma Inv_level_upper_bound : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
@@ -447,21 +443,8 @@ Definition potential_max (m n : Z) :=
 Definition graph_potential_max G : Z :=
   potential_max (card (edges G)) (card (nodes G)).
 
-Definition Zplus_monoid :=
-  LibMonoid.monoid_make Zplus 0.
-
-Instance Zplus_Monoid : LibMonoid.Monoid Zplus_monoid.
-Proof.
-  unfold Zplus_monoid. constructor; unfolds; math.
-Qed.
-
-Instance Zplus_Comm_monoid : LibMonoid.Comm_monoid Zplus_monoid.
-Proof.
-  constructor. apply Zplus_Monoid. unfold Zplus_monoid. unfolds; math.
-Qed.
-
 Definition anti_potential G L : Z :=
-  fold Zplus_monoid (fun '(u, v) => L u) (edges G).
+  fold Zadd_monoid (fun '(u, v) => L u) (edges G).
 
 Definition potential G L : Z :=
   graph_potential_max G - anti_potential G L.
@@ -522,8 +505,8 @@ Proof.
   { rewrite fold_nil length_nil Z.add_0_r. reflexivity. }
   { rewrite fold_cons filter_cons fold_cons. case_if.
     { subst u. rewrite map_cons length_cons.
-      fupdate_case. rewrite <-IH. unfold Zplus_monoid, LibMonoid.monoid_oper. math. }
-    { fupdate_case. rewrite <-IH. unfold Zplus_monoid, LibMonoid.monoid_oper. math. } }
+      fupdate_case. rewrite <-IH. unfold Zadd_monoid, LibMonoid.monoid_oper. math. }
+    { fupdate_case. rewrite <-IH. unfold Zadd_monoid, LibMonoid.monoid_oper. math. } }
 Qed.
 
 Lemma anti_potential_weaken_level : forall G L x l,
@@ -637,7 +620,7 @@ Qed.
 
 (******************************************************************************)
 
- Lemma anti_potential_add_edge : forall G L v w,
+Lemma anti_potential_add_edge : forall G L v w,
   v \in nodes G ->
   w \in nodes G ->
   ~ has_edge G v w ->

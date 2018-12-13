@@ -462,3 +462,5 @@ End Backward_traversal.
 
 Hint Extern 1 (RegisterSpec backward_traversal) =>
   Provide backward_traversal_spec.
+
+Hint Resolve backward_traversal_cost_a_nonneg.

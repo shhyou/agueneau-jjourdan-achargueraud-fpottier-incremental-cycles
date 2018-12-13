@@ -6,6 +6,8 @@ Require Import CFML.Stdlib.Pervasives_proof.
 (* Load the CF definitions. *)
 Require Import Simple_sparse_ml.
 
+From Coq Require Import Reals.
+
 From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
@@ -207,6 +209,8 @@ Definition check_path_cost_a_nonneg : 0 <= check_path_cost_a :=
 Definition check_path_spec :=
   proj2 (proj2_sig (projT2 check_path_spec_raw)).
 
+Hint Resolve check_path_cost_a_nonneg.
+
 Hint Extern 1 (RegisterSpec check_path) =>
   Provide check_path_spec.
 
@@ -336,13 +340,13 @@ Proof.
   { eapply (Z.le_le_sub_lt (ψ_cst * graph_potential_max G)). reflexivity. ring_simplify.
     repeat case_max; ring_simplify.
     { transitivity (ψ_cst * Δ + ψ_cst); [| subst Δ; math_lia]. ring_simplify.
-      rewrite HLv //; [| apply check_path_cost_a_nonneg ]. (* TODO: Hint? *)
+      rewrite HLv //.
       eapply (Z.le_le_sub_lt (2 * potential_cst * Δ + check_path_cost_a * Δ)). reflexivity.
       ring_simplify.
       transitivity ((ψ_cst - 2 * potential_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
       rewrite -HΔ //. pols. defer. defer. }
     { transitivity (ψ_cst * Δ + ψ_cst); [| unfold Δ; math_lia].
-      rewrite HLv //; [| apply check_path_cost_a_nonneg].
+      rewrite HLv //.
       eapply (Z.le_le_sub_lt (check_path_cost_a * Δ)). reflexivity. ring_simplify.
       transitivity ((ψ_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
       rewrite -HΔ //. pols. defer. defer. }
@@ -358,6 +362,7 @@ Qed.
 Definition ψ_cst : Z := proj1_sig add_edge_nodes_spec_raw.
 Definition ψ_cst_nonneg : 0 <= ψ_cst := proj1 (proj2_sig add_edge_nodes_spec_raw).
 Definition add_edge_nodes_raw_spec := proj2 (proj2_sig add_edge_nodes_spec_raw).
+Hint Resolve ψ_cst_nonneg.
 
 Definition ψ (m n : Z) :=
   ψ_cst * (potential_max m n + m).
@@ -389,8 +394,6 @@ Proof.
     - rewrite card_edges_add_edge // /has_edge //. }
   lets: ψ_cst_nonneg. math_nia.
 Qed.
-
-From Coq Require Import Reals.
 
 Lemma dominated_min A f1 f2 g1 g2 :
   ultimately A (fun (x:A) => 0 <= f1 x) ->

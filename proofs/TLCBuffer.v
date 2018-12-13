@@ -1,7 +1,10 @@
 Set Implicit Arguments.
-From TLC Require Import LibTactics LibEqual LibLogic LibFun LibInt.
+From TLC Require Import LibTactics LibEqual LibLogic LibFun.
 From TLC Require LibSet LibMap LibList LibListZ LibListSub.
 From TLC Require LibIntTactics.
+From Coq Require Reals.
+From Coq.micromega Require Import Lia Lra.
+From Coq Require Import ZArith.
 
 Section Map.
 
@@ -461,7 +464,8 @@ Ltac xor3 :=
 
 Section Fun.
 
-Require Import TLC.LibSet TLC.LibFun TLC.LibList.
+Import TLC.LibSet TLC.LibFun TLC.LibList.
+Import TLC.LibInt.
 
 Lemma image_card : forall A B (E: set A) (f: A -> B),
   finite E ->
@@ -528,3 +532,46 @@ Proof.
 Qed.
 
 End Fun.
+
+(******************************************************************************)
+
+Section Monoid.
+
+Import TLC.LibInt.
+
+Definition Zadd_monoid :=
+  LibMonoid.monoid_make Z.add 0%Z.
+
+Instance Zadd_Monoid : LibMonoid.Monoid Zadd_monoid.
+Proof.
+  unfold Zadd_monoid. constructor; unfolds; math.
+Qed.
+
+Instance Zplus_Comm_monoid : LibMonoid.Comm_monoid Zadd_monoid.
+Proof.
+  constructor. apply Zadd_Monoid. unfold Zadd_monoid. unfolds; math.
+Qed.
+
+End Monoid.
+
+Existing Instance Zadd_Monoid.
+Existing Instance Zplus_Comm_monoid.
+
+(******************************************************************************)
+
+Section R.
+Import Reals.
+
+Open Scope Z_scope.
+
+Lemma Int_part_nonneg:
+  forall (r: R),
+  (0 <= r)%R ->
+  0 <= Int_part r.
+Proof.
+  intros * Hr.
+  enough (-1 < Int_part r) by lia. apply lt_IZR.
+  destruct (base_Int_part r) as [_ ?]. lra.
+Qed.
+
+End R.
