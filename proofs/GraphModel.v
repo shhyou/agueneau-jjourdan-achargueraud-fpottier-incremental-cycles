@@ -1,5 +1,6 @@
 From TLC Require Import LibSet LibList LibRelation LibTactics LibLogic.
 Require Import TLCBuffer LibTacticsExtra LibRelationExtra.
+Require Import ssreflect.
 
 Ltac auto_tilde ::= intuition jauto.
 
@@ -146,7 +147,7 @@ Lemma add_edge_reachable : forall (G : graph node) x y z,
   rtclosure (has_edge (graph_add_edge G (x, y))) y z ->
   rtclosure (has_edge G) y z.
 Proof.
-  introv Hx Hy HR. sets_eq y_: y. rewrite EQy_ in HR at 1. revert HR EQy_.
+  introv Hx Hy HR. sets_eq y_: y. rewrite {1}EQy_ in HR. revert HR EQy_.
   induction 1 as [| y' x' z Hx'y'new Hx'y'old Hy'z ] using rtclosure_ind_r.
   { intros ->. apply rtclosure_refl. }
   { intros ->. rewrite~ has_edge_add_edge in Hy'z. destruct Hy'z as [?|[? ?]].
@@ -175,6 +176,18 @@ Proof.
       { applys~ (>> rtclosure_trans w'). applys~ (>>add_edge_reachable x y).
         applys~ rtclosure_of_tclosure. } }
   applys~ Hxy. applys~ Ind z. splits~. applys~ rtclosure_refl.
+Qed.
+
+Lemma card_edges_add_edge : forall (G : graph node) x y,
+  x \in nodes G ->
+  y \in nodes G ->
+  ~ has_edge G x y ->
+  card (edges (graph_add_edge G (x, y))) = card (edges G) + 1.
+Proof.
+  introv ? ? Hxy. rewrite edges_add_edge // card_disjoint_union ?card_single //.
+  now apply finite_graph_edges.
+  now apply finite_single.
+  rew_set. intros [? ?]. rew_set. unfold has_edge in Hxy. congruence.
 Qed.
 
 End Graph.

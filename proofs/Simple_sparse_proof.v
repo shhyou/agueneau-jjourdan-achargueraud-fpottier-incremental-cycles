@@ -290,13 +290,13 @@ Proof.
   introv Hv Hw. xcf.
   xopen g. xpull;=> I HInv.
   weaken (ψ_cst * graph_potential_max (G \+> (v, w)) + ψ_cst). (* TODO: uconstr *)
-  xpay. xapps~. xclose~ g. xif.
+  xpay. xapps~. xclose~ g. xif as Cvw.
   (*piggybank+ (ψ_cst * graph_potential_max G).*)
   (*xret.*) (* FIXME *)
   eapply xret_lemma.
   (* The edge is already in the graph *)
   { rewrite add_edge_redundant; autos~. hsimpl~. piggybank: *rhs. }
-  xapp~ as has_path. intros M' I' L'. destruct has_path.
+  xguard Cvw. xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
     xpull;=> Hpath. xif.
     eapply xret_lemma. hsimpl~. piggybank: *rhs.
@@ -308,8 +308,7 @@ Proof.
     { applys~ Inv_add_edge. }
     { piggybank_split_for_later. (* FIXME? *)
       piggybank: *. apply Z.le_sub_le_add_l. unfold ϕ.
-      rewrite edges_add_edge // card_disjoint_union. admit. admit. admit.
-      rewrite card_single. pols.
+      rewrite card_edges_add_edge // plus_nat_eq_plus_int.
       transitivity (2 * potential_cst * (potential (G \+> (v, w)) L' - potential G L' + 1)). math_lia.
       rewrite delta_potential_add_edge //.
       forwards~: Inv_levels L' v. lets: potential_cst_nonneg.
@@ -321,35 +320,37 @@ Proof.
 
   rewrite -/check_path_cost_b -/check_path_cost_a.
   set Δ := graph_potential_max (G \+> (v, w)) - graph_potential_max G.
-  assert (HLv: L v <= Δ).
-  { transitivity (level_upper_bound (card (edges G)) (card (nodes G))).
+  assert (HLv: ~ has_edge G v w -> L v <= Δ).
+  { intros.
+    transitivity (level_upper_bound (card (edges G)) (card (nodes G))).
     { applys~ Inv_level_upper_bound. }
-    { rewrite /Δ /graph_potential_max edges_add_edge // card_disjoint_union. admit. admit. admit.
-      rewrite card_single nodes_add_edge.
-      rewrite nat_to_Z_eq_Z_of_nat Nat2Z.inj_add. (* FIXME? *)
+    { rewrite /Δ /graph_potential_max card_edges_add_edge // nodes_add_edge.
+      rewrite plus_nat_eq_plus_int //=.
       apply delta_potential_max_add_edge. math. } }
-  assert (HΔ: 0 <= Δ).
-  { subst Δ. unfold graph_potential_max.
-    rewrite /graph_potential_max edges_add_edge // card_disjoint_union. admit. admit. admit.
-    rewrite card_single nodes_add_edge.
-    rewrite nat_to_Z_eq_Z_of_nat Nat2Z.inj_add. (* FIXME? *)
-    simpl.
-    forwards~: potential_max_mono_l (card (edges G)) (card (edges G) + 1) (card (nodes G)). }
-  eapply (Z.le_le_sub_lt (ψ_cst * graph_potential_max G)). reflexivity. ring_simplify.
-  repeat case_max; ring_simplify.
-  { transitivity (ψ_cst * Δ + ψ_cst); [| subst Δ; math_lia]. ring_simplify.
-    rewrite HLv; [| apply check_path_cost_a_nonneg ]. (* Hint? *)
-    eapply (Z.le_le_sub_lt (2 * potential_cst * Δ + check_path_cost_a * Δ)). reflexivity.
-    ring_simplify.
-    transitivity ((ψ_cst - 2 * potential_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
-    rewrite -HΔ. pols. defer. defer. }
-  { transitivity (ψ_cst * Δ + ψ_cst); [| unfold Δ; math_lia].
-    rewrite HLv; [| apply check_path_cost_a_nonneg].
-    eapply (Z.le_le_sub_lt (check_path_cost_a * Δ)). reflexivity. ring_simplify.
-    transitivity ((ψ_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
-    rewrite -HΔ. pols. defer. defer. }
-  { transitivity (ψ_cst * Δ + ψ_cst); [| unfold Δ; math_lia].
-    rewrite -HΔ. pols. defer. defer. }
+  assert (HΔ: ~ has_edge G v w -> 0 <= Δ).
+  { intros.
+    rewrite /Δ /graph_potential_max card_edges_add_edge // nodes_add_edge.
+    rewrite plus_nat_eq_plus_int //= -Z.le_add_le_sub_l Z.add_0_r.
+    apply~ potential_max_mono_l. }
+  case_if.
+  { eapply (Z.le_le_sub_lt (ψ_cst * graph_potential_max G)). reflexivity. ring_simplify.
+    repeat case_max; ring_simplify.
+    { transitivity (ψ_cst * Δ + ψ_cst); [| subst Δ; math_lia]. ring_simplify.
+      rewrite HLv //; [| apply check_path_cost_a_nonneg ]. (* TODO: Hint? *)
+      eapply (Z.le_le_sub_lt (2 * potential_cst * Δ + check_path_cost_a * Δ)). reflexivity.
+      ring_simplify.
+      transitivity ((ψ_cst - 2 * potential_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
+      rewrite -HΔ //. pols. defer. defer. }
+    { transitivity (ψ_cst * Δ + ψ_cst); [| unfold Δ; math_lia].
+      rewrite HLv //; [| apply check_path_cost_a_nonneg].
+      eapply (Z.le_le_sub_lt (check_path_cost_a * Δ)). reflexivity. ring_simplify.
+      transitivity ((ψ_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
+      rewrite -HΔ //. pols. defer. defer. }
+    { transitivity (ψ_cst * Δ + ψ_cst); [| unfold Δ; math_lia].
+      rewrite -HΔ //. pols. defer. defer. } }
+  { deferred?: (0 <= ψ_cst).
+    rewrite Z.max_l. { rewrite /graph_potential_max -potential_max_nonneg //. }
+    rewrite add_edge_redundant //. pols. defer. }
 
   end defer. elia.
 Qed.
@@ -379,10 +380,14 @@ Lemma add_edge_nodes_spec : forall g G L M v w,
 Proof.
   intros. xapply~ add_edge_nodes_raw_spec. hsimpl_credits. hsimpl_credits.
   rewrite le_zarith.
-  rewrite -/ψ_cst /ψ /graph_potential_max edges_add_edge // card_disjoint_union. admit. admit. admit.
-  rewrite card_single nodes_add_edge.
-  rewrite nat_to_Z_eq_Z_of_nat Nat2Z.inj_add. (* FIXME? *) simpl.
-  math_lia.
+  rewrite -/ψ_cst /ψ /graph_potential_max nodes_add_edge.
+  forwards Hpot:
+    potential_max_mono_l (card (edges (G \+> (v, w)))) (card (edges G) + 1)
+                         (card (nodes G)).
+  { tests: ((v, w) \in edges G).
+    - rewrite add_edge_redundant //.
+    - rewrite card_edges_add_edge // /has_edge //. }
+  lets: ψ_cst_nonneg. math_nia.
 Qed.
 
 From Coq Require Import Reals.

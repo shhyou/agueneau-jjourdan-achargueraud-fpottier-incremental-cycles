@@ -1,10 +1,11 @@
 Set Implicit Arguments.
 
 From Coq Require Import Reals.
-From Coq.micromega Require Import Lra.
+From Coq.micromega Require Import Lra Lia.
 
 From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics
                         LibEpsilon LibWf LibFun LibIntTactics.
+Require Import MathLemmas.
 Require Import ssreflect.
 Require Import TLCBuffer.
 Require Import LibRelationExtra.
@@ -362,8 +363,8 @@ Proof.
     with (/(sqrt (IZR (L x) - 1) + sqrt (IZR (L x) - 2)))%R; cycle 1.
   { eapply Rmult_eq_reg_r; [rewrite -> Rinv_l; [|lra]|lra].
     rewrite Rsqr_minus_plus !Rsqr_sqrt; lra. }
-  eapply Rmult_le_reg_r; [apply Hdemompos|]. rewrite -> Rmult_assoc, Rinv_l; [|lra].
-  rewrite -> Rmult_plus_distr_l, sqrt_def; [|lra].
+  eapply Rmult_le_reg_r; [apply Hdemompos|]. rewrite Rmult_assoc ?Rinv_l; [lra|].
+  rewrite Rmult_plus_distr_l sqrt_def; [lra|].
   eapply Rle_trans, Rplus_le_compat_l, Rmult_le_compat_r, sqrt_le_1_alt.
   - rewrite -> sqrt_def; lra.
   - apply sqrt_pos.
@@ -380,9 +381,20 @@ Proof.
   apply incl_prove. intros u. rewrite in_set_st_eq. intuition.
 Qed.
 
-(* Coq's Rpower function is undefined when its parameter is 0. *)
+(* Coq's Rpower function is undefined when its first parameter is 0. *)
 Definition power_two_third (x : R) : R :=
   if Rle_dec x 0 then 0%R else Rpower x (2/3).
+
+Lemma power_two_third_nonneg r :
+  (r <= 0 \/ 1 <= r)%R ->
+  (0 <= power_two_third r)%R.
+Proof.
+  intros Hr.
+  unfold power_two_third. case_if; [lra|].
+  assert (Rpower r 0 <= Rpower r (2/3))%R as Hpow.
+  { apply Rle_Rpower; lra. }
+  rewrite Rpower_O in Hpow; lra.
+Qed.
 
 Lemma Inv_level_upper_bound_nodes : forall G L I k,
   Inv G L I ->
@@ -412,7 +424,7 @@ Proof.
     rewrite <-(Rpower_1 (IZR k - 1)); [|lra].
     replace 1%R with ((1+/2) * (2/3))%R at 2 by lra.
     rewrite <-Rpower_mult. apply Rle_Rpower_l; [lra|]. split; [apply exp_pos|].
-    rewrite -> Rpower_plus, Rpower_1, Rpower_sqrt; lra.
+    rewrite Rpower_plus Rpower_1 ?Rpower_sqrt; lra.
 Qed.
 
 Definition level_upper_bound (m n : Z) :=
@@ -463,8 +475,8 @@ Lemma Inv_potential_pos : forall G L I,
   0 <= potential G L.
 Proof.
   intros. unfold potential, anti_potential, graph_potential_max, potential_max.
-  rewrite -> fold_eq_fold_to_list, card_eq_length_to_list at 1;
-    [|apply finite_graph_edges].
+  rewrite {1}fold_eq_fold_to_list {1}card_eq_length_to_list;
+    [apply finite_graph_edges|].
   apply Zle_minus_le_0.
   assert (Hlst : forall u v, LibList.mem (u, v) (to_list (edges G)) -> u \in nodes G).
   { intros u v.
@@ -597,8 +609,12 @@ Lemma level_upper_bound_nonneg: forall m n,
 Proof.
   intros. unfold level_upper_bound.
   apply~ Z.add_nonneg_nonneg. apply Z.min_glb.
-  now apply Z.sqrt_up_nonneg.
-  admit. (* TODO *)
+  now apply Z.sqrt_up_nonneg. apply Int_part_nonneg.
+  apply power_two_third_nonneg.
+  tests Cn: (n <= 0).
+  { left. forwards: IZR_le Cn. lra. }
+  { right. assert (Hn1: 1 <= n) by lia.
+    forwards: IZR_le Hn1. lra. }
 Qed.
 
 Lemma potential_max_mono_l : forall m m' n,
@@ -620,18 +636,26 @@ Proof.
   forwards~ lub_mono: level_upper_bound_mono_l m (m+1) n. math_nia.
 Qed.
 
+Lemma potential_max_nonneg : forall m n,
+  0 <= m ->
+  0 <= potential_max m n.
+Proof.
+  intros. rewrite /potential_max -level_upper_bound_nonneg //. math_nia.
+Qed.
+
 (******************************************************************************)
 
-Lemma anti_potential_add_edge : forall G L v w,
+ Lemma anti_potential_add_edge : forall G L v w,
   v \in nodes G ->
   w \in nodes G ->
   ~ has_edge G v w ->
   anti_potential (G \+> (v, w)) L = anti_potential G L + L v.
 Proof.
   intros. rewrite /anti_potential edges_add_edge //.
-  rewrite LibSet.fold_union. admit. apply finite_single. admit.
+  rewrite LibSet.fold_union. apply finite_graph_edges. apply finite_single.
+  { rew_set. intros [? ?]. unfold has_edge in *. rew_set. congruence. }
   simpl. rewrite LibSet.fold_single. reflexivity.
-Admitted.
+Qed.
 
 Lemma delta_potential_add_edge : forall G L v w,
   v \in nodes G ->
