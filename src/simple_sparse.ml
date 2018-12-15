@@ -266,8 +266,8 @@ type add_edge_result =
    If [add_edge g e1 e2] returns [Ok], the edge (e1, e2) has been added to the
    graph [g], and [g] remains acyclic.
 
-   If [add_edge g e1 e2] returns [Cycle], adding the edge (e1, e2) would make
-   create a cycle. *)
+   If [add_edge g e1 e2] returns [Cycle], adding the edge (e1, e2) would create
+   a cycle. *)
 let add_edge (g: graph) (v: node) (w: node) =
   if check_edge g v w then
     (* The edge is already present in the graph *)
