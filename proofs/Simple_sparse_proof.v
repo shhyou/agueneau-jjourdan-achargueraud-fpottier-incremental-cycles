@@ -273,17 +273,17 @@ Qed.
 Ltac piggybank_split_for_later :=
   eapply piggybank_split_for_later; [ once (typeclasses eauto) .. |].
 
-Lemma add_edge_nodes_spec_raw :
-  sig (fun ψ_cst =>
-  0 <= ψ_cst /\
+Lemma add_edge_spec_raw :
+  sig (fun ψ₁_cst =>
+  0 <= ψ₁_cst /\
   forall g G L M v w,
   v \in nodes G ->
   w \in nodes G ->
-  app add_edge_nodes [g v w]
+  app add_edge [g v w]
     PRE (g ~> Graph G L M \*
-         \$ (ψ_cst * graph_potential_max (G \+> (v, w)) + ψ_cst))
+         \$ (ψ₁_cst * graph_potential_max (G \+> (v, w)) + ψ₁_cst))
     POST (fun (res: add_edge_result_) =>
-      \$ (ψ_cst * graph_potential_max G) \*
+      \$ (ψ₁_cst * graph_potential_max G) \*
       match res with
       | Ok => Hexists L' M',
         g ~> Graph (G \+> (v, w)) L' M'
@@ -292,17 +292,17 @@ Lemma add_edge_nodes_spec_raw :
         \[ reachable (has_edge G) w v ]
       end)).
 Proof.
-  begin defer assuming ψ_cst in _g. exists ψ_cst. split; [defer|].
+  begin defer assuming ψ₁_cst in _g. exists ψ₁_cst. split; [defer|].
   introv Hv Hw. xcf.
   xopen g. xpull;=> I HInv.
-  weaken (ψ_cst * graph_potential_max (G \+> (v, w)) + ψ_cst). (* TODO: uconstr *)
-  xpay. xapps~. xclose~ g. xif as Cvw.
-  (*piggybank+ (ψ_cst * graph_potential_max G).*)
+  weaken (ψ₁_cst * graph_potential_max (G \+> (v, w)) + ψ₁_cst). (* TODO: uconstr *)
+  xpay. xapps~. xclose~ g. xif_guard.
+  (*piggybank+ (ψ₁_cst * graph_potential_max G).*)
   (*xret.*) (* FIXME *)
   eapply xret_lemma.
   (* The edge is already in the graph *)
   { rewrite add_edge_redundant; autos~. hsimpl~. piggybank: *rhs. }
-  xguard Cvw. xapp~ as has_path. intros M' I' L'. destruct has_path.
+  xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
     xpull;=> Hpath. xif.
     eapply xret_lemma. hsimpl~. piggybank: *rhs.
@@ -339,40 +339,86 @@ Proof.
     rewrite plus_nat_eq_plus_int //= -Z.le_add_le_sub_l Z.add_0_r.
     apply~ potential_max_mono_l. }
   case_if.
-  { eapply (Z.le_le_sub_lt (ψ_cst * graph_potential_max G)). reflexivity. ring_simplify.
+  { deferred?: (0 <= ψ₁_cst). rewrite add_edge_redundant //. pols. defer. }
+  { eapply (Z.le_le_sub_lt (ψ₁_cst * graph_potential_max G)). reflexivity. ring_simplify.
     repeat case_max; ring_simplify.
-    { transitivity (ψ_cst * Δ + ψ_cst); [| subst Δ; math_lia]. ring_simplify.
+    { transitivity (ψ₁_cst * Δ + ψ₁_cst); [| subst Δ; math_lia]. ring_simplify.
       rewrite HLv //.
       eapply (Z.le_le_sub_lt (2 * potential_cst * Δ + check_path_cost_a * Δ)). reflexivity.
       ring_simplify.
-      transitivity ((ψ_cst - 2 * potential_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
+      transitivity ((ψ₁_cst - 2 * potential_cst - check_path_cost_a) * Δ + ψ₁_cst); [| math_lia].
       rewrite -HΔ //. pols. defer. defer. }
-    { transitivity (ψ_cst * Δ + ψ_cst); [| unfold Δ; math_lia].
+    { transitivity (ψ₁_cst * Δ + ψ₁_cst); [| unfold Δ; math_lia].
       rewrite HLv //.
       eapply (Z.le_le_sub_lt (check_path_cost_a * Δ)). reflexivity. ring_simplify.
-      transitivity ((ψ_cst - check_path_cost_a) * Δ + ψ_cst); [| math_lia].
-      rewrite -HΔ //. pols. defer. defer. }
-    { transitivity (ψ_cst * Δ + ψ_cst); [| unfold Δ; math_lia].
+      transitivity ((ψ₁_cst - check_path_cost_a) * Δ + ψ₁_cst); [| math_lia].
       rewrite -HΔ //. pols. defer. defer. } }
-  { deferred?: (0 <= ψ_cst).
-    rewrite Z.max_l. { rewrite /graph_potential_max -potential_max_nonneg //. }
-    rewrite add_edge_redundant //. pols. defer. }
 
   end defer. elia.
 Qed.
 
-Definition ψ_cst : Z := proj1_sig add_edge_nodes_spec_raw.
-Definition ψ_cst_nonneg : 0 <= ψ_cst := proj1 (proj2_sig add_edge_nodes_spec_raw).
-Definition add_edge_nodes_raw_spec := proj2 (proj2_sig add_edge_nodes_spec_raw).
-Hint Resolve ψ_cst_nonneg.
+Definition ψ₁_cst : Z := proj1_sig add_edge_spec_raw.
+Definition ψ₁_cst_nonneg : 0 <= ψ₁_cst := proj1 (proj2_sig add_edge_spec_raw).
+Definition add_edge_raw_spec := proj2 (proj2_sig add_edge_spec_raw).
+Hint Resolve ψ₁_cst_nonneg.
+
+Lemma add_node_spec_raw :
+  sig (fun ψ₂_cst =>
+  0 <= ψ₂_cst /\
+  forall g G L M v,
+  v \notin nodes G ->
+  app add_node [g v]
+    PRE (g ~> Graph G L M \*
+         \$ (ψ₂_cst * graph_potential_max (G \++ v) + ψ₂_cst))
+    POST (fun (_:unit) =>
+      g ~> Graph (G \++ v) L M \*
+      \$ (ψ₂_cst * graph_potential_max G))).
+Proof.
+  begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. split; [defer|].
+  introv Hv. xcf. xopen g. xpull;=> I HInv.
+  weaken (ψ₂_cst * graph_potential_max (G \++ v) + ψ₂_cst).
+  xpay. xapps~. xif. { stop_refine. false. }
+  xapps~.
+  { xclose g.
+    { applys~ Inv_add_node. }
+    { piggybank_split_for_later.
+      piggybank: *. apply Z.le_sub_le_add_l. unfold ϕ.
+      rewrite edges_add_node.
+      transitivity (2 * potential_cst * (potential (G \++ v) L - potential G L)). math_lia.
+      rewrite delta_potential_add_node. piggybank: * done. }
+    { hsimpl~. piggybank: *rhs. } }
+
+  set Δ := graph_potential_max (G \++ v) - graph_potential_max G.
+  assert (HΔ: 0 <= Δ).
+  { rewrite /Δ /graph_potential_max edges_add_node -Z.le_add_le_sub_l Z.add_0_r.
+    apply~ potential_max_mono_r. rewrite card_nodes_add_node //. }
+  deferred;intros.
+  repeat case_max; ring_simplify.
+  { eapply (Z.le_le_sub_lt (ψ₂_cst * graph_potential_max G)). reflexivity. ring_simplify.
+    transitivity (ψ₂_cst * Δ + ψ₂_cst); [| subst Δ; math_lia].
+    eapply (Z.le_le_sub_lt (2 * potential_cst * Δ)). reflexivity. ring_simplify.
+    transitivity ((ψ₂_cst - 2 * potential_cst) * Δ + ψ₂_cst); [| math_lia].
+    rewrite -HΔ. pols. defer. defer. }
+  { rewrite /graph_potential_max -potential_max_nonneg //. pols. defer. }
+
+  end defer. elia.
+Qed.
+
+Definition ψ₂_cst : Z := proj1_sig add_node_spec_raw.
+Definition ψ₂_cst_nonneg : 0 <= ψ₂_cst := proj1 (proj2_sig add_node_spec_raw).
+Definition add_node_raw_spec := proj2 (proj2_sig add_node_spec_raw).
+Hint Resolve ψ₂_cst_nonneg.
+
+Definition ψ_cst :=
+  Z.max ψ₁_cst ψ₂_cst.
 
 Definition ψ (m n : Z) :=
-  ψ_cst * (potential_max m n + m).
+  ψ_cst * (potential_max m n + m + n).
 
-Lemma add_edge_nodes_spec : forall g G L M v w,
+Theorem add_edge_spec : forall g G L M v w,
   v \in nodes G ->
   w \in nodes G ->
-  app add_edge_nodes [g v w]
+  app add_edge [g v w]
     PRE (g ~> Graph G L M \*
          \$ ψ (card (edges G) + 1) (card (nodes G)))
     POST (fun (res: add_edge_result_) =>
@@ -385,22 +431,64 @@ Lemma add_edge_nodes_spec : forall g G L M v w,
         \[ reachable (has_edge G) w v ]
       end).
 Proof.
-  intros. xapply~ add_edge_nodes_raw_spec. hsimpl_credits. hsimpl_credits.
-  rewrite le_zarith.
-  rewrite -/ψ_cst /ψ /graph_potential_max nodes_add_edge.
-  forwards Hpot:
-    potential_max_mono_l (card (edges (G \+> (v, w)))) (card (edges G) + 1)
-                         (card (nodes G)).
-  { tests: ((v, w) \in edges G).
-    - rewrite add_edge_redundant //.
-    - rewrite card_edges_add_edge // /has_edge //. }
-  lets: ψ_cst_nonneg. math_nia.
+  intros. xapply~ add_edge_raw_spec. hsimpl_credits. hsimpl_credits.
+  rewrite le_zarith -/ψ₁_cst.
+  assert (Hψ: ψ₁_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
+  tests: ((v, w) \in edges G).
+  { rewrite /ψ /graph_potential_max nodes_add_edge add_edge_redundant //.
+    set P := potential_max (card (edges G)) (card (nodes G)).
+    set P' := potential_max (card (edges G) + 1) (card (nodes G)).
+    ring_simplify.
+    assert (HP': P <= P'). { subst P P'. apply~ potential_max_mono_l. }
+    transitivity (ψ_cst * (P' - P)); [| math_lia].
+    lets: ψ₁_cst_nonneg. math_nia. }
+  { rewrite /ψ /graph_potential_max nodes_add_edge card_edges_add_edge //.
+    rewrite !Z.mul_add_distr_l.
+    rewrite plus_nat_eq_plus_int.
+    ring_simplify.
+    set P := potential_max (card (edges G)) (card (nodes G)).
+    set P' := potential_max (card (edges G) + 1) (card (nodes G)).
+    assert (P <= P'). { subst P P'. apply~ potential_max_mono_l. }
+    lets: ψ₁_cst_nonneg. math_nia. }
+Qed.
+
+Lemma add_node_spec : forall g G L M v,
+  v \notin nodes G ->
+  app add_node [g v]
+    PRE (g ~> Graph G L M \*
+         \$ ψ (card (edges G)) (card (nodes G) + 1))
+    POST (fun (_:unit) =>
+      g ~> Graph (G \++ v) L M \*
+      \$ ψ (card (edges G)) (card (nodes G))).
+Proof.
+  intros. xapply~ add_node_raw_spec. hsimpl_credits. hsimpl_credits.
+  rewrite le_zarith -/ψ₂_cst.
+  assert (Hψ: ψ₂_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
+  rewrite /ψ /graph_potential_max edges_add_node card_nodes_add_node //.
+  rewrite !Z.mul_add_distr_l plus_nat_eq_plus_int. ring_simplify.
+  set P := potential_max (card (edges G)) (card (nodes G)).
+  set P' := potential_max (card (edges G)) (card (nodes G) + 1).
+  enough (0 <= ψ_cst * (P' - P) - ψ₂_cst * (P' - P)) by math_lia.
+  assert (P <= P'). { rewrite /P /P'. applys~ potential_max_mono_r. }
+  lets: ψ₂_cst_nonneg. math_nia.
+Qed.
+
+Lemma dominated_mul_1 f g :
+  dominated (product_filterType Z_filterType Z_filterType)
+    (fun '(_, _) => 1)
+    (fun '(m, n) => g m n) ->
+  dominated (product_filterType Z_filterType Z_filterType)
+    (fun '(m, n) => f m n)
+    (fun '(m, n) => f m n * g m n).
+Proof.
+  intros. eapply dominated_transitive with (fun '(m, n) => f m n * 1).
+  now dominated. apply_nary dominated_mul_nary. reflexivity. assumption.
 Qed.
 
 Lemma dominated_1_sqrt_pow23 :
   dominated (product_filterType Z_filterType Z_filterType)
-    (fun '(_, _) => 1)
-    (fun '(t', x) => Z.min (Z.sqrt_up t') (Int_part (power_two_third (IZR x)))).
+    (fun '(m, _) => 1)
+    (fun '(m, n) => Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n)))).
 Proof.
   apply_nary dominated_min_distr_nary.
   { apply_nary dominated_cst_limit_nary. limit. }
@@ -409,27 +497,54 @@ Proof.
     (* TODO *) admit. }
 Admitted.
 
-Lemma ψ_dominated :
+Lemma dominated_level_upper_bound :
+  dominated
+    (product_filterType Z_filterType Z_filterType)
+    (fun '(m, n) => level_upper_bound m n)
+    (fun '(m, n) => Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n)))).
+Proof.
+  unfold level_upper_bound.
+  apply_nary dominated_sum_distr_nary; [| apply dominated_1_sqrt_pow23].
+  apply_nary dominated_min_nary;
+    [ apply filter_universe_alt; intros [? ?] .. | | ];
+    try apply Z.sqrt_up_nonneg;
+    try apply Int_part_nonneg, power_two_third_nonneg.
+  { apply_nary dominated_sqrt_up_nary.
+    { apply ultimately_lift1. ultimately_greater. }
+    { dominated. } }
+  { admit. (* TODO *) }
+Qed.
+
+Lemma dominated_potential_max :
+  dominated
+    (product_filterType Z_filterType Z_filterType)
+    (fun '(m, n) => potential_max m n)
+    (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n)))).
+Proof.
+  unfold potential_max. dominated. apply dominated_level_upper_bound.
+Qed.
+
+Lemma dominated_ψ :
   dominated
     (product_filterType Z_filterType Z_filterType)
     (fun '(m, n) => ψ m n)
-    (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n)))).
+    (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n))) + n).
 Proof.
-  unfold ψ. dominated.
-  apply_nary dominated_sum_distr_nary.
-  { unfold potential_max, level_upper_bound. dominated.
-    apply_nary dominated_sum_distr_nary; [| apply dominated_1_sqrt_pow23].
-    apply_nary dominated_min_nary;
-      [ apply filter_universe_alt; intros [? ?] .. | | ];
-      try apply Z.sqrt_up_nonneg;
-      try apply Int_part_nonneg, power_two_third_nonneg.
-    { apply_nary dominated_sqrt_up_nary.
-      { apply ultimately_lift1. ultimately_greater. }
-      { dominated. } }
-    { admit. (* TODO *) } }
-  { eapply dominated_transitive with (fun '(t, _) => t * 1). now dominated.
-    apply_nary dominated_mul_nary. now dominated.
-    apply dominated_1_sqrt_pow23. }
-Admitted.
+  unfold ψ.
+  transitivity (fun '(m, n) => ψ_cst * (potential_max m n + m) + ψ_cst * n).
+  { apply dominated_eq. intros [m n]. math_lia. }
+  apply_nary dominated_sum_nary; try solve [dominated].
+  { rewrite -/(product_filterType Z_filterType Z_filterType) productP.
+    do 2 exists (fun n => 0 <= n). repeat split; try solve [ultimately_greater].
+    intros x y ? ?. forwards: Z.sqrt_up_nonneg x.
+    forwards: Int_part_nonneg (power_two_third (IZR y)).
+    now apply power_two_third_nonneg. math_nia. }
+  { rewrite -/(product_filterType Z_filterType Z_filterType) productP.
+    do 2 exists (fun n => 0 <= n). repeat split; ultimately_greater. }
+  { dominated.
+    apply_nary dominated_sum_distr_nary;
+      [| apply dominated_mul_1, dominated_1_sqrt_pow23 ].
+    apply dominated_potential_max. }
+Qed.
 
 End Simple_sparse.

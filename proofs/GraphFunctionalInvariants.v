@@ -36,7 +36,7 @@ Definition enough_edges_below G L x :=
   L x > 1 ->
   L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
 
-Record Inv0 G L I : Prop := {
+Record Inv0 G L I := {
   Inv_acyclic :
     acyclic G;
   Inv_pseudotopo :
@@ -49,7 +49,7 @@ Record Inv0 G L I : Prop := {
     I = incoming_level G L;
 }.
 
-Record Inv G L I : Prop := {
+Record Inv G L I := {
   Inv_Inv0 :
     Inv0 G L I;
   Inv_edges_below x :
@@ -151,6 +151,14 @@ Proof.
   rewrite~ (H u). rewrite~ (H v). apply~ (>>rtclosure_l v).
 Qed.
 
+Lemma coacc_edges_at_level_add_node : forall G L l x z,
+  coacc_edges_at_level (G \++ x) L l z = coacc_edges_at_level G L l z.
+Proof.
+  intros.
+  rewrite /coacc_edges_at_level /coacc_edges /edges_at_level /has_edge.
+  rewrite edges_add_node //.
+Qed.
+
 Lemma enough_edges_below_add_edge1 : forall G L x y z,
   x \in nodes G ->
   y \in nodes G ->
@@ -209,6 +217,14 @@ Proof.
   set_prove.
 Qed.
 
+Lemma enough_edges_below_add_node : forall G L x y,
+  enough_edges_below G L y ->
+  enough_edges_below (G \++ x) L y.
+Proof.
+  introv HE. unfold enough_edges_below in *.
+  intros HLy. specialize (HE HLy). rewrite coacc_edges_at_level_add_node //.
+Qed.
+
 Lemma Inv_add_edge : forall G L I x y,
   x \in nodes G ->
   y \in nodes G ->
@@ -242,6 +258,27 @@ Proof.
        split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
    { apply HEQ. intros x' y'. unfold incoming_level. rewrite~ has_edge_add_edge.
      split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
+Qed.
+
+Lemma Inv_add_node : forall G L I x,
+  x \notin nodes G ->
+  Inv G L I ->
+  Inv (G \++ x) L I.
+Proof.
+  introv Hx HInv. constructor; [constructor|]; try solve [ apply HInv ].
+  { applys~ acyclic_add_node. apply HInv. }
+  { unfold levels_pseudotopo. intros x' y' Hx'y'.
+    rewrite /has_edge edges_add_node in Hx'y'. apply~ HInv. }
+  { intros z Hz. rewrite nodes_add_node in Hz. unfolds in Hz. rew_set in Hz.
+    apply HInv. tauto. }
+  { (* FIXME *)
+    assert (HIL: forall G L x y, y \in (incoming_level G L x:set node) = incoming_level G L x y).
+    { intros. reflexivity. }
+    rewrites (>> Inv_incoming HInv). apply LibEqual.fun_ext_1.
+    intros x'. rew_set. intros y'. unfold incoming_level.
+    rewrite !HIL /incoming_level /has_edge edges_add_node //. }
+  { intros z. rewrite /enough_edges_below. intros HLz.
+    apply~ enough_edges_below_add_node. apply HInv. }
 Qed.
 
 End GraphFunctionalInvariants.

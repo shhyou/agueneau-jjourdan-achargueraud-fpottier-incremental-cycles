@@ -155,6 +155,21 @@ Parameter check_edge_spec :
        PRE (\$ cost tt \* g ~> GraphImpl G L M I)
        POST (fun b => g ~> GraphImpl G L M I \* \[ b = isTrue (has_edge G x y) ])).
 
+Parameter unsafe_add_node_spec :
+  spec1 [cost]
+    (forall g G L M I x,
+     x \notin nodes G ->
+     app unsafe_add_node [g x]
+       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
+       POST (fun (_:unit) => g ~> GraphImpl (G \++ x) L M I)).
+
+Parameter check_node_spec :
+  spec1 [cost]
+    (forall g G L M I x,
+     app check_node [g x]
+       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
+       POST (fun b => g ~> GraphImpl G L M I \* \[ b = isTrue (x \in nodes G) ])).
+
 End GraphImpl.
 
 Hint Extern 1 (RegisterSpec get_fresh_mark) => Provide (provide_specO get_fresh_mark_spec).
@@ -173,3 +188,6 @@ Hint Extern 1 (RegisterSpec outgoing) => Provide (provide_specO outgoing_spec).
 Hint Extern 1 (RegisterSpec unsafe_add_edge) =>
   Provide (provide_specO unsafe_add_edge_spec).
 Hint Extern 1 (RegisterSpec check_edge) => Provide (provide_specO check_edge_spec).
+Hint Extern 1 (RegisterSpec unsafe_add_node) =>
+  Provide (provide_specO unsafe_add_node_spec).
+Hint Extern 1 (RegisterSpec check_node) => Provide (provide_specO check_node_spec).

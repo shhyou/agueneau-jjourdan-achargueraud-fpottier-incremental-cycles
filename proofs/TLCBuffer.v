@@ -470,4 +470,27 @@ Proof.
   destruct (base_Int_part r) as [_ ?]. lra.
 Qed.
 
+Lemma Int_part_upper : forall r,
+  (IZR (Int_part r) <= r)%R.
+Proof. intros. apply base_Int_part. Qed.
+
+Lemma Int_part_lower : forall r,
+  (r - 1 < IZR (Int_part r))%R.
+Proof. intros. destruct (base_Int_part r). lra. Qed.
+
+Lemma Int_part_mono : forall (r1 r2: R),
+  (r1 <= r2)%R ->
+  Int_part r1 <= Int_part r2.
+Proof.
+  intros * Hr.
+  assert (Hl2: (r1 - 1 < IZR (Int_part r2))%R).
+  { forwards: Int_part_lower r2. lra. }
+  tests: (r1 <= IZR (Int_part r2))%R.
+  { forwards: Int_part_upper r1. apply le_IZR. lra. }
+  { (* Both [IZR (Int_part r1)] and [IZR (Int_part r2)] are between [r1 - 1] and
+       [r1], and are integers. Hence they are equal. *)
+    forwards ->: single_z_r_R1 (r1 - 1)%R (Int_part r1) (Int_part r2); try lra.
+    now apply Int_part_lower. now forwards: Int_part_upper r1; lra. apply Z.le_refl. }
+Qed.
+
 End R.

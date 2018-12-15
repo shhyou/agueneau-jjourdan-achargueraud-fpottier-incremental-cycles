@@ -60,6 +60,16 @@ Proof.
   forwards~: Z.sqrt_up_le_mono (2 * m) (2 * m'). math_lia.
 Qed.
 
+Lemma level_upper_bound_mono_r : forall m n n',
+  n <= n' ->
+  level_upper_bound m n <= level_upper_bound m n'.
+Proof.
+  intros. unfold level_upper_bound.
+  apply Zplus_le_compat_r, Z.min_le_compat_l.
+  apply Int_part_mono, power_two_third_mono.
+  forwards~: IZR_le n n'. lra.
+Qed.
+
 (******************************************************************************)
 
 (* If [Inv] holds, then the number of levels is indeed bounded by
@@ -368,6 +378,18 @@ Proof.
   math_nia.
 Qed.
 
+Lemma potential_max_mono_r : forall m n n',
+  0 <= m ->
+  n <= n' ->
+  potential_max m n <= potential_max m n'.
+Proof.
+  intros. unfold potential_max.
+  forwards~: level_upper_bound_nonneg m n.
+  forwards~: level_upper_bound_nonneg m n'.
+  forwards~: level_upper_bound_mono_r m n n'.
+  math_nia.
+Qed.
+
 Lemma delta_potential_max_add_edge : forall m n,
   0 <= m ->
   level_upper_bound m n <= potential_max (m + 1) n - potential_max m n.
@@ -397,6 +419,10 @@ Proof.
   simpl. rewrite LibSet.fold_single. reflexivity.
 Qed.
 
+Lemma anti_potential_add_node : forall G L v,
+  anti_potential (G \++ v) L = anti_potential G L.
+Proof.  intros. rewrite /anti_potential edges_add_node //. Qed.
+
 Lemma delta_potential_add_edge : forall G L v w,
   v \in nodes G ->
   w \in nodes G ->
@@ -404,5 +430,10 @@ Lemma delta_potential_add_edge : forall G L v w,
   potential (G \+> (v, w)) L - potential G L =
   graph_potential_max (G \+> (v, w)) - graph_potential_max G - L v.
 Proof. intros. rewrite /potential anti_potential_add_edge //. math. Qed.
+
+Lemma delta_potential_add_node : forall G L v,
+  potential (G \++ v) L - potential G L =
+  graph_potential_max (G \++ v) - graph_potential_max G.
+Proof. intros. rewrite /potential anti_potential_add_node. math. Qed.
 
 End GraphCostInvariants.

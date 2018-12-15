@@ -79,6 +79,11 @@ let unsafe_add_edge (g: graph) (n1: node) (n2: node): unit =
 let check_edge (g: graph) (n1: node) (n2: node): bool =
   assert false
 
+let unsafe_add_node (g: graph) (n: node): unit =
+  assert false
+let check_node (g: graph) (n: node): bool =
+  assert false
+
 (******************************************************************************)
 (* The cycle detection algorithm, implemented as an [add_edge] function on
    [graph], which either successfully inserts the edge, or reports a cycle. *)
@@ -263,7 +268,7 @@ type add_edge_result =
 
    If [add_edge g e1 e2] returns [Cycle], adding the edge (e1, e2) would make
    create a cycle. *)
-let add_edge_nodes (g: graph) (v: node) (w: node) =
+let add_edge (g: graph) (v: node) (w: node) =
   if check_edge g v w then
     (* The edge is already present in the graph *)
     Ok
@@ -276,7 +281,9 @@ let add_edge_nodes (g: graph) (v: node) (w: node) =
     Ok
   end
 
-(* let add_edge (g: graph) (e1: Entry.t) (e2: Entry.t) = *)
-(*   let v = node_of_entry g e1 in *)
-(*   let w = node_of_entry g e2 in *)
-(*   add_edge_nodes g v w *)
+let add_node (g: graph) (v: node) =
+  if check_node g v then
+    (* TODO: or fail instead? *)
+    ()
+  else
+    unsafe_add_node g v

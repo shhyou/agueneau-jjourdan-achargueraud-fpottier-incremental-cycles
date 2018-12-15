@@ -178,6 +178,19 @@ Proof.
   applys~ Hxy. applys~ Ind z. splits~. applys~ rtclosure_refl.
 Qed.
 
+Lemma acyclic_add_node : forall (G : graph node) x,
+  x \notin nodes G ->
+  acyclic G ->
+  acyclic (graph_add_node G x).
+Proof.
+  introv Hx AG. intros z Hz.
+  forwards [Hz_loop | [y [Hz1 Hz2]]] : tclosure_inv_l Hz; clear Hz.
+  { rewrite /has_edge edges_add_node in Hz_loop. apply (AG z).
+    apply~ tclosure_once. }
+  { rewrite /has_edge edges_add_node in Hz1, Hz2. apply (AG z).
+    apply tclosure_l with y; autos~. }
+Qed.
+
 Lemma card_edges_add_edge : forall (G : graph node) x y,
   x \in nodes G ->
   y \in nodes G ->
@@ -188,6 +201,16 @@ Proof.
   now apply finite_graph_edges.
   now apply finite_single.
   rew_set. intros [? ?]. rew_set. unfold has_edge in Hxy. congruence.
+Qed.
+
+Lemma card_nodes_add_node : forall (G : graph node) x,
+  x \notin nodes G ->
+  card (nodes (graph_add_node G x)) = card (nodes G) + 1.
+Proof.
+  introv Hx. rewrite nodes_add_node card_disjoint_union ?card_single //.
+  now apply finite_graph.
+  now apply finite_single.
+  rew_set. intro. rew_set. unfolds in Hx. intros ? ->. auto.
 Qed.
 
 Lemma card_out_edges_as_list : forall G x,
