@@ -18,9 +18,6 @@
 *)
 
 (******************************************************************************)
-(* For the time being, we avoid using functors and provide dummy implementations
-   for what will be functor arguments.
-*)
 
 (* Interruptible fold_left *)
 let rec ifold f l acc =
@@ -38,8 +35,11 @@ let break_with (x: 'a): 'a * bool =
   (x, false)
 
 (******************************************************************************)
-(* The code below only depends on the graph structure assuming the following
-   types and functions: *)
+(* The implementation of the algorithm only depends on an abstract graph
+   structure, assuming it provides the following types and functions.
+
+   For the time being, we avoid using functors and provide dummy implementations
+   for what will be functor arguments. *)
 
 type graph
 type node
