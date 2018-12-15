@@ -33,30 +33,30 @@ Proof. apply Simple_sparse_proof.dominated_ψ. Qed.
 (* Adding a node to a graph with m edges and n nodes has cost
    [ψ m (n+1) - ψ m n]
 *)
-Theorem add_node_spec : forall g G L M v,
+Theorem add_node_spec : forall g G v,
   v \notin nodes G ->
   app Simple_sparse_ml.add_node [g v]
-    PRE (g ~> Graph G L M \*
+    PRE (g ~> Graph G \*
          \$ ψ (card (edges G)) (card (nodes G) + 1))
     POST (fun (_:unit) =>
-      g ~> Graph (G \++ v) L M \*
+      g ~> Graph (G \++ v) \*
       \$ ψ (card (edges G)) (card (nodes G))).
 Proof. apply Simple_sparse_proof.add_node_spec. Qed.
 
 (* Adding an edge to a graph with m edges and n nodes has (amortized) cost
    [ψ (m+1) n - ψ m n]
 *)
-Theorem add_edge_spec : forall g G L M v w,
+Theorem add_edge_spec : forall g G v w,
   v \in nodes G ->
   w \in nodes G ->
   app Simple_sparse_ml.add_edge [g v w]
-    PRE (g ~> Graph G L M \*
+    PRE (g ~> Graph G \*
          \$ ψ (card (edges G) + 1) (card (nodes G)))
     POST (fun (res: Simple_sparse_ml.add_edge_result_) =>
       \$ ψ (card (edges G)) (card (nodes G)) \*
       match res with
-      | Simple_sparse_ml.Ok => Hexists L' M',
-        g ~> Graph (G \+> (v, w)) L' M'
+      | Simple_sparse_ml.Ok =>
+        g ~> Graph (G \+> (v, w))
       | Simple_sparse_ml.Cycle => Hexists L' M' I',
         g ~> GraphImpl G L' M' I' \*
         \[ rtclosure (has_edge G) w v ]

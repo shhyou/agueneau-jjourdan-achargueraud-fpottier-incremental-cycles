@@ -17,22 +17,22 @@ Context `{GM: GraphModel node}.
 Definition ϕ G L :=
   2 * potential_cst * (potential G L + card (edges G)).
 
-Definition Graph G L M r: hprop :=
-  Hexists I,
+Definition Graph G r: hprop :=
+  Hexists L M I,
   r ~> GraphImpl G L M I
   \* \$ ϕ G L
   \* \[ Inv G L I ].
 
 (* Boilerplate lemmas for folding/unfolding the predicate *)
 
-Lemma Graph_open : forall r G L M,
-  r ~> Graph G L M ==>
-  Hexists I, r ~> GraphImpl G L M I \* \$ ϕ G L \* \[ Inv G L I ].
+Lemma Graph_open : forall r G,
+  r ~> Graph G ==>
+  Hexists L M I, r ~> GraphImpl G L M I \* \$ ϕ G L \* \[ Inv G L I ].
 Proof. intros. xunfolds~ Graph. Qed.
 
 Lemma Graph_close : forall r G L M I,
   Inv G L I ->
-  r ~> GraphImpl G L M I \* \$ ϕ G L ==> r ~> Graph G L M.
+  r ~> GraphImpl G L M I \* \$ ϕ G L ==> r ~> Graph G.
 Proof. intros. xunfolds~ Graph. Qed.
 
 Lemma ϕ_nonneg : forall G L I,
@@ -46,7 +46,7 @@ Qed.
 End Graph.
 
 Arguments Graph_close : clear implicits.
-Hint Extern 1 (RegisterOpen (Graph _ _ _)) =>
+Hint Extern 1 (RegisterOpen (Graph _)) =>
   Provide (@Graph_open _).
 Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _)) =>
   Provide (@Graph_close _).

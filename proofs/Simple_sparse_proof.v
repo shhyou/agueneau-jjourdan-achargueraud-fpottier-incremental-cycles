@@ -124,12 +124,15 @@ Lemma check_path_spec_raw :
   sigT (fun a =>
   sig (fun b =>
   0 <= a /\
-  (forall g G L M x y,
+  (forall g G L M I x y,
    let cost := (fun n => a * n + b) in
    x \in nodes G ->
    y \in nodes G ->
+   Inv G L I ->
    app check_path [g x y]
-     PRE (\$ cost (L y) \* g ~> Graph G L M)
+     PRE (\$ cost (L y) \*
+          \$ ϕ G L \*
+          g ~> GraphImpl G L M I)
      POST (fun (b:bool) =>
        Hexists M' I' L', g ~> GraphImpl G L' M' I' \*
        if b then
@@ -142,7 +145,7 @@ Lemma check_path_spec_raw :
             /\ (forall z, enough_edges_below (G \+> (y, x)) L' z)])))).
 Proof.
   begin defer assuming a b in _g. exists a b. split; [ defer |].
-  intros. xcf. xopen g. xpull; intros I HInv.
+  intros * ? ? HInv. xcf.
   weaken (cost (L y)). xpay. xapps~. xif.
   { (* x = y *)
     subst y. xrets. applys~ ϕ_nonneg. apply rtclosure_refl. }
@@ -276,17 +279,16 @@ Ltac piggybank_split_for_later :=
 Lemma add_edge_spec_raw :
   sig (fun ψ₁_cst =>
   0 <= ψ₁_cst /\
-  forall g G L M v w,
+  forall g G v w,
   v \in nodes G ->
   w \in nodes G ->
   app add_edge [g v w]
-    PRE (g ~> Graph G L M \*
+    PRE (g ~> Graph G \*
          \$ (ψ₁_cst * graph_potential_max (G \+> (v, w)) + ψ₁_cst))
     POST (fun (res: add_edge_result_) =>
       \$ (ψ₁_cst * graph_potential_max G) \*
       match res with
-      | Ok => Hexists L' M',
-        g ~> Graph (G \+> (v, w)) L' M'
+      | Ok => g ~> Graph (G \+> (v, w))
       | Cycle => Hexists L' M' I',
         g ~> GraphImpl G L' M' I' \*
         \[ reachable (has_edge G) w v ]
@@ -294,14 +296,14 @@ Lemma add_edge_spec_raw :
 Proof.
   begin defer assuming ψ₁_cst in _g. exists ψ₁_cst. split; [defer|].
   introv Hv Hw. xcf.
-  xopen g. xpull;=> I HInv.
+  xopen g. xpull;=> L M I HInv.
   weaken (ψ₁_cst * graph_potential_max (G \+> (v, w)) + ψ₁_cst). (* TODO: uconstr *)
-  xpay. xapps~. xclose~ g. xif_guard.
+  xpay. xapps~. xif_guard.
   (*piggybank+ (ψ₁_cst * graph_potential_max G).*)
   (*xret.*) (* FIXME *)
   eapply xret_lemma.
   (* The edge is already in the graph *)
-  { rewrite add_edge_redundant; autos~. hsimpl~. piggybank: *rhs. }
+  { rewrite add_edge_redundant; autos~. xclose~ g. hsimpl~. piggybank: *rhs. }
   xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
     xpull;=> Hpath. xif.
@@ -365,17 +367,17 @@ Hint Resolve ψ₁_cst_nonneg.
 Lemma add_node_spec_raw :
   sig (fun ψ₂_cst =>
   0 <= ψ₂_cst /\
-  forall g G L M v,
+  forall g G v,
   v \notin nodes G ->
   app add_node [g v]
-    PRE (g ~> Graph G L M \*
+    PRE (g ~> Graph G \*
          \$ (ψ₂_cst * graph_potential_max (G \++ v) + ψ₂_cst))
     POST (fun (_:unit) =>
-      g ~> Graph (G \++ v) L M \*
+      g ~> Graph (G \++ v) \*
       \$ (ψ₂_cst * graph_potential_max G))).
 Proof.
   begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. split; [defer|].
-  introv Hv. xcf. xopen g. xpull;=> I HInv.
+  intros * Hv. xcf. xopen g. xpull;=> L M I HInv.
   weaken (ψ₂_cst * graph_potential_max (G \++ v) + ψ₂_cst).
   xpay. xapps~. xif. { stop_refine. false. }
   xapps~.
@@ -415,17 +417,17 @@ Definition ψ_cst :=
 Definition ψ (m n : Z) :=
   ψ_cst * (potential_max m n + m + n).
 
-Theorem add_edge_spec : forall g G L M v w,
+Theorem add_edge_spec : forall g G v w,
   v \in nodes G ->
   w \in nodes G ->
   app add_edge [g v w]
-    PRE (g ~> Graph G L M \*
+    PRE (g ~> Graph G \*
          \$ ψ (card (edges G) + 1) (card (nodes G)))
     POST (fun (res: add_edge_result_) =>
       \$ ψ (card (edges G)) (card (nodes G)) \*
       match res with
-      | Ok => Hexists L' M',
-        g ~> Graph (G \+> (v, w)) L' M'
+      | Ok =>
+        g ~> Graph (G \+> (v, w))
       | Cycle => Hexists L' M' I',
         g ~> GraphImpl G L' M' I' \*
         \[ reachable (has_edge G) w v ]
@@ -452,13 +454,13 @@ Proof.
     lets: ψ₁_cst_nonneg. math_nia. }
 Qed.
 
-Theorem add_node_spec : forall g G L M v,
+Theorem add_node_spec : forall g G v,
   v \notin nodes G ->
   app add_node [g v]
-    PRE (g ~> Graph G L M \*
+    PRE (g ~> Graph G \*
          \$ ψ (card (edges G)) (card (nodes G) + 1))
     POST (fun (_:unit) =>
-      g ~> Graph (G \++ v) L M \*
+      g ~> Graph (G \++ v) \*
       \$ ψ (card (edges G)) (card (nodes G))).
 Proof.
   intros. xapply~ add_node_raw_spec. hsimpl_credits. hsimpl_credits.
