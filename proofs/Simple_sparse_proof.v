@@ -452,7 +452,7 @@ Proof.
     lets: ψ₁_cst_nonneg. math_nia. }
 Qed.
 
-Lemma add_node_spec : forall g G L M v,
+Theorem add_node_spec : forall g G L M v,
   v \notin nodes G ->
   app add_node [g v]
     PRE (g ~> Graph G L M \*
@@ -488,7 +488,7 @@ Qed.
 Lemma dominated_1_sqrt_pow23 :
   dominated (product_filterType Z_filterType Z_filterType)
     (fun '(m, _) => 1)
-    (fun '(m, n) => Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n)))).
+    (fun '(m, n) => Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3)))).
 Proof.
   apply_nary dominated_min_distr_nary.
   { apply_nary dominated_cst_limit_nary. limit. }
@@ -497,18 +497,23 @@ Proof.
     (* TODO *) admit. }
 Admitted.
 
+Lemma Rpower_nonneg: forall (x y: R),
+  (0 <= Rpower x y)%R.
+Proof. intros. unfold Rpower. apply Rlt_le, exp_pos. Qed.
+
 Lemma dominated_level_upper_bound :
   dominated
     (product_filterType Z_filterType Z_filterType)
     (fun '(m, n) => level_upper_bound m n)
-    (fun '(m, n) => Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n)))).
+    (fun '(m, n) => Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3)))).
 Proof.
   unfold level_upper_bound.
   apply_nary dominated_sum_distr_nary; [| apply dominated_1_sqrt_pow23].
   apply_nary dominated_min_nary;
     [ apply filter_universe_alt; intros [? ?] .. | | ];
     try apply Z.sqrt_up_nonneg;
-    try apply Int_part_nonneg, power_two_third_nonneg.
+    [ apply Int_part_nonneg, power_two_third_nonneg
+    | apply Int_part_nonneg, Rpower_nonneg | ..].
   { apply_nary dominated_sqrt_up_nary.
     { apply ultimately_lift1. ultimately_greater. }
     { dominated. } }
@@ -519,16 +524,16 @@ Lemma dominated_potential_max :
   dominated
     (product_filterType Z_filterType Z_filterType)
     (fun '(m, n) => potential_max m n)
-    (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n)))).
+    (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3)))).
 Proof.
   unfold potential_max. dominated. apply dominated_level_upper_bound.
 Qed.
 
-Lemma dominated_ψ :
+Theorem dominated_ψ :
   dominated
     (product_filterType Z_filterType Z_filterType)
     (fun '(m, n) => ψ m n)
-    (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (power_two_third (IZR n))) + n).
+    (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3))) + n).
 Proof.
   unfold ψ.
   transitivity (fun '(m, n) => ψ_cst * (potential_max m n + m) + ψ_cst * n).
@@ -537,8 +542,8 @@ Proof.
   { rewrite -/(product_filterType Z_filterType Z_filterType) productP.
     do 2 exists (fun n => 0 <= n). repeat split; try solve [ultimately_greater].
     intros x y ? ?. forwards: Z.sqrt_up_nonneg x.
-    forwards: Int_part_nonneg (power_two_third (IZR y)).
-    now apply power_two_third_nonneg. math_nia. }
+    forwards: Int_part_nonneg (Rpower (IZR y) (2/3)).
+    now apply Rpower_nonneg. math_nia. }
   { rewrite -/(product_filterType Z_filterType Z_filterType) productP.
     do 2 exists (fun n => 0 <= n). repeat split; ultimately_greater. }
   { dominated.
