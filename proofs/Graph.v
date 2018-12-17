@@ -17,11 +17,14 @@ Context `{GM: GraphModel node}.
 Definition ϕ G L :=
   2 * potential_cst * (potential G L + card (edges G)).
 
-Definition Graph G r: hprop :=
+Definition Graph G r : hprop :=
   Hexists L M I,
   r ~> GraphImpl G L M I
   \* \$ ϕ G L
   \* \[ Inv G L I ].
+
+Definition DegradedGraph G r : hprop :=
+  Hexists L M I, r ~> GraphImpl G L M I.
 
 (* Boilerplate lemmas for folding/unfolding the predicate *)
 
@@ -43,9 +46,19 @@ Proof.
   math_nia.
 Qed.
 
+Lemma DegradedGraph_open : forall r G,
+  r ~> DegradedGraph G ==>
+  Hexists L M I, r ~> GraphImpl G L M I.
+Proof. intros. xunfolds~ DegradedGraph. Qed.
+
+Lemma DegradedGraph_close : forall r G L M I,
+  r ~> GraphImpl G L M I ==> r ~> DegradedGraph G.
+Proof. intros. xunfolds~ DegradedGraph. Qed.
+
 End Graph.
 
 Arguments Graph_close : clear implicits.
+Arguments DegradedGraph_close : clear implicits.
 Hint Extern 1 (RegisterOpen (Graph _)) =>
   Provide (@Graph_open _).
 Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _)) =>

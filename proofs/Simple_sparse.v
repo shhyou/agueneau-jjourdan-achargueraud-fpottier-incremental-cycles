@@ -57,8 +57,8 @@ Theorem add_edge_spec : forall g G v w,
       match res with
       | Simple_sparse_ml.Ok =>
         g ~> Graph (G \+> (v, w))
-      | Simple_sparse_ml.Cycle => Hexists L' M' I',
-        g ~> GraphImpl G L' M' I' \*
+      | Simple_sparse_ml.Cycle =>
+        g ~> DegradedGraph G \*
         \[ rtclosure (has_edge G) w v ]
       end).
 Proof. apply Simple_sparse_proof.add_edge_spec. Qed.

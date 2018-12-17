@@ -289,8 +289,8 @@ Lemma add_edge_spec_raw :
       \$ (ψ₁_cst * graph_potential_max G) \*
       match res with
       | Ok => g ~> Graph (G \+> (v, w))
-      | Cycle => Hexists L' M' I',
-        g ~> GraphImpl G L' M' I' \*
+      | Cycle =>
+        g ~> DegradedGraph G \*
         \[ reachable (has_edge G) w v ]
       end)).
 Proof.
@@ -307,8 +307,12 @@ Proof.
   xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
     xpull;=> Hpath. xif.
-    eapply xret_lemma. hsimpl~. piggybank: *rhs.
-    (* xrets~. *) (* FIXME *)}
+    eapply xret_lemma.
+    (* FIXME? xclose g (conflicting folding hints)
+       / xunfolds DegradedGraph (fails) *)
+    unfold DegradedGraph. xunfold_clean. hsimpl~.
+    piggybank: *rhs.
+    (* xrets~. *) (* FIXME *) }
   { (* Ok *)
     xpull;=> (Hnopath & HLxy & HI0 & Henough). xif.
     xapps~.
@@ -428,8 +432,8 @@ Theorem add_edge_spec : forall g G v w,
       match res with
       | Ok =>
         g ~> Graph (G \+> (v, w))
-      | Cycle => Hexists L' M' I',
-        g ~> GraphImpl G L' M' I' \*
+      | Cycle =>
+        g ~> DegradedGraph G \*
         \[ reachable (has_edge G) w v ]
       end).
 Proof.
