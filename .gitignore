@@ -8,3 +8,6 @@ _CoqProject
 *.v.d
 *.glob
 *.aux
+.lia.cache
+.nia.cache
+.nra.cache
