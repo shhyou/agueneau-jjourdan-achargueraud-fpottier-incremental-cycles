@@ -34,26 +34,27 @@ Proof. apply Simple_sparse_proof.dominated_ψ. Qed.
    [ψ m (n+1) - ψ m n]
 *)
 Theorem add_node_spec : forall g G v,
+  let m := card (edges G) in
+  let n := card (nodes G) in
   v \notin nodes G ->
   app Simple_sparse_ml.add_node [g v]
-    PRE (g ~> Graph G \*
-         \$ ψ (card (edges G)) (card (nodes G) + 1))
+    PRE (g ~> Graph G \* \$ ψ m (n + 1))
     POST (fun (_:unit) =>
-      g ~> Graph (G \++ v) \*
-      \$ ψ (card (edges G)) (card (nodes G))).
+      g ~> Graph (G \++ v) \* \$ ψ m n).
 Proof. apply Simple_sparse_proof.add_node_spec. Qed.
 
 (* Adding an edge to a graph with m edges and n nodes has (amortized) cost
    [ψ (m+1) n - ψ m n]
 *)
 Theorem add_edge_spec : forall g G v w,
+  let m := card (edges G) in
+  let n := card (nodes G) in
   v \in nodes G ->
   w \in nodes G ->
   app Simple_sparse_ml.add_edge [g v w]
-    PRE (g ~> Graph G \*
-         \$ ψ (card (edges G) + 1) (card (nodes G)))
+    PRE (g ~> Graph G \* \$ ψ (m + 1) n)
     POST (fun (res: Simple_sparse_ml.add_edge_result_) =>
-      \$ ψ (card (edges G)) (card (nodes G)) \*
+      \$ ψ m n \*
       match res with
       | Simple_sparse_ml.Ok =>
         g ~> Graph (G \+> (v, w))
