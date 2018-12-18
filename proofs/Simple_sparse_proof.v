@@ -7,6 +7,7 @@ Require Import CFML.Stdlib.Pervasives_proof.
 Require Import Simple_sparse_ml.
 
 From Coq Require Import Reals.
+From Coq.micromega Require Import Lra.
 
 From TLC Require Import
   LibSet LibFun LibListZ LibListSub
@@ -491,6 +492,43 @@ Proof.
   now dominated. apply_nary dominated_mul_nary. reflexivity. assumption.
 Qed.
 
+Lemma limit_Int_part :
+  limit R_filterType Z_filterType Int_part.
+Proof.
+  rewrite limitP. intros P HP.
+  rewrite ZP in HP. destruct HP as [n0 HP].
+  rewrite RP. exists (IZR n0 + 1)%R. intros x Hx.
+  apply HP, le_IZR. forwards: Int_part_lower x. lra.
+Qed.
+
+Lemma limit_Rpower_l : forall p,
+  (0 < p)%R ->
+  limit R_filterType R_filterType (fun (x:R) => Rpower x p).
+Proof.
+  intros p Hp. rewrite limitP. intros P HP.
+  rewrite RP in HP. destruct HP as [x0 HP].
+  rewrite RP.
+  lets Hx1 : (Rmax_r 1 x0). lets Hx1' : (Rmax_l 1 x0).
+  set (x1 := Rmax 1 x0) in *.
+  exists (Rpower x1 (1/p)). intros x Hx. apply HP.
+  apply Rle_trans with x1; auto.
+  forwards HH: Rle_Rpower_l (Rpower x1 (1/p)) x p. lra.
+  { split; try lra. unfold Rpower. apply exp_pos. }
+  rewrite Rpower_mult in HH.
+  rewrite /Rdiv Rmult_1_l Rinv_l in HH. lra. rewrite Rpower_1 in HH. lra.
+  auto.
+Qed.
+
+Lemma limit_IZR :
+  limit Z_filterType R_filterType IZR.
+Proof.
+  rewrite limitP. intros P HP.
+  rewrite RP in HP. destruct HP as [x0 HP].
+  rewrite ZP. exists (Int_part x0 + 1). intros n Hn.
+  apply HP. apply IZR_le in Hn. rewrite plus_IZR in Hn.
+  forwards: Int_part_lower x0. lra.
+Qed.
+
 Lemma dominated_1_sqrt_pow23 :
   dominated (product_filterType Z_filterType Z_filterType)
     (fun '(m, _) => 1)
@@ -498,10 +536,12 @@ Lemma dominated_1_sqrt_pow23 :
 Proof.
   apply_nary dominated_min_distr_nary.
   { apply_nary dominated_cst_limit_nary. limit. }
-  { limit. apply_nary dominated_cst_limit_nary. limit.
-    rewrite limitPZ. intros y. rewrite ZP.
-    (* TODO *) admit. }
-Admitted.
+  { limit. apply_nary dominated_cst_limit_nary.
+    limit. eapply limit_comp with R_filterType; [| apply limit_Int_part].
+    eapply limit_comp with (B:=R_filterType) (g := fun (x:R) => Rpower x (2/3)).
+    2: now apply limit_Rpower_l; lra.
+    apply limit_IZR. }
+Qed.
 
 Lemma Rpower_nonneg: forall (x y: R),
   (0 <= Rpower x y)%R.
