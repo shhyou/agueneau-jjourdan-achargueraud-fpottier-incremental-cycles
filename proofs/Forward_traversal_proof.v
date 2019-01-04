@@ -919,24 +919,21 @@ Definition forward_traversal_spec :
            g ~> GraphImpl G L M I \*
            \[ Inv G L I ])
       POST (fun (res: forward_traversal_result_) =>
-        Hexists L' I',
-        \[    L' w = new_w_level
-           /\ (forall x, L' x = L x \/ reachable (has_edge G) w x)
-         ] \*
-        match res with
-        | F_FoundPath =>
-          g ~> GraphImpl G L' M I' \*
-          \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
-        | F_Done =>
-          g ~> GraphImpl G L' M I' \*
-          \$ (2 * potential_cst * potential G L') \*
-          \$ (2 * potential_cst * card (edges G)) \*
-          \[ (forall t, reachable (edge_to_upd G L new_w_level) w t ->
-                       M t <> visited_backward)
-             /\ Inv0 G L' I'
-             /\ (forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level)
-                           \/ enough_edges_below G L' x) ]
-        end)).
+        Hexists L' I', g ~> GraphImpl G L' M I' \*
+        \[ L' w = new_w_level /\
+           (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
+         match res with
+         | F_FoundPath =>
+           \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
+         | F_Done =>
+           \$ (2 * potential_cst * potential G L') \*
+           \$ (2 * potential_cst * card (edges G)) \*
+           \[ (forall t, reachable (edge_to_upd G L new_w_level) w t ->
+                        M t <> visited_backward)
+              /\ Inv0 G L' I'
+              /\ (forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level)
+                            \/ enough_edges_below G L' x) ]
+         end)).
 Proof.
   xspecO_refine straight_line.
   intros. xcf. intro HInv.
