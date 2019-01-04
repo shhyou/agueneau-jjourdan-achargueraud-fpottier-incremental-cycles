@@ -29,6 +29,11 @@ Implicit Types I : node -> set node. (* incoming nodes *)
 
 (******************************************************************************)
 
+Definition I_add_edge L I x y :=
+  If L x = L y then fupdate_add I y x else I.
+
+(******************************************************************************)
+
 Parameter GraphImpl :
   graph node ->
   (node -> int) ->
@@ -143,8 +148,7 @@ Parameter unsafe_add_edge_spec :
      app unsafe_add_edge [g x y]
        PRE (\$ cost tt \* g ~> GraphImpl G L M I)
        POST (fun (_:unit) =>
-         let I' := If L x = L y then fupdate_add I y x else I in
-         g ~> GraphImpl (G \+> (x, y)) L M I')).
+         g ~> GraphImpl (G \+> (x, y)) L M (I_add_edge L I x y))).
 
 Parameter check_edge_spec :
   spec1 [cost]

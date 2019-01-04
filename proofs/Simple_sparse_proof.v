@@ -140,10 +140,7 @@ Lemma check_path_spec_raw :
          \[ reachable (has_edge G) x y ]
        else
          \$ ϕ G L'
-         \* \[ ~ reachable (has_edge G) x y
-            /\ L' y <= L' x
-            /\ Inv0 G L' I'
-            /\ (forall z, enough_edges_below (G \+> (y, x)) L' z)])))).
+         \* \[ Inv (G \+> (y, x)) L' (I_add_edge L' I' y x) ])))).
 Proof.
   begin defer assuming a b in _g. exists a b. split; [ defer |].
   intros * ? ? HInv. xcf.
@@ -152,7 +149,7 @@ Proof.
     subst y. xrets. applys~ ϕ_nonneg. apply rtclosure_refl. }
   xapps~. xapps~. xif as CC.
   { (* L x > L y *)
-    xrets. splits~.
+    xrets. apply~ Inv_add_edge.
     { intro. forwards~: Inv_pseudotopo_reachable x y. math. }
     { intro z. forwards~: Inv_edges_below z. } }
 
@@ -162,8 +159,9 @@ Proof.
   { (* B_Found *)
     xrets~. applys~ ϕ_nonneg. }
   { (* B_Done *)
-    xrets. unpack. splits~.
+    xrets. unpack. apply~ Inv_add_edge.
     intro z. forwards~: Inv_edges_below z. }
+
   { (* B_Continue *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xlet as fres. xapp_no_simpl; try hsimpl; autos~.
@@ -186,13 +184,13 @@ Proof.
             applys~ reachable_edge_to_upd_below. } }
         assert (L' y = new_level).
         { forwards~ [?|?]: HL' y. false. }
-        splits~;[]. intro z. applys~ enough_edges_below1. }
+        apply~ Inv_add_edge. intro z. applys~ enough_edges_below1. }
 
       { assert (~ reachable (has_edge G) x y).
         { intro Rxy. forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. }
         assert (L' y + 1 = new_level).
         { forwards~ [?|?]: HL' y. false. }
-        splits~;[]. intro. applys~ enough_edges_below2. } } }
+        apply~ Inv_add_edge. intro. applys~ enough_edges_below2. } } }
 
   rewrite /cost (Z.max_l 0 0) // Z.add_0_r.
   rewrite -/backward_traversal_cost_b -/backward_traversal_cost_a.
@@ -315,10 +313,7 @@ Proof.
     piggybank: *rhs.
     (* xrets~. *) (* FIXME *) }
   { (* Ok *)
-    xpull;=> (Hnopath & HLxy & HI0 & Henough). xif.
-    xapps~.
-    xclose g.
-    { applys~ Inv_add_edge. }
+    xpull;=> HInv'. xif. xapps~. xclose~ g.
     { piggybank_split_for_later. (* FIXME? *)
       piggybank: *. apply Z.le_sub_le_add_l. unfold ϕ.
       rewrite card_edges_add_edge // plus_nat_eq_plus_int.

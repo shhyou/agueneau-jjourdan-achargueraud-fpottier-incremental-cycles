@@ -232,7 +232,7 @@ Lemma Inv_add_edge : forall G L I x y,
   ~ reachable (has_edge G) y x ->
   L x <= L y ->
   (forall z, enough_edges_below (G \+> (x, y)) L z) ->
-  Inv (G \+> (x, y)) L (If L x = L y then fupdate_add I y x else I).
+  Inv (G \+> (x, y)) L (I_add_edge L I x y).
 Proof.
   introv Hx Hy HInv Hpath HLxy Henough.
   constructor; [constructor|]; try (solve [ autos | apply HInv ]).
@@ -248,7 +248,7 @@ Proof.
     { intros. reflexivity. }
 
    rewrites~ (>> Inv_incoming HInv).
-   case_if.
+   unfold I_add_edge. case_if.
    { apply LibEqual.fun_ext_1. intro x'. rew_set. intro y'.
      unfold fupdate_add. fupdate_case.
      { subst x'. rew_set. rewrite !HIL. unfold incoming_level.
