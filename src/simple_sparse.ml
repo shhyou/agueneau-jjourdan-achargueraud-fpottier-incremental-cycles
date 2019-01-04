@@ -155,13 +155,14 @@ type backward_traversal_result =
    return [B_Done].
 *)
 let backward_traversal
+    (fuel: int)
     (g: graph) (v: node) (w: node):
   backward_traversal_result
   =
   let mark = get_fresh_mark g in
   let v_level = get_level g v in
   set_mark g v mark;
-  match visit_backward g w mark v_level [v] with
+  match visit_backward g w mark fuel [v] with
   | VB_Found -> B_Found
   | VB_Timeout ->
     (* w_level < v_level + 1 *)
@@ -246,7 +247,7 @@ let check_path (g: graph) (x: node) (y: node): bool =
   else begin
     (* Explore backwards, starting from the destination [y], and following
        incoming edges at the same level. *)
-    match backward_traversal g y x with
+    match backward_traversal (get_level g y) g y x with
     | B_Found -> true
     | B_Done -> false
     | B_Continue (new_level, visited_backward) ->

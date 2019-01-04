@@ -378,15 +378,16 @@ Lemma backward_traversal_spec_raw :
   sigT (fun a =>
   sig (fun b =>
   0 <= a /\
-  (forall g G L M I (v w: node),
+  (forall fuel g G L M I (v w: node),
    let cost := (fun n => a * n + b) in
+   0 <= fuel ->
    v <> w ->
    v \in nodes G ->
    w \in nodes G ->
    L w <= L v ->
    Inv G L I ->
-   app backward_traversal [g v w]
-     PRE (\$ cost (L v) \* g ~> GraphImpl G L M I)
+   app backward_traversal [fuel g v w]
+     PRE (\$ cost fuel \* g ~> GraphImpl G L M I)
      POST (fun (res: backward_traversal_result_) =>
        Hexists M',
          g ~> GraphImpl G L M' I \*
@@ -408,17 +409,16 @@ Lemma backward_traversal_spec_raw :
                        M' x = visited_mark))
                   \/
                   (new_w_level = L v + 1 /\
-                   L v <= card (coacc_edges_at_level G L (L v) v)))
+                   fuel <= card (coacc_edges_at_level G L (L v) v)))
             end
          ]
      )))).
 Proof.
   begin defer assuming a b. exists a b.
   defer Ha: (0 <= a). splits~.
-  introv Hvw Hv Hw Hlevels HInv. xcf.
+  introv Hfuel Hvw Hv Hw Hlevels HInv. xcf.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
   xapps~. xapps~. xapp~ as visit_res.
-  { forwards~: Inv_levels HInv v. }
   { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~. }
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.

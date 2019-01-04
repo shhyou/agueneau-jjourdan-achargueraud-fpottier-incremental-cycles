@@ -154,7 +154,7 @@ Proof.
     { intro z. forwards~: Inv_edges_below z. } }
 
   asserts~: (L x <= L y). clear CC.
-  xapp~ L as bres.
+  xapps~. xapp~ L as bres. now forwards~: Inv_levels L y.
   intros M' (HI & Hres). xmatch.
   { (* B_Found *)
     xrets~. applys~ ϕ_nonneg. }
