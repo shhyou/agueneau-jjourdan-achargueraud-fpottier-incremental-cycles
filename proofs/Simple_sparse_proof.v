@@ -422,9 +422,9 @@ Theorem add_edge_spec : forall g G v w,
   w \in nodes G ->
   app add_edge [g v w]
     PRE (g ~> Graph G \*
-         \$ ψ (card (edges G) + 1) (card (nodes G)))
+         \$ (ψ (card (edges G) + 1) (card (nodes G)) -
+             ψ (card (edges G)) (card (nodes G))))
     POST (fun (res: add_edge_result_) =>
-      \$ ψ (card (edges G)) (card (nodes G)) \*
       match res with
       | Ok =>
         g ~> Graph (G \+> (v, w))
@@ -433,7 +433,10 @@ Theorem add_edge_spec : forall g G v w,
         \[ reachable (has_edge G) w v ]
       end).
 Proof.
-  intros. xapply~ add_edge_raw_spec. hsimpl_credits. hsimpl_credits.
+  intros. xapply~ add_edge_raw_spec. hsimpl_credits.
+  (* TODO FIXME: merge credits *)
+  intros res. rewrite star_neutral_r -(star_comm (\$ _)) star_assoc credits_join_eq.
+  hsimpl_credits.
   rewrite le_zarith -/ψ₁_cst.
   assert (Hψ: ψ₁_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
   tests: ((v, w) \in edges G).
@@ -458,13 +461,19 @@ Theorem add_node_spec : forall g G v,
   v \notin nodes G ->
   app add_node [g v]
     PRE (g ~> Graph G \*
-         \$ ψ (card (edges G)) (card (nodes G) + 1))
-    POST (fun (_:unit) =>
-      g ~> Graph (G \++ v) \*
-      \$ ψ (card (edges G)) (card (nodes G))).
+         \$ (ψ (card (edges G)) (card (nodes G) + 1) -
+             ψ (card (edges G)) (card (nodes G))))
+    POST (fun (_:unit) => g ~> Graph (G \++ v)).
 Proof.
-  intros. xapply~ add_node_raw_spec. hsimpl_credits. hsimpl_credits.
-  rewrite le_zarith -/ψ₂_cst.
+  intros. xapply~ add_node_raw_spec.
+  hsimpl_credits. (* hsimpl / hsimpl_credits FIXME? *)
+  rewrite -/ψ₂_cst. (* TODO FIXME: merge credits *)
+  intros _.
+  rewrite -(star_assoc _ (\$ _)).
+  rewrite star_neutral_r.
+  rewrite credits_join_eq.
+  hsimpl.
+  rewrite le_zarith.
   assert (Hψ: ψ₂_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
   rewrite /ψ /graph_potential_max edges_add_node card_nodes_add_node //.
   rewrite !Z.mul_add_distr_l plus_nat_eq_plus_int. ring_simplify.
