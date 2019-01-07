@@ -125,36 +125,36 @@ Lemma check_path_spec_raw :
   sigT (fun a =>
   sig (fun b =>
   0 <= a /\
-  (forall g G L M I x y,
+  (forall g G L M I v w,
    let cost := (fun n => a * n + b) in
-   x \in nodes G ->
-   y \in nodes G ->
+   v \in nodes G ->
+   w \in nodes G ->
    Inv G L I ->
-   app check_path [g x y]
-     PRE (\$ cost (L y) \*
+   app check_path [g v w]
+     PRE (\$ cost (L v) \*
           \$ ϕ G L \*
           g ~> GraphImpl G L M I)
      POST (fun (b:bool) =>
        Hexists M' I' L', g ~> GraphImpl G L' M' I' \*
        if b then
-         \[ reachable (has_edge G) x y ]
+         \[ reachable (has_edge G) w v ]
        else
          \$ ϕ G L'
-         \* \[ Inv (G \+> (y, x)) L' (I_add_edge L' I' y x) ])))).
+         \* \[ Inv (G \+> (v, w)) L' (I_add_edge L' I' v w) ])))).
 Proof.
   begin defer assuming a b in _g. exists a b. split; [ defer |].
   intros * ? ? HInv. xcf.
-  weaken (cost (L y)). xpay. xapps~. xif.
-  { (* x = y *)
-    subst y. xrets. applys~ ϕ_nonneg. apply rtclosure_refl. }
+  weaken (cost (L v)). xpay. xapps~. xif.
+  { (* v = w *)
+    subst w. xrets. applys~ ϕ_nonneg. apply rtclosure_refl. }
   xapps~. xapps~. xif as CC.
-  { (* L x > L y *)
+  { (* L w > L v *)
     xrets. apply~ Inv_add_edge.
-    { intro. forwards~: Inv_pseudotopo_reachable x y. math. }
+    { intro. forwards~: Inv_pseudotopo_reachable w v. math. }
     { intro z. forwards~: Inv_edges_below z. } }
 
-  asserts~: (L x <= L y). clear CC.
-  xapps~. xapp~ L as bres. now forwards~: Inv_levels L y.
+  asserts~: (L w <= L v). clear CC.
+  xapps~. xapp~ L as bres. now forwards~: Inv_levels L v.
   intros M' (HI & Hres). xmatch.
   { (* B_Found *)
     xrets~. applys~ ϕ_nonneg. }
@@ -168,28 +168,28 @@ Proof.
     { branches; math. }
     { unfold ϕ. rewrite Z.mul_add_distr_l credits_split_eq.
       hsimpl. piggybank: *rhs. }
-    xpull. intros L' I' (HL'x & HL'). xmatch.
+    xpull. intros L' I' (HL'w & HL'). xmatch.
     { (* F_FoundPath *)
       xpull. intros (t&Ht1&Ht2). xrets.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
       xpull. intros (Rnomark & HI' & Henough). xrets.
       { unfold ϕ. rewrite Z.mul_add_distr_l credits_split_eq. hsimpl. }
-      destruct Hres4 as [(Lxy & Ly & RLy) | (Ly & HEy)].
-      { assert (~ reachable (has_edge G) x y).
-        { intro Rxy.
-          forwards~ (z1&z2&?): path_crossing_edge L x y.
+      destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
+      { assert (~ reachable (has_edge G) w v).
+        { intro Rwv.
+          forwards~ (z1&z2&?): path_crossing_edge L w v.
           unpack. forwards~: Rnomark z2.
           { applys (>> rtclosure_r z1); [| now unfolds~].
             applys~ reachable_edge_to_upd_below. } }
-        assert (L' y = new_level).
-        { forwards~ [?|?]: HL' y. false. }
+        assert (L' v = new_level).
+        { forwards~ [?|?]: HL' v. false. }
         apply~ Inv_add_edge. intro z. applys~ enough_edges_below1. }
 
-      { assert (~ reachable (has_edge G) x y).
-        { intro Rxy. forwards~: Rnomark y. applys~ reachable_edge_to_upd_below. }
-        assert (L' y + 1 = new_level).
-        { forwards~ [?|?]: HL' y. false. }
+      { assert (~ reachable (has_edge G) w v).
+        { intro Rwv. forwards~: Rnomark v. applys~ reachable_edge_to_upd_below. }
+        assert (L' v + 1 = new_level).
+        { forwards~ [?|?]: HL' v. false. }
         apply~ Inv_add_edge. intro. applys~ enough_edges_below2. } } }
 
   rewrite /cost (Z.max_l 0 0) // Z.add_0_r.
@@ -197,7 +197,7 @@ Proof.
   defer ->: (a = backward_traversal_cost_a).
   repeat case_max; pols; try defer;
   lets Ha: backward_traversal_cost_a_nonneg;
-  rewrite -(Inv_levels _ y) // (Z.mul_comm _ 1) -Ha //; defer.
+  rewrite -(Inv_levels _ v) // (Z.mul_comm _ 1) -Ha //; defer.
   end defer. exists backward_traversal_cost_a. (* (*elia*) FIXME *)
   begin defer assuming b. exists b.
   split; [apply backward_traversal_cost_a_nonneg|].

@@ -235,25 +235,25 @@ let forward_traversal
 
 (* The core of the algorithm, wrapping up the previous phases.
 
-   This efficiently checks if there is a path from [x] to [y].
-   If there is none, then it is safe to add the edge [(y, x)] to the graph. *)
-let check_path (g: graph) (x: node) (y: node): bool =
-  if node_eq x y then true
-  else if (get_level g x) > (get_level g y) then
-    (* There cannot be a path from [x] to [y], as levels form a
+   This efficiently checks if there is a path from [w] to [v].
+   If there is none, then it is safe to add the edge [(v, w)] to the graph. *)
+let check_path (g: graph) (v: node) (w: node): bool =
+  if node_eq v w then true
+  else if get_level g w > get_level g v then
+    (* There cannot be a path from [w] to [v], as levels form a
        pseudo-lexicographic ordering: edges always go to equal or increasing
        levels. *)
     false
   else begin
     (* Explore backwards, starting from the destination [y], and following
        incoming edges at the same level. *)
-    match backward_traversal (get_level g y) g y x with
+    match backward_traversal (get_level g v) g v w with
     | B_Found -> true
     | B_Done -> false
     | B_Continue (new_level, visited_backward) ->
       (* Explore forwards, starting from the source [x], and following outgoing
          edges. *)
-      match forward_traversal g x new_level visited_backward with
+      match forward_traversal g w new_level visited_backward with
       | F_FoundPath -> true
       | F_Done -> false
   end
@@ -273,7 +273,7 @@ let add_edge (g: graph) (v: node) (w: node) =
   if check_edge g v w then
     (* The edge is already present in the graph *)
     Ok
-  else if check_path g w v then
+  else if check_path g v w then
     (* Adding the edge [(v, w)] would create a cycle *)
     Cycle
   else begin
