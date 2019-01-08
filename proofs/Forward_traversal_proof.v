@@ -962,7 +962,7 @@ Proof.
   { applys~ invf_init. }
   { unfold pot_inv. split; [| apply~ deltap_nonneg].
     rewrite potential_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
-    rewrite -Inv_potential_pos // Z.add_0_l. apply card_le_of_incl'.
+    rewrite -Inv_potential_nonneg // Z.add_0_l. apply card_le_of_incl'.
     now apply finite_graph_edges. now apply edges_unvisited_edges. }
   { hsimpl. piggybank+ (cost visit_forward_specO _). piggybank: *.
     rewrite -/potential_cst stack_potential_cons stack_potential_nil. pols.

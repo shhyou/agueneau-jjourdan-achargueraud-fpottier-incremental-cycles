@@ -261,10 +261,9 @@ Definition graph_potential_max G : Z :=
 Definition potential G L : Z :=
   graph_potential_max G - anti_potential G L.
 
-(* TODO: rename -> Inv_potential_nonneg *)
 (* Basic correctness property for [potential]: if [Inv] holds, then it is
    positive. *)
-Lemma Inv_potential_pos : forall G L I,
+Lemma Inv_potential_nonneg : forall G L I,
   Inv G L I ->
   0 <= potential G L.
 Proof.

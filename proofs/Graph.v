@@ -42,7 +42,7 @@ Lemma ϕ_nonneg : forall G L I,
   Inv G L I ->
   0 <= ϕ G L.
 Proof.
-  intros. unfold ϕ. forwards~: Inv_potential_pos. lets: potential_cst_nonneg.
+  intros. unfold ϕ. forwards~: Inv_potential_nonneg. lets: potential_cst_nonneg.
   math_nia.
 Qed.
 
