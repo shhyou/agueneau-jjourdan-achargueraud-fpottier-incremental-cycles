@@ -533,6 +533,16 @@ Lemma Rpower_nonneg: forall (x y: R),
   (0 <= Rpower x y)%R.
 Proof. intros. unfold Rpower. apply Rlt_le, exp_pos. Qed.
 
+Lemma dominated_product_lift2 A B f g :
+  dominated B f g ->
+  dominated (product_filterType A B) (fun '(_, x) => f x) (fun '(_, x) => g x).
+Proof.
+  intros [c U]. exists c.
+  (* FIXME? apply ultimately_lift2. *)
+  eapply filter_closed_under_inclusion. apply ultimately_lift2. apply U.
+  intros [? ?]. auto.
+Qed.
+
 Lemma dominated_level_upper_bound :
   dominated
     (product_filterType Z_filterType Z_filterType)
@@ -549,7 +559,14 @@ Proof.
   { apply_nary dominated_sqrt_up_nary.
     { apply ultimately_lift1. ultimately_greater. }
     { dominated. } }
-  { admit. (* TODO *) }
+  { apply dominated_product_lift2. unfold power_two_third.
+    transitivity (fun x : Z_filterType => Int_part (Rpower (3/2 * IZR x) (2/3))).
+    { apply dominated_ultimately_eq. rewrite ZP. exists 1.
+      intros n Hn. case_if; [| trivial]. false. forwards: IZR_le Hn. lra. }
+    etransitivity.
+    { apply dominated_ultimately_eq. exists 1. intros. rewrite -Rpower_mult_distr.
+      lra. forwards~: IZR_le. lra. reflexivity. }
+    admit. (* TODO *) }
 Qed.
 
 Lemma dominated_potential_max :
