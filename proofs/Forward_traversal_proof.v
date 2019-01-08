@@ -906,6 +906,22 @@ Proof.
     { applys~ enough_edges_below_bump_level_abovelevel. fupdate_case_in HLx. } }
 Qed.
 
+Lemma reachable_edge_to_upd_below : forall G L new_level x y,
+  levels_pseudotopo G L ->
+  L x < new_level ->
+  L y < new_level ->
+  reachable (has_edge G) x y ->
+  reachable (edge_to_upd G L new_level) x y.
+Proof.
+  introv LP Lx Ly.
+  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
+  { apply rtclosure_refl. }
+  { intros y Hxy Ryz Hind.
+    forwards~: LP x y.
+    forwards~: pseudotopo_reachable y z.
+    forwards~: Hind. applys~ rtclosure_l. }
+Qed.
+
 Definition forward_traversal_spec :
   spec1 [cost] (
     forall g G L M I (w: node) (new_w_level: int) (visited_backward: mark),
@@ -928,8 +944,11 @@ Definition forward_traversal_spec :
          | F_Done =>
            \$ (2 * potential_cst * potential G L') \*
            \$ (2 * potential_cst * card (edges G)) \*
-           \[ (forall t, reachable (edge_to_upd G L new_w_level) w t ->
-                        M t <> visited_backward)
+           \[ (forall t1 t2,
+                 L t1 < new_w_level ->
+                 reachable (has_edge G) w t1 ->
+                 has_edge G t1 t2 ->
+                 M t2 <> visited_backward)
               /\ Inv0 G L' I'
               /\ (forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level)
                             \/ enough_edges_below G L' x) ]
@@ -954,7 +973,9 @@ Proof.
   { hsimpl; try splits~.
     { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
       applys~ covariant_rtclosure. rel_crush. } }
-  { destruct Hres as (?&?&?&?&?). hsimpl~. splits~;[].
+  { destruct Hres as (?&?&?&?&HR). hsimpl~. splits~;[|].
+    { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
+      now apply HInv. unfolds~. }
     (* Prove [Inv0] on the updated graph. *)
     constructors~.
     { applys~ Inv_acyclic. }

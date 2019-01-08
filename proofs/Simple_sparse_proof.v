@@ -67,24 +67,6 @@ Proof.
       exists x z. splits~. apply rtclosure_refl. } }
 Qed.
 
-Lemma reachable_edge_to_upd_below : forall G L new_level x y,
-  levels_pseudotopo G L ->
-  L x < new_level ->
-  L y < new_level ->
-  reachable (has_edge G) x y ->
-  reachable (edge_to_upd G L new_level) x y.
-Proof.
-  introv LP Lx Ly.
-  lets: ltac_mark. induction 1 using rtclosure_ind_l; gen_until_mark.
-  { apply rtclosure_refl. }
-  { intros y Hxy Ryz Hind.
-    forwards~: LP x y.
-    forwards~: pseudotopo_reachable y z.
-    forwards~: Hind. applys~ rtclosure_l. }
-Qed.
-
-Hint Resolve Inv_pseudotopo.
-
 Lemma enough_edges_below1: forall G L new_level x y z,
   x \in nodes G ->
   y \in nodes G ->
@@ -120,6 +102,8 @@ Proof.
   applys~ card_le_of_incl'. apply coacc_edges_at_level_new_levels.
   intros u ? ?. forwards~ [?|?]: HLoR u. false. forwards~: rtclosure_trans.
 Qed.
+
+Hint Resolve Inv_pseudotopo.
 
 Lemma check_path_spec_raw :
   sigT (fun a =>
@@ -177,17 +161,15 @@ Proof.
       { unfold ϕ. rewrite Z.mul_add_distr_l credits_split_eq. hsimpl. }
       destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
       { assert (~ reachable (has_edge G) w v).
-        { intro Rwv.
-          forwards~ (z1&z2&?): path_crossing_edge L w v.
-          unpack. forwards~: Rnomark z2.
-          { applys (>> rtclosure_r z1); [| now unfolds~].
-            applys~ reachable_edge_to_upd_below. } }
+        { intro Rwv. forwards~ (z1&z2&?): path_crossing_edge L w v.
+          unpack. forwards~: Rnomark z1 z2. }
         assert (L' v = new_level).
         { forwards~ [?|?]: HL' v. false. }
         apply~ Inv_add_edge. intro z. applys~ enough_edges_below1. }
 
       { assert (~ reachable (has_edge G) w v).
-        { intro Rwv. forwards~: Rnomark v. applys~ reachable_edge_to_upd_below. }
+        { intro Rwv. forwards~ [|(z&?&?)]: rtclosure_inv_r Rwv.
+          forwards~: Rnomark z v. forwards~: Inv_pseudotopo L z v. }
         assert (L' v + 1 = new_level).
         { forwards~ [?|?]: HL' v. false. }
         apply~ Inv_add_edge. intro. applys~ enough_edges_below2. } } }

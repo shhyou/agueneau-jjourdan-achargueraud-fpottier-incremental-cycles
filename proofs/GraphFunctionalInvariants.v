@@ -52,8 +52,8 @@ Record Inv0 G L I := {
 Record Inv G L I := {
   Inv_Inv0 :
     Inv0 G L I;
-  Inv_edges_below x :
-    enough_edges_below G L x;
+  Inv_edges_below :
+    forall x, enough_edges_below G L x;
 }.
 
 Hint Resolve Inv_Inv0.
