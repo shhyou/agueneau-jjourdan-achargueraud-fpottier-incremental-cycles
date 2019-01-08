@@ -41,6 +41,9 @@ Parameter GraphImpl :
   (node -> set node) ->
   graph_ml -> hprop.
 
+Parameter GraphImpl_affine : forall g G L M I,
+  affine (g ~> GraphImpl G L M I).
+
 Parameter get_fresh_mark_spec :
   spec1 [cost]
     (forall g G L M I,

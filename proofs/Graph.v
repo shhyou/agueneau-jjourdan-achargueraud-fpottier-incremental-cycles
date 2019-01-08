@@ -55,6 +55,32 @@ Lemma DegradedGraph_close : forall r G L M I,
   r ~> GraphImpl G L M I ==> r ~> DegradedGraph G.
 Proof. intros. xunfolds~ DegradedGraph. Qed.
 
+(* [Graph] and [DegradedGraph] are affine: they can be GCd (since the underlying
+   graph is, and the amount of credits stored in Graph is nonnegative) *)
+
+Lemma affine_prop_r : forall H (P: Prop),
+  (P -> affine H) ->
+  affine (H \* \[ P ]).
+Proof.
+  introv A. unfold affine in *. intros h Hh.
+  rewrite star_comm in Hh. apply heap_star_prop_elim in Hh as (?&?). auto.
+Qed.
+
+Hint Resolve GraphImpl_affine : affine.
+
+Lemma Graph_affine : forall g G,
+  affine (g ~> Graph G).
+Proof.
+  intros. unfold hdata, Graph.
+  affine. intros L. affine. intros M. affine. intros I.
+  apply affine_star; [affine|].
+  apply affine_prop_r. intros ?. affine. rewrite le_zarith. applys~ ϕ_nonneg.
+Qed.
+
+Lemma DegradedGraph_affine : forall g G,
+  affine (g ~> DegradedGraph G).
+Proof. intros. unfold hdata, DegradedGraph. affine. Qed.
+
 End Graph.
 
 Arguments Graph_close : clear implicits.
@@ -63,3 +89,6 @@ Hint Extern 1 (RegisterOpen (Graph _)) =>
   Provide (@Graph_open _).
 Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _)) =>
   Provide (@Graph_close _).
+
+Hint Resolve Graph_affine : affine.
+Hint Resolve DegradedGraph_affine : affine.
