@@ -17,7 +17,7 @@ Notation graph_ml := Simple_sparse_ml.graph_.
 Notation node := Simple_sparse_ml.node_.
 Notation mark := Simple_sparse_ml.mark_.
 
-Section GraphImpl.
+Section RawGraph.
 
 Context `{GraphModel node}.
 
@@ -34,22 +34,23 @@ Definition I_add_edge L I x y :=
 
 (******************************************************************************)
 
-Parameter GraphImpl :
+Parameter IsRawGraph :
+  graph_ml ->
   graph node ->
   (node -> int) ->
   (node -> mark) ->
   (node -> set node) ->
-  graph_ml -> hprop.
+  hprop.
 
-Parameter GraphImpl_affine : forall g G L M I,
-  affine (g ~> GraphImpl G L M I).
+Parameter IsRawGraph_affine : forall g G L M I,
+  affine (IsRawGraph g G L M I).
 
 Parameter get_fresh_mark_spec :
   spec1 [cost]
     (forall g G L M I,
      app get_fresh_mark [g]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun (m:mark) => g ~> GraphImpl G L M I \* \[ forall n, M n <> m ])).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun (m:mark) => IsRawGraph g G L M I \* \[ forall n, M n <> m ])).
 
 (* TODO: generalize to an equivalence relation on nodes *)
 Parameter node_eq_spec :
@@ -72,40 +73,40 @@ Parameter get_mark_spec :
     (forall g G L M I (x: node),
      x \in nodes G ->
      app get_mark [g x]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun m => g ~> GraphImpl G L M I \* \[m = M x])).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun m => IsRawGraph g G L M I \* \[m = M x])).
 
 Parameter set_mark_spec :
   spec1 [cost]
     (forall g G L M I (x: node) (m: mark),
      x \in nodes G ->
      app set_mark [g x m]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun (_:unit) => g ~> GraphImpl G L (fupdate M x m) I)).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun (_:unit) => IsRawGraph g G L (fupdate M x m) I)).
 
 Parameter get_level_spec :
   spec1 [cost]
     (forall g G L M I (x: node),
      x \in nodes G ->
      app get_level [g x]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun l => g ~> GraphImpl G L M I \* \[l = L x])).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun l => IsRawGraph g G L M I \* \[l = L x])).
 
 Parameter set_level_spec :
   spec1 [cost]
     (forall g G L M I (x: node) (l: int),
      x \in nodes G ->
      app set_level [g x l]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun (_:unit) => g ~> GraphImpl G (fupdate L x l) M I)).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun (_:unit) => IsRawGraph g G (fupdate L x l) M I)).
 
 Parameter incoming_spec :
   spec1 [cost]
     (forall g G L M I (x: node),
      x \in nodes G ->
      app Simple_sparse_ml.incoming [g x]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun (xs: list node) => g ~> GraphImpl G L M I \*
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun (xs: list node) => IsRawGraph g G L M I \*
          \[ noduplicates xs /\ to_set xs = I x ])).
 
 Parameter clear_incoming_spec :
@@ -113,8 +114,8 @@ Parameter clear_incoming_spec :
     (forall g G L M I (x: node),
      x \in nodes G ->
      app clear_incoming [g x]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (# g ~> GraphImpl G L M (fupdate I x \{}))).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (# IsRawGraph g G L M (fupdate I x \{}))).
 
 Parameter add_incoming_spec :
   spec1 [cost]
@@ -122,8 +123,8 @@ Parameter add_incoming_spec :
      x \in nodes G ->
      y \in nodes G ->
      app add_incoming [g x y]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (# g ~> GraphImpl G L M (fupdate_add I x y))).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (# IsRawGraph g G L M (fupdate_add I x y))).
 
 Parameter set_incoming_singleton_spec :
   spec1 [cost]
@@ -131,16 +132,16 @@ Parameter set_incoming_singleton_spec :
      x \in nodes G ->
      y \in nodes G ->
      app set_incoming_singleton [g x y]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (# g ~> GraphImpl G L M (fupdate I x \{y}))).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (# IsRawGraph g G L M (fupdate I x \{y}))).
 
 Parameter outgoing_spec :
   spec1 [cost]
     (forall g G L M I (x: node),
      x \in nodes G ->
      app Simple_sparse_ml.outgoing [g x]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun (xs: list node) => g ~> GraphImpl G L M I \*
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun (xs: list node) => IsRawGraph g G L M I \*
           \[ noduplicates xs /\ to_set xs = out_edges G x ])).
 
 Parameter unsafe_add_edge_spec :
@@ -149,9 +150,9 @@ Parameter unsafe_add_edge_spec :
      x \in nodes G ->
      y \in nodes G ->
      app unsafe_add_edge [g x y]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun (_:unit) =>
-         g ~> GraphImpl (G \+> (x, y)) L M (I_add_edge L I x y))).
+         IsRawGraph g (G \+> (x, y)) L M (I_add_edge L I x y))).
 
 Parameter check_edge_spec :
   spec1 [cost]
@@ -159,25 +160,25 @@ Parameter check_edge_spec :
      x \in nodes G ->
      y \in nodes G ->
      app check_edge [g x y]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun b => g ~> GraphImpl G L M I \* \[ b = isTrue (has_edge G x y) ])).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun b => IsRawGraph g G L M I \* \[ b = isTrue (has_edge G x y) ])).
 
 Parameter unsafe_add_node_spec :
   spec1 [cost]
     (forall g G L M I x,
      x \notin nodes G ->
      app unsafe_add_node [g x]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun (_:unit) => g ~> GraphImpl (G \++ x) L M I)).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun (_:unit) => IsRawGraph g (G \++ x) L M I)).
 
 Parameter check_node_spec :
   spec1 [cost]
     (forall g G L M I x,
      app check_node [g x]
-       PRE (\$ cost tt \* g ~> GraphImpl G L M I)
-       POST (fun b => g ~> GraphImpl G L M I \* \[ b = isTrue (x \in nodes G) ])).
+       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       POST (fun b => IsRawGraph g G L M I \* \[ b = isTrue (x \in nodes G) ])).
 
-End GraphImpl.
+End RawGraph.
 
 Hint Extern 1 (RegisterSpec get_fresh_mark) => Provide (provide_specO get_fresh_mark_spec).
 Hint Extern 1 (RegisterSpec node_eq) => Provide (provide_specO node_eq_spec).

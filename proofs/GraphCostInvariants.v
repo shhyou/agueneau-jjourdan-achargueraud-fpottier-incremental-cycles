@@ -10,7 +10,7 @@ Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
 
-Require Import GraphImpl.
+Require Import RawGraph.
 Require Import GraphFunctionalInvariants.
 Require Import PowerTwoThird.
 

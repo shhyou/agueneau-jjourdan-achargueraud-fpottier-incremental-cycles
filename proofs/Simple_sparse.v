@@ -1,7 +1,7 @@
 From Coq Require Import ZArith Reals.
 
 Require Simple_sparse_ml Simple_sparse_proof.
-Require Import GraphImpl.
+Require Import RawGraph.
 Require Import GraphModel.
 Require Import Graph.
 
@@ -38,8 +38,8 @@ Theorem add_node_spec : forall g G v,
   let n := card (nodes G) in
   v \notin nodes G ->
   app Simple_sparse_ml.add_node [g v]
-    PRE (g ~> Graph G \* \$ (ψ m (n+1) - ψ m n))
-    POST (fun (_:unit) => g ~> Graph (G \++ v)).
+    PRE (IsGraph g G \* \$ (ψ m (n+1) - ψ m n))
+    POST (fun (_:unit) => IsGraph g (G \++ v)).
 Proof. apply Simple_sparse_proof.add_node_spec. Qed.
 
 (* Adding an edge to a graph with m edges and n nodes has (amortized) cost
@@ -51,13 +51,13 @@ Theorem add_edge_spec : forall g G v w,
   v \in nodes G ->
   w \in nodes G ->
   app Simple_sparse_ml.add_edge [g v w]
-    PRE (g ~> Graph G \* \$ (ψ (m+1) n - ψ m n))
+    PRE (IsGraph g G \* \$ (ψ (m+1) n - ψ m n))
     POST (fun (res: Simple_sparse_ml.add_edge_result_) =>
       match res with
       | Simple_sparse_ml.Ok =>
-        g ~> Graph (G \+> (v, w))
+        IsGraph g (G \+> (v, w))
       | Simple_sparse_ml.Cycle =>
-        g ~> DegradedGraph G \*
+        IsDegradedGraph g G \*
         \[ rtclosure (has_edge G) w v ]
       end).
 Proof. apply Simple_sparse_proof.add_edge_spec. Qed.

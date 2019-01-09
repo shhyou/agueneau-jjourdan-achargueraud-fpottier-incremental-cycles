@@ -11,7 +11,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import GraphModel GraphImpl Paths.
+Require Import GraphModel RawGraph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import IFold_proof.
 
@@ -630,9 +630,9 @@ Definition visit_forward_spec :
            \$ (2 * potential_cst * potential G L) \*
            \$ (2 * potential_cst * card (edges G)) \*
            \$ (2 * potential_cst * leftover_credits) \*
-           g ~> GraphImpl G L M I)
+           IsRawGraph g G L M I)
       POST (fun (res: forward_traversal_result_) =>
-        Hexists L' I', g ~> GraphImpl G L' M I' \*
+        Hexists L' I', IsRawGraph g G L' M I' \*
         (match res with
          | F_FoundPath => \[]
          | F_Done => \$ (2 * potential_cst * potential G L') \*
@@ -723,7 +723,7 @@ Proof.
   xapply (>> (spec ifold_remaining_spec)
     (fun (ys': list node) (stack'': list node) (continue: bool) =>
       Hexists L' I' visited visited_edge ys'', Hexists leftover,
-      g ~> GraphImpl G L' M I' \*
+      IsRawGraph g G L' M I' \*
       \$ cred_inv ys'' stack'' L' continue \*
       \$ (2 * potential_cst * leftover) \*
       \[ invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'')
@@ -932,10 +932,10 @@ Definition forward_traversal_spec :
       PRE (\$ cost tt \*
            \$ (2 * potential_cst * potential G L) \*
            \$ (2 * potential_cst * card (edges G)) \*
-           g ~> GraphImpl G L M I \*
+           IsRawGraph g G L M I \*
            \[ Inv G L I ])
       POST (fun (res: forward_traversal_result_) =>
-        Hexists L' I', g ~> GraphImpl G L' M I' \*
+        Hexists L' I', IsRawGraph g G L' M I' \*
         \[ L' w = new_w_level /\
            (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
          match res with

@@ -3,7 +3,7 @@ Set Implicit Arguments.
 Require Import CFML.CFLib.
 Require Import TLC.LibIntTactics.
 
-Require Import GraphModel GraphImpl.
+Require Import GraphModel RawGraph.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import Forward_traversal_proof.
 
@@ -17,26 +17,24 @@ Context `{GM: GraphModel node}.
 Definition ϕ G L :=
   2 * potential_cst * (potential G L + card (edges G)).
 
-Definition Graph G r : hprop :=
+Definition IsGraph g G : hprop :=
   Hexists L M I,
-  r ~> GraphImpl G L M I
+  IsRawGraph g G L M I
   \* \$ ϕ G L
   \* \[ Inv G L I ].
 
-Definition DegradedGraph G r : hprop :=
-  Hexists L M I, r ~> GraphImpl G L M I.
+Definition IsDegradedGraph g G : hprop :=
+  Hexists L M I, IsRawGraph g G L M I.
 
-(* Boilerplate lemmas for folding/unfolding the predicate *)
+Lemma IsGraph_open : forall g G,
+  IsGraph g G ==>
+  Hexists L M I, IsRawGraph g G L M I \* \$ ϕ G L \* \[ Inv G L I ].
+Proof. intros. xunfolds~ IsGraph. Qed.
 
-Lemma Graph_open : forall r G,
-  r ~> Graph G ==>
-  Hexists L M I, r ~> GraphImpl G L M I \* \$ ϕ G L \* \[ Inv G L I ].
-Proof. intros. xunfolds~ Graph. Qed.
-
-Lemma Graph_close : forall r G L M I,
+Lemma IsGraph_close : forall g G L M I,
   Inv G L I ->
-  r ~> GraphImpl G L M I \* \$ ϕ G L ==> r ~> Graph G.
-Proof. intros. xunfolds~ Graph. Qed.
+  IsRawGraph g G L M I \* \$ ϕ G L ==> IsGraph g G.
+Proof. intros. xunfolds~ IsGraph. Qed.
 
 Lemma ϕ_nonneg : forall G L I,
   Inv G L I ->
@@ -45,15 +43,6 @@ Proof.
   intros. unfold ϕ. forwards~: Inv_potential_nonneg. lets: potential_cst_nonneg.
   math_nia.
 Qed.
-
-Lemma DegradedGraph_open : forall r G,
-  r ~> DegradedGraph G ==>
-  Hexists L M I, r ~> GraphImpl G L M I.
-Proof. intros. xunfolds~ DegradedGraph. Qed.
-
-Lemma DegradedGraph_close : forall r G L M I,
-  r ~> GraphImpl G L M I ==> r ~> DegradedGraph G.
-Proof. intros. xunfolds~ DegradedGraph. Qed.
 
 (* [Graph] and [DegradedGraph] are affine: they can be GCd (since the underlying
    graph is, and the amount of credits stored in Graph is nonnegative) *)
@@ -66,29 +55,22 @@ Proof.
   rewrite star_comm in Hh. apply heap_star_prop_elim in Hh as (?&?). auto.
 Qed.
 
-Hint Resolve GraphImpl_affine : affine.
+Hint Resolve IsRawGraph_affine : affine.
 
-Lemma Graph_affine : forall g G,
-  affine (g ~> Graph G).
+Lemma IsGraph_affine : forall g G,
+  affine (IsGraph g G).
 Proof.
-  intros. unfold hdata, Graph.
+  intros. unfold IsGraph.
   affine. intros L. affine. intros M. affine. intros I.
   apply affine_star; [affine|].
   apply affine_prop_r. intros ?. affine. rewrite le_zarith. applys~ ϕ_nonneg.
 Qed.
 
-Lemma DegradedGraph_affine : forall g G,
-  affine (g ~> DegradedGraph G).
-Proof. intros. unfold hdata, DegradedGraph. affine. Qed.
+Lemma IsDegradedGraph_affine : forall g G,
+  affine (IsDegradedGraph g G).
+Proof. intros. unfold IsDegradedGraph. affine. Qed.
 
 End Graph.
 
-Arguments Graph_close : clear implicits.
-Arguments DegradedGraph_close : clear implicits.
-Hint Extern 1 (RegisterOpen (Graph _)) =>
-  Provide (@Graph_open _).
-Hint Extern 1 (RegisterClose (GraphImpl _ _ _ _)) =>
-  Provide (@Graph_close _).
-
-Hint Resolve Graph_affine : affine.
-Hint Resolve DegradedGraph_affine : affine.
+Hint Resolve IsGraph_affine : affine.
+Hint Resolve IsDegradedGraph_affine : affine.

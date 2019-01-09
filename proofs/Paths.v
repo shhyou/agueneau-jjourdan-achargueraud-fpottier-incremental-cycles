@@ -5,7 +5,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation LibTactics.
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 
-Require Import GraphModel GraphImpl.
+Require Import GraphModel RawGraph.
 
 Notation reachable := rtclosure.
 

@@ -7,7 +7,7 @@ Require Import TLCBuffer.
 Require Import LibRelationExtra.
 Require Import GraphModel Paths.
 
-Require Import GraphImpl.
+Require Import RawGraph.
 
 Open Scope graph_scope.
 Open Scope Z_scope.

@@ -18,7 +18,7 @@ Require Import elia.
 Require Import BigO.CFMLBigO.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import GraphModel GraphImpl Graph Paths.
+Require Import GraphModel RawGraph Graph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import PowerTwoThird SqrtAsymptotics.
 
@@ -117,9 +117,9 @@ Lemma check_path_spec_raw :
    app check_path [g v w]
      PRE (\$ cost (L v) \*
           \$ ϕ G L \*
-          g ~> GraphImpl G L M I)
+          IsRawGraph g G L M I)
      POST (fun (b:bool) =>
-       Hexists M' I' L', g ~> GraphImpl G L' M' I' \*
+       Hexists M' I' L', IsRawGraph g G L' M' I' \*
        if b then
          \[ reachable (has_edge G) w v ]
        else
@@ -264,38 +264,40 @@ Lemma add_edge_spec_raw :
   v \in nodes G ->
   w \in nodes G ->
   app add_edge [g v w]
-    PRE (g ~> Graph G \*
+    PRE (IsGraph g G \*
          \$ (ψ₁_cst * graph_potential_max (G \+> (v, w)) + ψ₁_cst))
     POST (fun (res: add_edge_result_) =>
       \$ (ψ₁_cst * graph_potential_max G) \*
       match res with
-      | Ok => g ~> Graph (G \+> (v, w))
+      | Ok => IsGraph g (G \+> (v, w))
       | Cycle =>
-        g ~> DegradedGraph G \*
+        IsDegradedGraph g G \*
         \[ reachable (has_edge G) w v ]
       end)).
 Proof.
   begin defer assuming ψ₁_cst in _g. exists ψ₁_cst. split; [defer|].
   introv Hv Hw. xcf.
-  xopen g. xpull;=> L M I HInv.
+  xchange IsGraph_open. xpull;=> L M I HInv.
   weaken (ψ₁_cst * graph_potential_max (G \+> (v, w)) + ψ₁_cst). (* TODO: uconstr *)
   xpay. xapps~. xif_guard.
   (*piggybank+ (ψ₁_cst * graph_potential_max G).*)
   (*xret.*) (* FIXME *)
   eapply xret_lemma.
   (* The edge is already in the graph *)
-  { rewrite add_edge_redundant; autos~. xclose~ g. hsimpl~. piggybank: *rhs. }
+  { rewrite add_edge_redundant; autos~. xchange~ IsGraph_close. hsimpl~. piggybank: *rhs. }
   xapp~ as has_path. intros M' I' L'. destruct has_path.
   { (* Cycle *)
     xpull;=> Hpath. xif.
     eapply xret_lemma.
     (* FIXME? xclose g (conflicting folding hints)
        / xunfolds DegradedGraph (fails) *)
-    unfold DegradedGraph. xunfold_clean. hsimpl~.
+    unfold IsDegradedGraph. xunfold_clean. hsimpl~.
     piggybank: *rhs.
     (* xrets~. *) (* FIXME *) }
   { (* Ok *)
-    xpull;=> HInv'. xif. xapps~. xclose~ g.
+    xpull;=> HInv'. xif. xapps~.
+    (* FIXME; see overloaded "xclose" in CFMLBigO.v *)
+    xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. autos.
     { piggybank_split_for_later. (* FIXME? *)
       piggybank: *. apply Z.le_sub_le_add_l. unfold ϕ.
       rewrite card_edges_add_edge // plus_nat_eq_plus_int.
@@ -352,18 +354,18 @@ Lemma add_node_spec_raw :
   forall g G v,
   v \notin nodes G ->
   app add_node [g v]
-    PRE (g ~> Graph G \*
+    PRE (IsGraph g G \*
          \$ (ψ₂_cst * graph_potential_max (G \++ v) + ψ₂_cst))
     POST (fun (_:unit) =>
-      g ~> Graph (G \++ v) \*
+      IsGraph g (G \++ v) \*
       \$ (ψ₂_cst * graph_potential_max G))).
 Proof.
   begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. split; [defer|].
-  intros * Hv. xcf. xopen g. xpull;=> L M I HInv.
+  intros * Hv. xcf. xchange IsGraph_open. xpull;=> L M I HInv.
   weaken (ψ₂_cst * graph_potential_max (G \++ v) + ψ₂_cst).
   xpay. xapps~. xif. { stop_refine. false. }
   xapps~.
-  { xclose g.
+  { xchange IsGraph_close.
     { applys~ Inv_add_node. }
     { piggybank_split_for_later.
       piggybank: *. apply Z.le_sub_le_add_l. unfold ϕ.
@@ -403,15 +405,15 @@ Theorem add_edge_spec : forall g G v w,
   v \in nodes G ->
   w \in nodes G ->
   app add_edge [g v w]
-    PRE (g ~> Graph G \*
+    PRE (IsGraph g G \*
          \$ (ψ (card (edges G) + 1) (card (nodes G)) -
              ψ (card (edges G)) (card (nodes G))))
     POST (fun (res: add_edge_result_) =>
       match res with
       | Ok =>
-        g ~> Graph (G \+> (v, w))
+        IsGraph g (G \+> (v, w))
       | Cycle =>
-        g ~> DegradedGraph G \*
+        IsDegradedGraph g G \*
         \[ reachable (has_edge G) w v ]
       end).
 Proof.
@@ -442,10 +444,10 @@ Qed.
 Theorem add_node_spec : forall g G v,
   v \notin nodes G ->
   app add_node [g v]
-    PRE (g ~> Graph G \*
+    PRE (IsGraph g G \*
          \$ (ψ (card (edges G)) (card (nodes G) + 1) -
              ψ (card (edges G)) (card (nodes G))))
-    POST (fun (_:unit) => g ~> Graph (G \++ v)).
+    POST (fun (_:unit) => IsGraph g (G \++ v)).
 Proof.
   intros. xapply~ add_node_raw_spec.
   hsimpl_credits. (* hsimpl / hsimpl_credits FIXME? *)

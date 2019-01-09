@@ -16,7 +16,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
-Require Import GraphModel GraphImpl Paths.
+Require Import GraphModel RawGraph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import IFold_proof.
 Require Traversal.
@@ -189,9 +189,9 @@ Lemma visit_backward_spec_raw :
      Inv G L I ->
      invb G L M m source target visited_edge stack nil ->
      app visit_backward [g target m fuel stack]
-       PRE (\$ cost (fuel, fuel + length stack) \* g ~> GraphImpl G L M I)
+       PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M I)
        POST (fun (res: visit_backward_result_) =>
-         Hexists M', g ~> GraphImpl G L M' I \*
+         Hexists M', IsRawGraph g G L M' I \*
          \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
             M' target <> m /\
             M' source = m /\
@@ -252,7 +252,7 @@ Proof.
   xlet as [[stack'' fuel'] continue].
   xapp_spec (spec ifold_remaining_spec) (* FIXME *)
     (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
-      Hexists M' visited_edge' ys'', g ~> GraphImpl G L M' I \*
+      Hexists M' visited_edge' ys'', IsRawGraph g G L M' I \*
       \$ cred_inv fuel' continue \*
       \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
          (if continue then ys'' = ys' else True) /\
@@ -387,10 +387,10 @@ Lemma backward_traversal_spec_raw :
    L w <= L v ->
    Inv G L I ->
    app backward_traversal [fuel g v w]
-     PRE (\$ cost fuel \* g ~> GraphImpl G L M I)
+     PRE (\$ cost fuel \* IsRawGraph g G L M I)
      POST (fun (res: backward_traversal_result_) =>
        Hexists M',
-         g ~> GraphImpl G L M' I \*
+         IsRawGraph g G L M' I \*
          \[ Inv G L I /\
             match res with
             | B_Found => reachable (has_edge G) w v
