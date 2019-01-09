@@ -74,12 +74,12 @@ let set_incoming_singleton (g: graph) (n1: node) (n2: node): unit =
 let outgoing (g: graph) (n: node): node list =
   assert false
 
-let unsafe_add_edge (g: graph) (n1: node) (n2: node): unit =
+let raw_add_edge (g: graph) (n1: node) (n2: node): unit =
   assert false
 let check_edge (g: graph) (n1: node) (n2: node): bool =
   assert false
 
-let unsafe_add_node (g: graph) (n: node): unit =
+let raw_add_node (g: graph) (n: node): unit =
   assert false
 let check_node (g: graph) (n: node): bool =
   assert false
@@ -278,7 +278,7 @@ let add_edge (g: graph) (v: node) (w: node) =
     Cycle
   else begin
     (* It is safe to add the edge. *)
-    unsafe_add_edge g v w;
+    raw_add_edge g v w;
     Ok
   end
 
@@ -287,4 +287,4 @@ let add_node (g: graph) (v: node) =
     (* TODO: or fail instead? *)
     ()
   else
-    unsafe_add_node g v
+    raw_add_node g v

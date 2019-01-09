@@ -144,12 +144,12 @@ Parameter outgoing_spec :
        POST (fun (xs: list node) => IsRawGraph g G L M I \*
           \[ noduplicates xs /\ to_set xs = out_edges G x ])).
 
-Parameter unsafe_add_edge_spec :
+Parameter raw_add_edge_spec :
   spec1 [cost]
     (forall g G L M I (x y: node),
      x \in nodes G ->
      y \in nodes G ->
-     app unsafe_add_edge [g x y]
+     app raw_add_edge [g x y]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun (_:unit) =>
          IsRawGraph g (G \+> (x, y)) L M (I_add_edge L I x y))).
@@ -163,11 +163,11 @@ Parameter check_edge_spec :
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun b => IsRawGraph g G L M I \* \[ b = isTrue (has_edge G x y) ])).
 
-Parameter unsafe_add_node_spec :
+Parameter raw_add_node_spec :
   spec1 [cost]
     (forall g G L M I x,
      x \notin nodes G ->
-     app unsafe_add_node [g x]
+     app raw_add_node [g x]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun (_:unit) => IsRawGraph g (G \++ x) L M I)).
 
@@ -193,9 +193,9 @@ Hint Extern 1 (RegisterSpec add_incoming) => Provide (provide_specO add_incoming
 Hint Extern 1 (RegisterSpec set_incoming_singleton) =>
   Provide (provide_specO set_incoming_singleton_spec).
 Hint Extern 1 (RegisterSpec outgoing) => Provide (provide_specO outgoing_spec).
-Hint Extern 1 (RegisterSpec unsafe_add_edge) =>
-  Provide (provide_specO unsafe_add_edge_spec).
+Hint Extern 1 (RegisterSpec raw_add_edge) =>
+  Provide (provide_specO raw_add_edge_spec).
 Hint Extern 1 (RegisterSpec check_edge) => Provide (provide_specO check_edge_spec).
-Hint Extern 1 (RegisterSpec unsafe_add_node) =>
-  Provide (provide_specO unsafe_add_node_spec).
+Hint Extern 1 (RegisterSpec raw_add_node) =>
+  Provide (provide_specO raw_add_node_spec).
 Hint Extern 1 (RegisterSpec check_node) => Provide (provide_specO check_node_spec).
