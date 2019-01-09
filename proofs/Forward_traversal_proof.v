@@ -634,7 +634,7 @@ Definition visit_forward_spec :
       POST (fun (res: forward_traversal_result_) =>
         Hexists L' I', IsRawGraph g G L' M I' \*
         (match res with
-         | F_FoundPath => \[]
+         | F_Found => \[]
          | F_Done => \$ (2 * potential_cst * potential G L') \*
                      \$ (2 * potential_cst * card (edges G))
          end) \*
@@ -643,7 +643,7 @@ Definition visit_forward_spec :
           (L' source = new_level) /\
           (forall x, L' x = L0 x \/ reachable (has_edge G) source x) /\
           match res with
-           | F_FoundPath =>
+           | F_Found =>
              exists t, M t = m /\
                        reachable (edge_to_upd G L0 new_level) source t
            | F_Done =>
@@ -810,7 +810,7 @@ Proof.
   (* the rest of the program. *)
   xpull. intros ys' L' I' visited' visited_edge' ys'' leftover (Hinv'&?&?&?&?&Hpot&Hleft) Hcontinue.
   xmatch;[]. xif.
-  { (* F_FoundPath *)
+  { (* F_Found *)
     case_if~;[].
     rewrite (star_assoc (\$ _) (\$ _)) -credits_split_eq.
     xrets~.
@@ -939,7 +939,7 @@ Definition forward_traversal_spec :
         \[ L' w = new_w_level /\
            (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
          match res with
-         | F_FoundPath =>
+         | F_Found =>
            \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
          | F_Done =>
            \$ (2 * potential_cst * potential G L') \*

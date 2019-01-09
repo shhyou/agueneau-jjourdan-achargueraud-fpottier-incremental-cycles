@@ -177,7 +177,7 @@ let backward_traversal
     end
 
 type forward_traversal_result =
-  | F_FoundPath
+  | F_Found
   | F_Done
 
 (* Traverse the graph forwards. [stack] contains the current working set of
@@ -188,7 +188,7 @@ type forward_traversal_result =
    incoming edges sets for all nodes encountered.
 
    If a node that has been visited during the backward traversal phase is
-   encountered, return [F_FoundPath]. Otherwise, return [F_Done]. *)
+   encountered, return [F_Found]. Otherwise, return [F_Done]. *)
 let rec visit_forward
     (g: graph) (new_level: int) (visited_backward: mark)
     (stack: node list):
@@ -215,7 +215,7 @@ let rec visit_forward
       end
     ) (outgoing g x) stack'
     in
-    if not continue then F_FoundPath
+    if not continue then F_Found
     else visit_forward g new_level visited_backward stack''
 
 (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
@@ -254,7 +254,7 @@ let check_path (g: graph) (v: node) (w: node): bool =
       (* Explore forwards, starting from the source [x], and following outgoing
          edges. *)
       match forward_traversal g w new_level visited_backward with
-      | F_FoundPath -> true
+      | F_Found -> true
       | F_Done -> false
   end
 
