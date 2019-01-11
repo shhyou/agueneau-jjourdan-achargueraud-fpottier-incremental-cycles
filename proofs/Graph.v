@@ -15,9 +15,6 @@ Section Graph.
 
 Context `{GM: GraphModel node}.
 
-Definition ϕ G L :=
-  2 * potential_cst * (potential G L + card (edges G)).
-
 Definition IsGraph g G : hprop :=
   Hexists L M I,
   IsRawGraph g G L M I
@@ -36,14 +33,6 @@ Lemma IsGraph_close : forall g G L M I,
   Inv G L I ->
   IsRawGraph g G L M I \* \$ ϕ G L ==> IsGraph g G.
 Proof. intros. xunfolds~ IsGraph. Qed.
-
-Lemma ϕ_nonneg : forall G L I,
-  Inv G L I ->
-  0 <= ϕ G L.
-Proof.
-  intros. unfold ϕ. forwards~: Inv_potential_nonneg. lets: potential_cst_nonneg.
-  math_nia.
-Qed.
 
 (* [Graph] and [DegradedGraph] are affine: they can be GCd (since the underlying
    graph is, and the amount of credits stored in Graph is nonnegative) *)
@@ -82,7 +71,7 @@ Lemma IsGraph_init : forall g M,
 Proof.
   intros. hchange IsGraph_close.
   - apply Inv_init.
-  - rewrite /ϕ /const graph_empty_edges card_empty Z.add_0_r.
+  - rewrite /ϕ /const graph_empty_edges card_empty Z.mul_0_r Z.add_0_r.
     rewrite potential_graph_empty Z.mul_0_r credits_zero_eq. hsimpl.
   - hsimpl.
 Qed.

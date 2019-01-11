@@ -876,6 +876,22 @@ Definition potential_cst_nonneg : 0 <= potential_cst := fst (projT2 visit_forwar
 Definition visit_forward_specO := snd (projT2 visit_forward_spec).
 
 (******************************************************************************)
+(* At this point, we can define the potential function for the whole graph,
+   since only [forward_traversal] uses it. *)
+
+Definition ϕ G L :=
+  2 * potential_cst * potential G L +
+  2 * potential_cst * card (edges G).
+
+Lemma ϕ_nonneg : forall G L I,
+  Inv G L I ->
+  0 <= ϕ G L.
+Proof.
+  intros. unfold ϕ. forwards~: Inv_potential_nonneg. lets: potential_cst_nonneg.
+  math_nia.
+Qed.
+
+(******************************************************************************)
 
 Lemma invf_init : forall G L M I w new_w_level m,
   w \in nodes G ->
@@ -930,8 +946,7 @@ Definition forward_traversal_spec :
     M w <> visited_backward ->
     app forward_traversal [g w new_w_level visited_backward]
       PRE (\$ cost tt \*
-           \$ (2 * potential_cst * potential G L) \*
-           \$ (2 * potential_cst * card (edges G)) \*
+           \$ ϕ G L \*
            IsRawGraph g G L M I \*
            \[ Inv G L I ])
       POST (fun (res: forward_traversal_result_) =>
@@ -942,8 +957,7 @@ Definition forward_traversal_spec :
          | F_Found =>
            \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
          | F_Done =>
-           \$ (2 * potential_cst * potential G L') \*
-           \$ (2 * potential_cst * card (edges G)) \*
+           \$ ϕ G L' \*
            \[ (forall t1 t2,
                  L t1 < new_w_level ->
                  reachable (has_edge G) w t1 ->
@@ -964,7 +978,8 @@ Proof.
     rewrite potential_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
     rewrite -Inv_potential_nonneg // Z.add_0_l. apply card_le_of_incl'.
     now apply finite_graph_edges. now apply edges_unvisited_edges. }
-  { hsimpl. piggybank+ (cost visit_forward_specO _). piggybank: *.
+  { rewrite /ϕ credits_split_eq. hsimpl.
+    piggybank+ (cost visit_forward_specO _). piggybank: *.
     rewrite -/potential_cst stack_potential_cons stack_potential_nil. pols.
     rewrite potential_bump_levels_sub //. pols. piggybank: * done. }
 
@@ -973,7 +988,9 @@ Proof.
   { hsimpl; try splits~.
     { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
       applys~ covariant_rtclosure. rel_crush. } }
-  { destruct Hres as (?&?&?&?&HR). hsimpl~. splits~;[|].
+  { destruct Hres as (?&?&?&?&HR). hsimpl~.
+    { rewrite /ϕ -/potential_cst credits_split_eq. hsimpl~. }
+    splits~;[|].
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
       now apply HInv. unfolds~. }
     (* Prove [Inv0] on the updated graph. *)

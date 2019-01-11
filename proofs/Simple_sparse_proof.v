@@ -150,15 +150,13 @@ Proof.
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xlet as fres. xapp_no_simpl; try hsimpl; autos~.
     { branches; math. }
-    { unfold ϕ. rewrite Z.mul_add_distr_l credits_split_eq.
-      hsimpl. piggybank: *rhs. }
+    { piggybank: *rhs. }
     xpull. intros L' I' (HL'w & HL'). xmatch.
     { (* F_FoundPath *)
       xpull. intros (t&Ht1&Ht2). xrets.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
       xpull. intros (Rnomark & HI' & Henough). xrets.
-      { unfold ϕ. rewrite Z.mul_add_distr_l credits_split_eq. hsimpl. }
       destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
       { assert (~ reachable (has_edge G) w v).
         { intro Rwv. forwards~ (z1&z2&?): path_crossing_edge L w v.
