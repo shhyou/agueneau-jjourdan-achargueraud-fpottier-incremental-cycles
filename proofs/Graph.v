@@ -67,6 +67,11 @@ Proof.
   apply affine_prop_r. intros ?. affine. rewrite le_zarith. applys~ ϕ_nonneg.
 Qed.
 
+(* As an immediate corrolary, IsGraph is GC-able *)
+Lemma IsGraph_GC : forall g G,
+  IsGraph g G ==> \GC.
+Proof. intros. apply hsimpl_gc, IsGraph_affine. Qed.
+
 Lemma IsDegradedGraph_affine : forall g G,
   affine (IsDegradedGraph g G).
 Proof. intros. unfold IsDegradedGraph. affine. Qed.
