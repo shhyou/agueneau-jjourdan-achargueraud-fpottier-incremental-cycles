@@ -1,7 +1,8 @@
 Set Implicit Arguments.
 (* Load the CFML library. *)
+Require Import ssreflect.
 Require Import CFML.CFLib.
-Require Import TLC.LibIntTactics.
+Require Import TLC.LibIntTactics TLC.LibFun.
 
 Require Import GraphModel RawGraph.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
@@ -69,6 +70,17 @@ Qed.
 Lemma IsDegradedGraph_affine : forall g G,
   affine (IsDegradedGraph g G).
 Proof. intros. unfold IsDegradedGraph. affine. Qed.
+
+Lemma IsGraph_init : forall g M,
+  IsRawGraph g graph_empty (const 1) M (const \{}) ==>
+  IsGraph g graph_empty.
+Proof.
+  intros. hchange IsGraph_close.
+  - apply Inv_init.
+  - rewrite /ϕ /const graph_empty_edges card_empty Z.add_0_r.
+    rewrite potential_graph_empty Z.mul_0_r credits_zero_eq. hsimpl.
+  - hsimpl.
+Qed.
 
 End Graph.
 

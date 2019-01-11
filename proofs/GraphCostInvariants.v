@@ -283,6 +283,15 @@ Proof.
     eauto 10 using Inv_level_upper_bound, Zplus_le_compat.
 Qed.
 
+Lemma potential_graph_empty L :
+  potential graph_empty L = 0.
+Proof.
+  rewrite /potential /anti_potential /graph_potential_max.
+  rewrite graph_empty_edges graph_empty_nodes !card_empty.
+  rewrite /potential_max Z.mul_0_l Z.sub_0_l.
+  rewrite LibSet.fold_empty. reflexivity.
+Qed.
+
 (******************************************************************************)
 
 Import LibList.

@@ -225,6 +225,22 @@ Proof.
   intros HLy. specialize (HE HLy). rewrite coacc_edges_at_level_add_node //.
 Qed.
 
+(* FIXME: use elsewhere where needed *)
+Lemma incoming_level_as_sets : forall G L,
+  incoming_level G L =
+  fun x => set_st (fun y => has_edge G y x /\ L y = L x).
+Proof. reflexivity. Qed.
+
+Lemma Inv_init : Inv graph_empty (const 1) (const \{}).
+Proof.
+  constructor; [ constructor |]; try (introv; reflexivity).
+  { apply acyclic_empty. }
+  { rewrite incoming_level_as_sets /const.
+    apply fun_ext_1; intro. rew_set. intro.
+    rew_set. rewrite /has_edge graph_empty_edges. rew_set. tauto. }
+  { intro x. unfold enough_edges_below. intro H. unfold const in H. false~. }
+Qed.
+
 Lemma Inv_add_edge : forall G L I x y,
   x \in nodes G ->
   y \in nodes G ->

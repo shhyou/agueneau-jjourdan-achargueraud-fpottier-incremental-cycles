@@ -17,6 +17,9 @@ Class GraphModel (node: Type) := MkGraphModel {
   nodes : graph -> set node;
   edges : graph -> set (node * node);
 
+  graph_empty_nodes : nodes graph_empty = \{};
+  graph_empty_edges : edges graph_empty = \{};
+
   edges_in_nodes g x y :
     (x, y) \in (edges g) ->
     x \in (nodes g) /\ y \in (nodes g);
@@ -153,6 +156,13 @@ Proof.
   { intros ->. rewrite~ has_edge_add_edge in Hy'z. destruct Hy'z as [?|[? ?]].
     { applys~ rtclosure_r. }
     { subst y' z. apply rtclosure_refl. } }
+Qed.
+
+Lemma acyclic_empty : acyclic graph_empty.
+Proof.
+  intros x Hx. apply tclosure_inv_l' in Hx as [? [He ?]].
+  unfold has_edge in He. rewrite graph_empty_edges in He.
+  rew_set in He. auto.
 Qed.
 
 Lemma acyclic_add_edge : forall (G : graph node) x y,
