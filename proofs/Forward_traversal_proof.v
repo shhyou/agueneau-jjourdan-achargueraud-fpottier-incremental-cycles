@@ -963,9 +963,9 @@ Definition forward_traversal_spec :
                  reachable (has_edge G) w t1 ->
                  has_edge G t1 t2 ->
                  M t2 <> visited_backward)
-              /\ Inv0 G L' I'
-              /\ (forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level)
-                            \/ enough_edges_below G L' x) ]
+              /\ InvExcept
+                   (set_st (fun x => reachable (has_edge G) w x /\ L' x = new_w_level))
+                   G L' I' ]
          end)).
 Proof.
   xspecO_refine straight_line.
@@ -993,7 +993,7 @@ Proof.
     splits~;[|].
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
       now apply HInv. unfolds~. }
-    (* Prove [Inv0] on the updated graph. *)
+    (* Prove [InvExcept] on the updated graph. *)
     constructors~.
     { applys~ Inv_acyclic. }
     { (* levels can only increase so they are still bigger than 1 *)

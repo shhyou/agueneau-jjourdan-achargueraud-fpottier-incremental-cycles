@@ -26,6 +26,7 @@ Implicit Types G : graph node.
 Implicit Types L : node -> int. (* levels *)
 Implicit Types M : node -> mark. (* marks *)
 Implicit Types I : node -> set node. (* incoming nodes *)
+Implicit Types E : set node.
 
 Definition levels_pseudotopo G L :=
   forall x y,
@@ -36,7 +37,7 @@ Definition enough_edges_below G L x :=
   L x > 1 ->
   L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
 
-Record Inv0 G L I := {
+Record InvExcept E G L I := {
   Inv_acyclic :
     acyclic G;
   Inv_pseudotopo :
@@ -47,16 +48,16 @@ Record Inv0 G L I := {
     forall x, x \notin nodes G -> L x = 1;
   Inv_incoming :
     I = incoming_level G L;
+  Inv_edges_below_except :
+    forall x, x \in E \/ enough_edges_below G L x;
 }.
 
-Record Inv G L I := {
-  Inv_Inv0 :
-    Inv0 G L I;
-  Inv_edges_below :
-    forall x, enough_edges_below G L x;
-}.
+Definition Inv := InvExcept \{}.
 
-Hint Resolve Inv_Inv0.
+Lemma Inv_edges_below : forall G L I,
+  Inv G L I ->
+  forall x, enough_edges_below G L x.
+Proof. intros. forwards~ [|]: Inv_edges_below_except x. rew_set in *. false. Qed.
 
 Lemma Inv_incoming_extens : forall G L I x y,
   Inv G L I ->
@@ -233,25 +234,26 @@ Proof. reflexivity. Qed.
 
 Lemma Inv_init : Inv graph_empty (const 1) (const \{}).
 Proof.
-  constructor; [ constructor |]; try (introv; reflexivity).
+  constructor; try (introv; reflexivity).
   { apply acyclic_empty. }
   { rewrite incoming_level_as_sets /const.
     apply fun_ext_1; intro. rew_set. intro.
     rew_set. rewrite /has_edge graph_empty_edges. rew_set. tauto. }
-  { intro x. unfold enough_edges_below. intro H. unfold const in H. false~. }
+  { intro x. right. unfold enough_edges_below. intro H. unfold const in H. false~. }
 Qed.
 
-Lemma Inv_add_edge : forall G L I x y,
+(* forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level) *)
+Lemma Inv_add_edge : forall G L I E x y,
   x \in nodes G ->
   y \in nodes G ->
-  Inv0 G L I ->
+  InvExcept E G L I ->
   ~ reachable (has_edge G) y x ->
   L x <= L y ->
   (forall z, enough_edges_below (G \+> (x, y)) L z) ->
   Inv (G \+> (x, y)) L (I_add_edge L I x y).
 Proof.
   introv Hx Hy HInv Hpath HLxy Henough.
-  constructor; [constructor|]; try (solve [ autos | apply HInv ]).
+  constructor; try (solve [ autos | apply HInv ]).
   { applys~ acyclic_add_edge. apply HInv. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite~ has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
@@ -281,7 +283,7 @@ Lemma Inv_add_node : forall G L I x,
   Inv G L I ->
   Inv (G \++ x) L I.
 Proof.
-  introv Hx HInv. constructor; [constructor|]; try solve [ apply HInv ].
+  introv Hx HInv. constructor; try solve [ apply HInv ].
   { applys~ acyclic_add_node. apply HInv. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite /has_edge edges_add_node in Hx'y'. apply~ HInv. }
@@ -293,11 +295,10 @@ Proof.
     rewrites (>> Inv_incoming HInv). apply LibEqual.fun_ext_1.
     intros x'. rew_set. intros y'. unfold incoming_level.
     rewrite !HIL /incoming_level /has_edge edges_add_node //. }
-  { intros z. rewrite /enough_edges_below. intros HLz.
-    apply~ enough_edges_below_add_node. apply HInv. }
+  { intros z. right. rewrite /enough_edges_below. intros HLz.
+    apply~ enough_edges_below_add_node. apply~ Inv_edges_below. }
 Qed.
 
 End GraphFunctionalInvariants.
 
-Hint Resolve Inv_Inv0.
 Hint Resolve enough_edges_below_add_edge1.

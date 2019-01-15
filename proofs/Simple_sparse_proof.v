@@ -156,21 +156,21 @@ Proof.
       xpull. intros (t&Ht1&Ht2). xrets.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* F_Done *)
-      xpull. intros (Rnomark & HI' & Henough). xrets.
+      xpull. intros (Rnomark & HI'). xrets.
       destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
       { assert (~ reachable (has_edge G) w v).
         { intro Rwv. forwards~ (z1&z2&?): path_crossing_edge L w v.
           unpack. forwards~: Rnomark z1 z2. }
         assert (L' v = new_level).
         { forwards~ [?|?]: HL' v. false. }
-        apply~ Inv_add_edge. intro z. applys~ enough_edges_below1. }
+        apply~ Inv_add_edge. intro. applys~ enough_edges_below1. apply HI'. }
 
       { assert (~ reachable (has_edge G) w v).
         { intro Rwv. forwards~ [|(z&?&?)]: rtclosure_inv_r Rwv.
           forwards~: Rnomark z v. forwards~: Inv_pseudotopo L z v. }
         assert (L' v + 1 = new_level).
         { forwards~ [?|?]: HL' v. false. }
-        apply~ Inv_add_edge. intro. applys~ enough_edges_below2. } } }
+        apply~ Inv_add_edge. intro. applys~ enough_edges_below2. apply HI'. } } }
 
   rewrite /cost (Z.max_l 0 0) // Z.add_0_r.
   rewrite -/backward_traversal_cost_b -/backward_traversal_cost_a.
