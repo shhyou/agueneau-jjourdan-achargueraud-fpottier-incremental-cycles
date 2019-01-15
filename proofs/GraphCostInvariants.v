@@ -293,6 +293,13 @@ Proof.
 Qed.
 
 (******************************************************************************)
+(* Core lemmas for justifying that the potential is preserved by the forward
+   traversal. There are two cases: either we bump the level of a node and we
+   expect to get some credits back, or we can just bump the level of a node and
+   not expect anything in return (hence weakening the potential).
+
+   This corresponds to the two [potential_*_level] lemmas.
+*)
 
 Import LibList.
 
@@ -333,14 +340,21 @@ Proof.
   intros. unfold potential. forwards~: anti_potential_weaken_level G L.
 Qed.
 
-Lemma potential_weaken_bump_level : forall G L x l,
-  L x < l ->
-  potential G (fupdate L x l) + card (out_edges G x) <= potential G L.
-Proof.
-  intros. rewrite (potential_bump_level G L x). apply Zplus_le_compat_r.
-  etransitivity; cycle 1. applys (>>potential_weaken_level x l).
-  now fupdate_case. now rewrite fupdate_fupdate_same.
-Qed.
+(******************************************************************************)
+(* Alternative formulation of the two lemmas above, with an explicit expression
+   [deltap] for the number of potential "lost" by weakening when bumping a node
+   several levels at once, and using only the potential for bumping of one
+   level.
+
+   This is only required for technical reasons (we need to keep track of the
+   amount of credits that would be "lost" when using [potential_weaken_level].
+   We cannot GC them immediately, because afterwards it would be difficult to
+   justify a posteriori that we didn't GC "too much credits", which could make
+   the potential negative.
+
+   So we have to keep track of the explicit number of unneeded credits, as well
+   as the right inequation to justify that we can eventually GC them (this
+   appears in the specification and proof of visit_forward). *)
 
 (* The difference of potential when moving node [x] from level [l1] to [l2]. *)
 Definition deltap G L x l1 l2 :=
@@ -356,24 +370,17 @@ Proof.
   apply potential_weaken_level. rewrite~ fupdate_same.
 Qed.
 
-Lemma potential_bump_levels: forall G L x l,
-  L x < l ->
-  potential G L = potential G (fupdate L x l)
-                  + card (out_edges G x)
-                  + deltap G L x (L x + 1) l.
-Proof.
-  intros. rewrite (potential_bump_level G L x). unfold deltap. math.
-Qed.
-
 Lemma potential_bump_levels_sub: forall G L x l,
   L x < l ->
   potential G (fupdate L x l) = potential G L
                                 - card (out_edges G x)
                                 - deltap G L x (L x + 1) l.
-Proof. intros. forwards~: potential_bump_levels G L x l. Qed.
+Proof.
+  intros. rewrite (potential_bump_level G L x). unfold deltap. math.
+Qed.
 
 (******************************************************************************)
-(* Variation of [potential_max] when adding an edge/vertex *)
+(* Some administrative lemmas about [potential_max] *)
 
 Lemma potential_max_mono_l : forall m m' n,
   0 <= m <= m' ->
@@ -414,6 +421,7 @@ Proof.
 Qed.
 
 (******************************************************************************)
+(* Variation of [potential] when adding an edge/vertex *)
 
 Lemma anti_potential_add_edge : forall G L v w,
   v \in nodes G ->
