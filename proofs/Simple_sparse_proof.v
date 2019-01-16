@@ -140,22 +140,22 @@ Proof.
   asserts~: (L w <= L v). clear CC.
   xapps~. xapp~ L as bres. now forwards~: Inv_levels L v.
   intros M' (HI & Hres). xmatch.
-  { (* B_Found *)
+  { (* BackwardCyclic *)
     xrets~. applys~ ϕ_nonneg. }
-  { (* B_Done *)
+  { (* BackwardCompleted *)
     xrets. unpack. apply~ Inv_add_edge.
     intro z. forwards~: Inv_edges_below z. }
 
-  { (* B_Continue *)
+  { (* BackwardForward *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xlet as fres. xapp_no_simpl; try hsimpl; autos~.
     { branches; math. }
     { piggybank: *rhs. }
     xpull. intros L' I' (HL'w & HL'). xmatch.
-    { (* F_FoundPath *)
+    { (* ForwardCyclic *)
       xpull. intros (t&Ht1&Ht2). xrets.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
-    { (* F_Done *)
+    { (* ForwardCompleted *)
       xpull. intros (Rnomark & HI'). xrets.
       destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
       { assert (~ reachable (has_edge G) w v).

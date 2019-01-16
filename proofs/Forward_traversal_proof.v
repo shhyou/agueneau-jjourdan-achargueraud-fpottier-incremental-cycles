@@ -634,19 +634,20 @@ Definition visit_forward_spec :
       POST (fun (res: forward_traversal_result_) =>
         Hexists L' I', IsRawGraph g G L' M I' \*
         (match res with
-         | F_Found => \[]
-         | F_Done => \$ (2 * potential_cst * potential G L') \*
-                     \$ (2 * potential_cst * card (edges G))
+         | ForwardCyclic => \[]
+         | ForwardCompleted =>
+           \$ (2 * potential_cst * potential G L') \*
+           \$ (2 * potential_cst * card (edges G))
          end) \*
         \[
           (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
           (L' source = new_level) /\
           (forall x, L' x = L0 x \/ reachable (has_edge G) source x) /\
           match res with
-           | F_Found =>
+           | ForwardCyclic =>
              exists t, M t = m /\
                        reachable (edge_to_upd G L0 new_level) source t
-           | F_Done =>
+           | ForwardCompleted =>
              levels_pseudotopo G L' /\
              I' = incoming_level G L' /\
              (forall x,    (reachable (has_edge G) source x /\ L' x = new_level)
@@ -810,7 +811,7 @@ Proof.
   (* the rest of the program. *)
   xpull. intros ys' L' I' visited' visited_edge' ys'' leftover (Hinv'&?&?&?&?&Hpot&Hleft) Hcontinue.
   xmatch;[]. xif.
-  { (* F_Found *)
+  { (* ForwardCyclic *)
     case_if~;[].
     rewrite (star_assoc (\$ _) (\$ _)) -credits_split_eq.
     xrets~.
@@ -954,9 +955,9 @@ Definition forward_traversal_spec :
         \[ L' w = new_w_level /\
            (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
          match res with
-         | F_Found =>
+         | ForwardCyclic =>
            \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
-         | F_Done =>
+         | ForwardCompleted =>
            \$ ϕ G L' \*
            \[ (forall t1 t2,
                  L t1 < new_w_level ->

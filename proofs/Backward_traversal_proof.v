@@ -196,11 +196,11 @@ Lemma visit_backward_spec_raw :
             M' target <> m /\
             M' source = m /\
             match res with
-            | VB_Found =>
+            | VisitBackwardCyclic =>
               reachable (incoming_level G L) source target
-            | VB_Complete =>
+            | VisitBackwardCompleted =>
               forall x, reachable (incoming_level G L) source x -> M' x = m
-            | VB_Timeout =>
+            | VisitBackwardInterrupted =>
               card visited_edge + fuel <= card (coacc_edges_at_level G L (L source) source)
             end
          ]
@@ -217,7 +217,7 @@ Proof.
   induction_wf IH: (downto (-1)) measure. hide IH.
   introv -> Hfuel HInv Hinvb.
   xcf. weaken. xpay. xmatch_no_intros.
-  { (* VB_Complete *)
+  { (* VisitBackwardCompleted *)
     intros ->. xrets. splits~; try apply Hinvb. applys~ invb_complete. }
 
   intros x stack' ->.
@@ -316,14 +316,14 @@ Proof.
   subst invfuel. xpull. intros ys' M' visited_edge' ys''.
   intros (Hinvb' & Hys'' & Hfuel'le & Hfuel' & Hmeasure & Hf & Hvis & Hx) Hys'.
   xmatch. xif. xrets. xif.
-  { (* VB_Timeout *)
+  { (* VisitBackwardInterrupted *)
     xrets. apply Hcred_nonneg.
     case_if~;[]. case_if~;[]. splits~; try now apply Hinvb'.
     rewrite <-Hvis. rewrites~ <-(>> edges_rev_card visited_edge').
     rewrite <-to_nat_le_nat_le, !to_nat_nat by math.
     applys~ card_le_of_incl. applys~ invb_visited_edge_at_level.
   }
-  { (* VB_Found *)
+  { (* VisitBackwardCyclic *)
     xrets. apply Hcred_nonneg.
     case_if~;[]. case_if~;[].
     splits; try solve [apply Hinvb']. applys~ invb_target_notmarked.
@@ -393,9 +393,9 @@ Lemma backward_traversal_spec_raw :
          IsRawGraph g G L M' I \*
          \[ Inv G L I /\
             match res with
-            | B_Found => reachable (has_edge G) w v
-            | B_Done => L v = L w /\ ~ reachable (has_edge G) w v
-            | B_Continue new_w_level visited_mark =>
+            | BackwardCyclic => reachable (has_edge G) w v
+            | BackwardCompleted => L v = L w /\ ~ reachable (has_edge G) w v
+            | BackwardForward new_w_level visited_mark =>
               M' v = visited_mark
               /\ M' w <> visited_mark
               /\ (forall x,
@@ -422,14 +422,14 @@ Proof.
   { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~. }
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
-  { (* visit_res = VB_Found *)
+  { (* visit_res = VisitBackwardCyclic *)
     xrets. splits~;[].
     apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
     rel_crush. }
-  { (* visit_res = VB_Timeout *)
+  { (* visit_res = VisitBackwardInterrupted *)
     xcleanpat. xrets. splits~.
     intros. applys~ exploit_reachable_incoming_level. }
-  { (* visit_res = VB_Complete *)
+  { (* visit_res = VisitBackwardCompleted *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
       xrets. splits~.

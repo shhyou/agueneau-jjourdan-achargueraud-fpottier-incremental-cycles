@@ -89,9 +89,9 @@ let check_node (g: graph) (n: node): bool =
    [graph], which either successfully inserts the edge, or reports a cycle. *)
 
 type visit_backward_result =
-  | VB_Complete
-  | VB_Timeout
-  | VB_Found
+  | VisitBackwardCompleted
+  | VisitBackwardInterrupted
+  | VisitBackwardCyclic
 
 (* Traverse the graph backwards from entries in [stack], looking for [target],
    and marking explored nodes with [mark].
@@ -109,7 +109,7 @@ let rec visit_backward
   =
   (* fuel >= 0 *)
   match stack with
-  | [] -> VB_Complete
+  | [] -> VisitBackwardCompleted
   | node :: stack' ->
     let (stack'', fuel'), continue = ifold (fun y (stack, fuel) ->
       if fuel = 0 then
@@ -130,15 +130,14 @@ let rec visit_backward
     ) (incoming g node) (stack', fuel)
     in
     if not continue then
-      if fuel' = -1 then VB_Timeout
-      else VB_Found
+      if fuel' = -1 then VisitBackwardInterrupted else VisitBackwardCyclic
     else
       visit_backward g target mark fuel' stack''
 
 type backward_traversal_result =
-  | B_Continue of int * mark
-  | B_Found
-  | B_Done
+  | BackwardForward of int * mark
+  | BackwardCyclic
+  | BackwardCompleted
 
 (* The whole backwards traversal phase (Step 2 of the algorithm). Explores the
    graph backwards starting from [v], and looking for [w].
@@ -163,22 +162,21 @@ let backward_traversal
   let v_level = get_level g v in
   set_mark g v mark;
   match visit_backward g w mark fuel [v] with
-  | VB_Found -> B_Found
-  | VB_Timeout ->
+  | VisitBackwardCyclic -> BackwardCyclic
+  | VisitBackwardInterrupted ->
     (* w_level < v_level + 1 *)
-    B_Continue (v_level + 1, mark)
-  | VB_Complete ->
+    BackwardForward (v_level + 1, mark)
+  | VisitBackwardCompleted ->
     let w_level = get_level g w in
     if w_level = v_level then
-      B_Done
-    else begin
+      BackwardCompleted
+    else
       (* w_level < v_level *)
-      B_Continue (v_level, mark)
-    end
+      BackwardForward (v_level, mark)
 
 type forward_traversal_result =
-  | F_Found
-  | F_Done
+  | ForwardCyclic
+  | ForwardCompleted
 
 (* Traverse the graph forwards. [stack] contains the current working set of
    nodes; these are at level [new_level] but their neighbors have not been yet
@@ -195,7 +193,7 @@ let rec visit_forward
   forward_traversal_result
   =
   match stack with
-  | [] -> F_Done
+  | [] -> ForwardCompleted
   | x :: stack' ->
     let stack'', continue = ifold (fun y stack ->
       if mark_eq visited_backward (get_mark g y) then
@@ -215,7 +213,7 @@ let rec visit_forward
       end
     ) (outgoing g x) stack'
     in
-    if not continue then F_Found
+    if not continue then ForwardCyclic
     else visit_forward g new_level visited_backward stack''
 
 (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
@@ -248,14 +246,14 @@ let check_path (g: graph) (v: node) (w: node): bool =
     (* Explore backwards, starting from the destination [y], and following
        incoming edges at the same level. *)
     match backward_traversal (get_level g v) g v w with
-    | B_Found -> true
-    | B_Done -> false
-    | B_Continue (new_level, visited_backward) ->
+    | BackwardCyclic -> true
+    | BackwardCompleted -> false
+    | BackwardForward (new_level, visited_backward) ->
       (* Explore forwards, starting from the source [x], and following outgoing
          edges. *)
       match forward_traversal g w new_level visited_backward with
-      | F_Found -> true
-      | F_Done -> false
+      | ForwardCyclic -> true
+      | ForwardCompleted -> false
   end
 
 type add_edge_result =
