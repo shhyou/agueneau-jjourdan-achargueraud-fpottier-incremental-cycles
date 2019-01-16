@@ -96,12 +96,12 @@ type visit_backward_result =
 (* Traverse the graph backwards from entries in [stack], looking for [target],
    and marking explored nodes with [mark].
 
-   If a path to [target] is found, return [VB_Found].
+   If a path to [target] is found, return [VisitBackwardCyclic].
 
-   If [fuel] runs out, report a timeout.
+   If [fuel] runs out, return [VisitBackwardInterrupted].
 
-   Otherwise, report that the search was complete. *)
-
+   Otherwise, report that the search was complete with [VisitBackwardCompleted].
+*)
 let rec visit_backward
     (g: graph) (target: node) (mark: mark)
     (fuel: int) (stack: node list):
@@ -143,15 +143,15 @@ type backward_traversal_result =
    graph backwards starting from [v], and looking for [w].
    This function mainly calls [visit_backward] and does some post-processing.
 
-   If [w] is found, return [B_Found].
+   If [w] is found, return [BackwardCyclic].
 
    If [w] is not found and the algorithm should continue with the forward
-   traversal phase, return [B_Continue (new_w_level, visited)], where
+   traversal phase, return [BackwardForward (new_w_level, visited)], where
    [new_w_level] is the level at which [w] needs to be put, and [visited]
    is the mark of nodes that have been visited during the traversal.
 
    If [w] is not found and the algorithm should directly skip to the last step,
-   return [B_Done].
+   return [BackwardCompleted].
 *)
 let backward_traversal
     (fuel: int)
@@ -186,7 +186,7 @@ type forward_traversal_result =
    incoming edges sets for all nodes encountered.
 
    If a node that has been visited during the backward traversal phase is
-   encountered, return [F_Found]. Otherwise, return [F_Done]. *)
+   encountered, return [ForwardCyclic]. Otherwise, return [ForwardCompleted]. *)
 let rec visit_forward
     (g: graph) (new_level: int) (visited_backward: mark)
     (stack: node list):
