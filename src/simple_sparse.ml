@@ -137,7 +137,7 @@ let rec visit_backward
 type backward_traversal_result =
   | BackwardForward of int * mark
   | BackwardCyclic
-  | BackwardCompleted
+  | BackwardAcyclic
 
 (* The whole backwards traversal phase (Step 2 of the algorithm). Explores the
    graph backwards starting from [v], and looking for [w].
@@ -151,7 +151,7 @@ type backward_traversal_result =
    is the mark of nodes that have been visited during the traversal.
 
    If [w] is not found and the algorithm should directly skip to the last step,
-   return [BackwardCompleted].
+   return [BackwardAcyclic].
 *)
 let backward_traversal
     (fuel: int)
@@ -169,7 +169,7 @@ let backward_traversal
   | VisitBackwardCompleted ->
     let w_level = get_level g w in
     if w_level = v_level then
-      BackwardCompleted
+      BackwardAcyclic
     else
       (* w_level < v_level *)
       BackwardForward (v_level, mark)
@@ -247,7 +247,7 @@ let check_path (g: graph) (v: node) (w: node): bool =
        incoming edges at the same level. *)
     match backward_traversal (get_level g v) g v w with
     | BackwardCyclic -> true
-    | BackwardCompleted -> false
+    | BackwardAcyclic -> false
     | BackwardForward (new_level, visited_backward) ->
       (* Explore forwards, starting from the source [x], and following outgoing
          edges. *)

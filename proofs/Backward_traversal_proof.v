@@ -394,7 +394,7 @@ Lemma backward_traversal_spec_raw :
          \[ Inv G L I /\
             match res with
             | BackwardCyclic => reachable (has_edge G) w v
-            | BackwardCompleted => L v = L w /\ ~ reachable (has_edge G) w v
+            | BackwardAcyclic => L v = L w /\ ~ reachable (has_edge G) w v
             | BackwardForward new_w_level visited_mark =>
               M' v = visited_mark
               /\ M' w <> visited_mark

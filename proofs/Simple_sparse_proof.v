@@ -142,7 +142,7 @@ Proof.
   intros M' (HI & Hres). xmatch.
   { (* BackwardCyclic *)
     xrets~. applys~ ϕ_nonneg. }
-  { (* BackwardCompleted *)
+  { (* BackwardAcyclic *)
     xrets. unpack. apply~ Inv_add_edge.
     intro z. forwards~: Inv_edges_below z. }
 
