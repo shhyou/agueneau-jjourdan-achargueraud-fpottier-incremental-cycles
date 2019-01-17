@@ -76,12 +76,12 @@ let outgoing (g: graph) (n: node): node list =
 
 let raw_add_edge (g: graph) (n1: node) (n2: node): unit =
   assert false
-let check_edge (g: graph) (n1: node) (n2: node): bool =
+let contains_edge (g: graph) (n1: node) (n2: node): bool =
   assert false
 
 let raw_add_node (g: graph) (n: node): unit =
   assert false
-let check_node (g: graph) (n: node): bool =
+let contains_node (g: graph) (n: node): bool =
   assert false
 
 (******************************************************************************)
@@ -231,57 +231,36 @@ let forward_traversal
   visit_forward g new_w_level visited_backward [w]
 
 
+type add_edge_result =
+  | EdgeAdded
+  | EdgeCreatesCycle
+
 (* The core of the algorithm, wrapping up the previous phases.
 
    This efficiently checks if there is a path from [w] to [v].
-   If there is none, then it is safe to add the edge [(v, w)] to the graph. *)
-let check_path (g: graph) (v: node) (w: node): bool =
-  if node_eq v w then true
+   If there is none, then it adds the edge [(v, w)] to the graph. *)
+let add_edge_or_detect_cycle (g: graph) (v: node) (w: node) =
+  let succeed () = (raw_add_edge g v w; EdgeAdded) in
+  if node_eq v w then
+    EdgeCreatesCycle
+  else if contains_edge g v w then
+    (* The edge is already present in the graph *)
+    EdgeAdded
   else if get_level g w > get_level g v then
     (* There cannot be a path from [w] to [v], as levels form a
        pseudo-lexicographic ordering: edges always go to equal or increasing
        levels. *)
-    false
-  else begin
-    (* Explore backwards, starting from the destination [y], and following
-       incoming edges at the same level. *)
-    match backward_traversal (get_level g v) g v w with
-    | BackwardCyclic -> true
-    | BackwardAcyclic -> false
-    | BackwardForward (new_level, visited_backward) ->
-      (* Explore forwards, starting from the source [x], and following outgoing
-         edges. *)
-      match forward_traversal g w new_level visited_backward with
-      | ForwardCyclic -> true
-      | ForwardCompleted -> false
-  end
-
-type add_edge_result =
-  | Ok
-  | Cycle
-
-(* The whole algorithm.
-
-   If [add_edge g e1 e2] returns [Ok], the edge (e1, e2) has been added to the
-   graph [g], and [g] remains acyclic.
-
-   If [add_edge g e1 e2] returns [Cycle], adding the edge (e1, e2) would create
-   a cycle. *)
-let add_edge (g: graph) (v: node) (w: node) =
-  if check_edge g v w then
-    (* The edge is already present in the graph *)
-    Ok
-  else if check_path g v w then
-    (* Adding the edge [(v, w)] would create a cycle *)
-    Cycle
-  else begin
-    (* It is safe to add the edge. *)
-    raw_add_edge g v w;
-    Ok
-  end
+    succeed ()
+  else match backward_traversal (get_level g v) g v w with
+    | BackwardCyclic -> EdgeCreatesCycle
+    | BackwardAcyclic -> succeed ()
+    | BackwardForward (new_level, visited) ->
+      match forward_traversal g w new_level visited with
+      | ForwardCyclic -> EdgeCreatesCycle
+      | ForwardCompleted -> succeed ()
 
 let add_node (g: graph) (v: node) =
-  if check_node g v then
+  if contains_node g v then
     (* TODO: or fail instead? *)
     ()
   else

@@ -105,6 +105,148 @@ Qed.
 
 Hint Resolve Inv_pseudotopo.
 
+Require Import BigO.HeapTactics.
+
+Class GetFrame (h1 h2 h3 : hprop) :=
+  MkGetFrame: h1 = h2 \* h3.
+
+Class GetFrame' (h1 h2 h3 : hprop) :=
+  MkGetFrame': GetFrame h1 h2 h3.
+
+Instance GetFrame_of': forall h1 h2 h3,
+  GetFrame' h1 h2 h3 ->
+  GetFrame h1 h2 h3.
+Proof. eauto. Qed.
+
+Hint Mode GetFrame' ! - - : typeclass_instances.
+
+Instance GetFrame'_star_l: forall h1 h1' f h2 h1'h2,
+  GetFrame h1 h1' f ->
+  Star h1' h2 h1'h2 ->
+  GetFrame' (h1 \* h2) h1'h2 f.
+Proof.
+  introv -> <-. unfold GetFrame', GetFrame.
+  rewrite -!star_assoc. fequal.
+  now rewrite star_comm.
+Qed.
+
+Instance GetFrame'_star_r: forall h1 h2 h2' f h1h2',
+  GetFrame h2 h2' f ->
+  Star h1 h2' h1h2' ->
+  GetFrame' (h1 \* h2) h1h2' f.
+Proof.
+  introv -> <-. unfold GetFrame', GetFrame.
+  now rewrite -!star_assoc.
+Qed.
+
+Instance GetFrame_evar: forall h,
+  IsEvar h ->
+  GetFrame h \[] h.
+Proof. introv _. unfold GetFrame. now rewrite star_neutral_l. Qed.
+
+Lemma piggybank_split_for_later: forall h1 h1' p p1 p2 h2 h2' hf H p1h1' h2'H,
+  GetCreditsEvar h1 h1' p ->
+  GetFrame h2 h2' hf ->
+  Unify p (p1 + p2) ->
+  Unify hf (\$ ⟨p2⟩ \* H) ->
+  Star (\$ ⟨p1⟩) h1' p1h1' ->
+  Star h2' H h2'H ->
+  p1h1' ==> h2'H ->
+  h1 ==> h2.
+Proof.
+  introv -> -> -> -> <- <- HH. rewrite credits_split_eq credits_refine_eq.
+  rewrite credits_refine_eq in HH. hchange HH. hsimpl.
+Qed.
+
+Ltac piggybank_split_for_later :=
+  eapply piggybank_split_for_later; [ once (typeclasses eauto) .. |].
+
+Definition add_edge_raw_cost G v w :=
+  2 * potential_cst *
+    (graph_potential_max (G \+> (v, w)) - graph_potential_max G + 1).
+
+Lemma add_edge_spec_raw :
+  sig (fun ψ₁_cst =>
+  0 <= ψ₁_cst /\
+  forall g G v w,
+  v \in nodes G ->
+  w \in nodes G ->
+  app add_edge_or_detect_cycle [g v w]
+    PRE (IsGraph g G \* \$ (ψ₁_cst * add_edge_raw_cost G v w))
+    POST (fun (res: add_edge_result_) =>
+      match res with
+      | EdgeAdded => IsGraph g (G \+> (v, w))
+      | EdgeCreatesCycle =>
+        IsDegradedGraph g G \*
+        \[ reachable (has_edge G) w v ]
+      end)).
+Proof.
+  begin defer assuming ψ₁_cst in _g. exists ψ₁_cst. split; [defer|].
+  introv Hv Hw. xcf.
+  xchange IsGraph_open. xpull; => L M I HInv.
+  weaken (ψ₁_cst * add_edge_raw_cost G v w). (* TODO: uconstr *)
+  xpay.
+  (* Specification for the [success] local function *)
+  (* FIXME?: explicit cost *)
+  xfun (fun success => forall M' L' I',
+    Inv (G \+> (v, w)) L' (I_add_edge L' I' v w) ->
+    app success [tt]
+    PRE (\$ (cost raw_add_edge_spec tt + 1) \*
+         \$ ϕ (G \+> (v, w)) L' \*
+         IsRawGraph g G L' M' I')
+    POST (fun (res: add_edge_result_) =>
+      IsGraph g (G \+> (v, w)) \*
+      \[ res = EdgeAdded ])
+  ).
+  { weaken (cost raw_add_edge_spec tt + 1). xpay. xapp~. xret~. 2: math.
+    xchange~ IsGraph_close. }
+  xapps~. xif.
+  { (* v = w *)
+    subst w. eapply xret_lemma. unfold IsDegradedGraph. xunfold_clean. hsimpl~.
+    piggybank: *rhs. applys~ ϕ_nonneg. apply rtclosure_refl. }
+  xapps~. xif as CC.
+  { (* The edge is already in the graph *)
+    rewrite~ add_edge_redundant. xchange~ IsGraph_close.
+    (* FIXME *) eapply xret_lemma. hsimpl. piggybank: *rhs. }
+  xapps~. xapps~. xif.
+  { (* L w > L v *)
+    xspec. intro S. xapply~ S; clear S.
+    { apply~ Inv_add_edge.
+      { intro. forwards~: Inv_pseudotopo_reachable w v. math. }
+      { intro z. forwards~: Inv_edges_below z. } }
+    { hsimpl. piggybank_split_for_later.
+      piggybank: *.  apply Z.le_sub_le_add_l. unfold ϕ.
+      rewrite card_edges_add_edge // plus_nat_eq_plus_int.
+      transitivity (2 * potential_cst * (potential (G \+> (v, w)) L - potential G L + 1)). admit.
+      rewrite delta_potential_add_edge //.
+      forwards~: Inv_levels L v. lets: potential_cst_nonneg.
+      transitivity (2 * potential_cst * (graph_potential_max (G \+> (v, w)) - graph_potential_max G)). math_nia.
+      piggybank: * done. }
+
+    xapp. hpull;=> ->.
+    xchange IsGraph_close.
+    { apply~ Inv_add_edge.
+      { intro. forwards~: Inv_pseudotopo_reachable w v. math. }
+      { intro z. forwards~: Inv_edges_below z. } }
+    { piggybank_split_for_later. (* FIXME? *)
+      piggybank: *.  apply Z.le_sub_le_add_l. unfold ϕ.
+      rewrite card_edges_add_edge // plus_nat_eq_plus_int.
+      transitivity (2 * potential_cst * (potential (G \+> (v, w)) L - potential G L + 1)). math_lia.
+      rewrite delta_potential_add_edge //.
+      forwards~: Inv_levels L v. lets: potential_cst_nonneg.
+      transitivity (2 * potential_cst * (graph_potential_max (G \+> (v, w)) - graph_potential_max G)). math_nia.
+      piggybank: * done. }
+    { hsimpl~. piggybank: *rhs. } }
+
+
+    assert (Inv (G \+> (v, w)) L (I_add_edge L I v w)).
+    { apply~ Inv_add_edge.
+      { intro. forwards~: Inv_pseudotopo_reachable w v. math. }
+      { intro z. forwards~: Inv_edges_below z. } }
+    xapp~. hpull; => ->. hsimpl. piggybank: *rhs. apply~ ϕ_nonneg. }
+
+
+
 Lemma check_path_spec_raw :
   sigT (fun a =>
   sig (fun b =>
@@ -198,62 +340,6 @@ Hint Resolve check_path_cost_a_nonneg.
 Hint Extern 1 (RegisterSpec check_path) =>
   Provide check_path_spec.
 
-
-Require Import BigO.HeapTactics.
-
-Class GetFrame (h1 h2 h3 : hprop) :=
-  MkGetFrame: h1 = h2 \* h3.
-
-Class GetFrame' (h1 h2 h3 : hprop) :=
-  MkGetFrame': GetFrame h1 h2 h3.
-
-Instance GetFrame_of': forall h1 h2 h3,
-  GetFrame' h1 h2 h3 ->
-  GetFrame h1 h2 h3.
-Proof. eauto. Qed.
-
-Hint Mode GetFrame' ! - - : typeclass_instances.
-
-Instance GetFrame'_star_l: forall h1 h1' f h2 h1'h2,
-  GetFrame h1 h1' f ->
-  Star h1' h2 h1'h2 ->
-  GetFrame' (h1 \* h2) h1'h2 f.
-Proof.
-  introv -> <-. unfold GetFrame', GetFrame.
-  rewrite -!star_assoc. fequal.
-  now rewrite star_comm.
-Qed.
-
-Instance GetFrame'_star_r: forall h1 h2 h2' f h1h2',
-  GetFrame h2 h2' f ->
-  Star h1 h2' h1h2' ->
-  GetFrame' (h1 \* h2) h1h2' f.
-Proof.
-  introv -> <-. unfold GetFrame', GetFrame.
-  now rewrite -!star_assoc.
-Qed.
-
-Instance GetFrame_evar: forall h,
-  IsEvar h ->
-  GetFrame h \[] h.
-Proof. introv _. unfold GetFrame. now rewrite star_neutral_l. Qed.
-
-Lemma piggybank_split_for_later: forall h1 h1' p p1 p2 h2 h2' hf H p1h1' h2'H,
-  GetCreditsEvar h1 h1' p ->
-  GetFrame h2 h2' hf ->
-  Unify p (p1 + p2) ->
-  Unify hf (\$ ⟨p2⟩ \* H) ->
-  Star (\$ ⟨p1⟩) h1' p1h1' ->
-  Star h2' H h2'H ->
-  p1h1' ==> h2'H ->
-  h1 ==> h2.
-Proof.
-  introv -> -> -> -> <- <- HH. rewrite credits_split_eq credits_refine_eq.
-  rewrite credits_refine_eq in HH. hchange HH. hsimpl.
-Qed.
-
-Ltac piggybank_split_for_later :=
-  eapply piggybank_split_for_later; [ once (typeclasses eauto) .. |].
 
 Lemma add_edge_spec_raw :
   sig (fun ψ₁_cst =>

@@ -154,12 +154,12 @@ Parameter raw_add_edge_spec :
        POST (fun (_:unit) =>
          IsRawGraph g (G \+> (x, y)) L M (I_add_edge L I x y))).
 
-Parameter check_edge_spec :
+Parameter contains_edge_spec :
   spec1 [cost]
     (forall g G L M I (x y: node),
      x \in nodes G ->
      y \in nodes G ->
-     app check_edge [g x y]
+     app contains_edge [g x y]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun b => IsRawGraph g G L M I \* \[ b = isTrue (has_edge G x y) ])).
 
@@ -171,10 +171,10 @@ Parameter raw_add_node_spec :
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun (_:unit) => IsRawGraph g (G \++ x) L M I)).
 
-Parameter check_node_spec :
+Parameter contains_node_spec :
   spec1 [cost]
     (forall g G L M I x,
-     app check_node [g x]
+     app contains_node [g x]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun b => IsRawGraph g G L M I \* \[ b = isTrue (x \in nodes G) ])).
 
@@ -195,7 +195,7 @@ Hint Extern 1 (RegisterSpec set_incoming_singleton) =>
 Hint Extern 1 (RegisterSpec outgoing) => Provide (provide_specO outgoing_spec).
 Hint Extern 1 (RegisterSpec raw_add_edge) =>
   Provide (provide_specO raw_add_edge_spec).
-Hint Extern 1 (RegisterSpec check_edge) => Provide (provide_specO check_edge_spec).
+Hint Extern 1 (RegisterSpec contains_edge) => Provide (provide_specO contains_edge_spec).
 Hint Extern 1 (RegisterSpec raw_add_node) =>
   Provide (provide_specO raw_add_node_spec).
-Hint Extern 1 (RegisterSpec check_node) => Provide (provide_specO check_node_spec).
+Hint Extern 1 (RegisterSpec contains_node) => Provide (provide_specO contains_node_spec).
