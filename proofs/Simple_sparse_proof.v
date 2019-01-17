@@ -567,7 +567,7 @@ Proof.
     { apply dominated_ultimately_eq. exists 1. intros. rewrite -Rpower_mult_distr.
       lra. forwards~: IZR_le. lra. reflexivity. }
     admit. (* TODO *) }
-Qed.
+Admitted.
 
 Lemma dominated_potential_max :
   dominated
