@@ -16,6 +16,7 @@ Require Import ssreflect.
 Require Import PolTac.PolTac.
 Require Import elia.
 Require Import BigO.CFMLBigO.
+Require Import BigO.HeapTactics.
 
 Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
 Require Import GraphModel RawGraph Graph Paths.
@@ -197,9 +198,6 @@ Hint Resolve check_path_cost_a_nonneg.
 
 Hint Extern 1 (RegisterSpec check_path) =>
   Provide check_path_spec.
-
-
-Require Import BigO.HeapTactics.
 
 Class GetFrame (h1 h2 h3 : hprop) :=
   MkGetFrame: h1 = h2 \* h3.
@@ -563,11 +561,29 @@ Proof.
     transitivity (fun x : Z_filterType => Int_part (Rpower (3/2 * IZR x) (2/3))).
     { apply dominated_ultimately_eq. rewrite ZP. exists 1.
       intros n Hn. case_if; [| trivial]. false. forwards: IZR_le Hn. lra. }
-    etransitivity.
-    { apply dominated_ultimately_eq. exists 1. intros. rewrite -Rpower_mult_distr.
-      lra. forwards~: IZR_le. lra. reflexivity. }
-    admit. (* TODO *) }
-Admitted.
+    transitivity (fun x : Z_filterType => 2 * (Int_part (Rpower (IZR x) (2/3)) + 1)).
+    { apply dominated_ultimately_le. exists 1=>n Hn. rewrite !Z.abs_eq.
+      { apply Int_part_nonneg, Rpower_nonneg. }
+      { assert (0 <= Int_part (Rpower (IZR n) (2 / 3))); [|math].
+        apply Int_part_nonneg, Rpower_nonneg. }
+      { apply le_IZR. eapply Rle_trans; [apply Int_part_upper|].
+        rewrite mult_IZR plus_IZR -[Rpower (_ * _) _]Rmult_1_l
+               -[X in (X * Rpower _ _)%R](Rinv_r 2) // (Rmult_assoc 2).
+        apply Rmult_le_compat_l; [lra|].
+        rewrite -[(/2 * _)%R]Rplus_0_r -(Rplus_opp_l 1) -Rplus_assoc.
+        eapply Rplus_le_compat_r, Rlt_le, Rle_lt_trans, Int_part_lower.
+        apply Rplus_le_compat_r.
+        rewrite -Rpower_mult_distr; [lra|forwards~: IZR_le; lra|].
+        rewrite -Rmult_assoc -[X in (_ <= X)%R]Rmult_1_l.
+        apply Rmult_le_compat_r; [apply Rpower_nonneg|].
+        eapply (Rmult_le_reg_l 2); [lra|].
+        rewrite -Rmult_assoc Rinv_r // Rmult_1_l Rmult_1_r.
+        apply (Rle_trans _ (Rpower (3/2) 1)); [|rewrite Rpower_1; lra].
+        apply Rle_Rpower; lra. } }
+    { apply dominated_mul_cst_l_1, dominated_sum_distr, dominated_cst_limit; [dominated|].
+      unshelve eapply (limit_comp (limit_comp limit_IZR (limit_Rpower_l _))
+                                  limit_Int_part); lra. } }
+Qed.
 
 Lemma dominated_potential_max :
   dominated
