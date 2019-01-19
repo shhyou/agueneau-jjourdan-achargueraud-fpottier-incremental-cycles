@@ -19,20 +19,20 @@
 
 (******************************************************************************)
 
-(* Interruptible fold_left *)
-let rec ifold f l acc =
+type 'a interruptible_fold_step =
+  | Break of 'a
+  | Continue of 'a
+
+(* Interruptible fold_left.
+   Returns a boolean indicating whether it stopped because it has been
+   interrupted *)
+let rec interruptible_fold f l acc =
   match l with
-  | [] -> (acc, true)
+  | [] -> (acc, false)
   | x :: xs ->
-    let ret = f x acc in
-    if snd ret then ifold f xs (fst ret)
-    else ret
-
-let continue_with (x: 'a): 'a * bool =
-  (x, true)
-
-let break_with (x: 'a): 'a * bool =
-  (x, false)
+    match f x acc with
+    | Continue acc -> interruptible_fold f xs acc
+    | Break acc -> (acc, true)
 
 (******************************************************************************)
 (* The implementation of the algorithm only depends on an abstract graph
@@ -111,25 +111,25 @@ let rec visit_backward
   match stack with
   | [] -> VisitBackwardCompleted
   | node :: stack' ->
-    let (stack'', fuel'), continue = ifold (fun y (stack, fuel) ->
+    let (stack'', fuel'), interrupted = interruptible_fold (fun y (stack, fuel) ->
       if fuel = 0 then
         (* There is no fuel left *)
-        break_with (stack, -1)
+        Break (stack, -1)
       else begin
         if node_eq y target then
           (* A path to [target] has been found *)
-          break_with (stack, fuel)
+          Break (stack, fuel)
         else if mark_eq (get_mark g y) mark then
           (* This node has already been visited, skip it *)
-          continue_with (stack, fuel - 1)
+          Continue (stack, fuel - 1)
         else begin
           set_mark g y mark;
-          continue_with (y :: stack, fuel - 1)
+          Continue (y :: stack, fuel - 1)
         end
       end
     ) (incoming g node) (stack', fuel)
     in
-    if not continue then
+    if interrupted then
       if fuel' = -1 then VisitBackwardInterrupted else VisitBackwardCyclic
     else
       visit_backward g target mark fuel' stack''
@@ -195,25 +195,25 @@ let rec visit_forward
   match stack with
   | [] -> ForwardCompleted
   | x :: stack' ->
-    let stack'', continue = ifold (fun y stack ->
+    let stack'', interrupted = interruptible_fold (fun y stack ->
       if mark_eq visited_backward (get_mark g y) then
         (* We found a path to a marked node *)
-        break_with stack
+        Break stack
       else begin
         let y_level = get_level g y in
         if y_level < new_level then begin
           set_level g y new_level;
           set_incoming_singleton g y x;
-          continue_with (y :: stack)
+          Continue (y :: stack)
         end else if y_level = new_level then begin
           add_incoming g y x;
-          continue_with stack
+          Continue stack
         end else (* y_level > new_level *)
-          continue_with stack
+          Continue stack
       end
     ) (outgoing g x) stack'
     in
-    if not continue then ForwardCyclic
+    if interrupted then ForwardCyclic
     else visit_forward g new_level visited_backward stack''
 
 (* The whole forward traversal phase (Step 3 of the algorithm). Explores the

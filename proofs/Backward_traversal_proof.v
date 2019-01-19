@@ -226,38 +226,38 @@ Proof.
   rewrites~ (>> Inv_incoming) in Hincoming.
   xfun as ifoldf. hide Sifoldf.
 
-  pose cred_inv fuel (continue : bool) :=
-    (Z.max 0 fuel * step_cost + if continue then stop_cost else 0).
+  pose cred_inv fuel (interrupted: bool) :=
+    (Z.max 0 fuel * step_cost + if interrupted then 0 else stop_cost).
 
-  assert (Hcred_step: forall fuel, fuel > 0 ->
-    cred_inv fuel true = cred_inv (fuel - 1) true + step_cost).
+  assert (Hcred_step: forall fuel interrupted, fuel > 0 ->
+    cred_inv fuel interrupted = cred_inv (fuel - 1) interrupted + step_cost).
   { intros. unfold cred_inv. rewrite !Z.max_r //. by pols. }
 
   assert (Hcred_stop: forall fuel, fuel > 0 ->
-    cred_inv fuel true = cred_inv fuel false + stop_cost).
+    cred_inv fuel false = cred_inv fuel true + stop_cost).
   { intros. unfold cred_inv. rewrite !Z.max_r //. }
 
-  assert (Hcred_nonneg: forall fuel continue,
-    0 <= cred_inv fuel continue).
+  assert (Hcred_nonneg: forall fuel interrupted,
+    0 <= cred_inv fuel interrupted).
   { intros. unfold cred_inv.
     defer?: (0 <= step_cost) in _g. defer?: (0 <= stop_cost) in _g.
     case_if; math_nia. }
 
   (* Loop invariant for ifold *)
-  pose invfuel := (fun (continue: bool) fuel =>
-    if continue then 0 <= fuel
-    else (mem target ys /\ 0 <= fuel) \/ fuel = -1
+  pose invfuel := (fun (interrupted: bool) fuel =>
+    if interrupted then (mem target ys /\ 0 <= fuel) \/ fuel = -1
+    else 0 <= fuel
   ).
 
-  xlet as [[stack'' fuel'] continue].
-  xapp_spec (spec ifold_remaining_spec) (* FIXME *)
-    (fun (ys': list node) '(stack'', fuel') (continue: bool) =>
+  xlet as [[stack'' fuel'] interrupted].
+  xapp_spec (spec interruptible_fold_remaining_spec) (* FIXME *)
+    (fun (ys': list node) '(stack'', fuel') (interrupted: bool) =>
       Hexists M' visited_edge' ys'', IsRawGraph g G L M' I \*
-      \$ cred_inv fuel' continue \*
+      \$ cred_inv fuel' interrupted \*
       \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
-         (if continue then ys'' = ys' else True) /\
+         (if interrupted then True else ys'' = ys') /\
          fuel' <= fuel /\
-         invfuel continue fuel' /\
+         invfuel interrupted fuel' /\
          fuel' + length stack'' <= fuel + length stack' /\
          finite visited_edge' /\
          (If fuel' = -1 then
@@ -271,7 +271,6 @@ Proof.
   { intros y ys' [stack'' fuel'] Hys.
     xpull. intros M' visited_edge' ys''.
     intros (Hinvb' & -> & ? & Hfuel' & Hmeasure & Hf & Hvis & Hx).
-    unfold ccai_normal.
 
     weaken. xapp. xpay. xmatch. xrets~. xif_guard.
     { subst fuel'. xbreak~. subst invfuel. splits~. case_if~. case_if~. }
@@ -300,9 +299,7 @@ Proof.
     { case_if.
       { subst fuel'.
         unfold cred_inv.
-        rewrite !(Z.max_l 0) //. ring_simplify.
-        rewrite ?Z.mul_0_l ?Z.add_0_r ?Z.add_0_l.
-        rewrite Z.max_l. by apply cost_nonneg. defer in _g. }
+        rewrite !(Z.max_l 0) //. ring_simplify. defer in _g. }
       { repeat case_max; pols.
         - rewrite Hcred_step // -Hcred_nonneg. pols. defer in _g.
         - rewrite (Hcred_step fuel') //. pols. defer in _g.
@@ -318,19 +315,19 @@ Proof.
   xmatch. xif. xrets. xif.
   { (* VisitBackwardInterrupted *)
     xrets. apply Hcred_nonneg.
-    case_if~;[]. case_if~;[]. splits~; try now apply Hinvb'.
+    case_if~;[]. splits~; try now apply Hinvb'.
     rewrite <-Hvis. rewrites~ <-(>> edges_rev_card visited_edge').
     rewrite <-to_nat_le_nat_le, !to_nat_nat by math.
     applys~ card_le_of_incl. applys~ invb_visited_edge_at_level.
   }
   { (* VisitBackwardCyclic *)
     xrets. apply Hcred_nonneg.
-    case_if~;[]. case_if~;[].
+    case_if~;[].
     splits; try solve [apply Hinvb']. applys~ invb_target_notmarked.
     branches Hfuel'; [| false; math ]; unpack.
     applys~ rtclosure_r x. applys~ Hinvb'. }
 
-  case_if~; []. subst ys'.
+  case_if~; [now false~|]. subst ys'.
   (* Tail-recursive call *)
   (* weaken. FIXME *) xapp~. now rew_list~.
   { piggybank: *. rewrite <-Z.le_sub_le_add_l.
@@ -342,7 +339,7 @@ Proof.
     piggybank: * done. }
 
   intros res. hpull; intros M'' (? & ? & ? & ?). hsimpl.
-  splits~. destruct~ res. by case_if~.
+  splits~. now destruct~ res.
 
   simpl.
   assert (Hfs: 0 <= fuel + length stack) by rew_list~.

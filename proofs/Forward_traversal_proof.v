@@ -606,14 +606,6 @@ Definition pot_inv G L new_level leftover_credits :=
      <= potential G L + card (edges G) + leftover_credits
   /\ 0 <= leftover_credits.
 
-Ltac xbreakcontinue_nosimpl :=
-  let b := fresh in
-  let H := fresh in
-  xapp; intros [? b]; xpull; intros [-> H];
-  first [ rewrite <-isTrue_eq_false_eq, isTrue_istrue in H
-        | rewrite istrue_eq_eq_true in H ];
-  subst b.
-
 Definition visit_forward_spec :
   sigT (fun (potential_cst : Z) =>
   (0 <= potential_cst) *
@@ -691,48 +683,49 @@ Proof.
   assert (L0 x < new_level).
   { forwards~: invf_stack __. rew_listx~ in *. }
 
-  pose (cred_inv := fun (ys stack: list node) L continue =>
+  pose (cred_inv := fun (ys stack: list node) L interrupted =>
     (potential_cst + (* kept for paying the recursive call afterwards *)
      2 * potential_cst * length ys +
      potential_cst * stack_potential G stack +
      2 * potential_cst * potential G L +
      2 * potential_cst * card (edges G) +
-     if continue then stop_cost else 0)).
+     if interrupted then 0 else stop_cost)).
 
-  assert (Hcredys: forall y ys stack L,
-    cred_inv (y :: ys) stack L true =
-    2 * potential_cst + cred_inv ys stack L true).
+  assert (Hcredys: forall y ys stack L interrupted,
+    cred_inv (y :: ys) stack L interrupted =
+    2 * potential_cst + cred_inv ys stack L interrupted).
   { intros. rewrite /cred_inv length_cons. by pols. }
 
-  assert (Hcredbump: forall y ys stack L',
+  assert (Hcredbump: forall y ys stack L' interrupted,
     L' y < new_level ->
-    cred_inv ys (y :: stack) (fupdate L' y new_level) true =
-    potential_cst + cred_inv ys stack L' true
+    cred_inv ys (y :: stack) (fupdate L' y new_level) interrupted =
+    potential_cst + cred_inv ys stack L' interrupted
     - 2 * potential_cst * deltap G L' y (L' y + 1) new_level).
   { intros. rewrite /cred_inv stack_potential_cons. pols.
     rewrite potential_bump_levels_sub; math_lia. }
 
   assert (Hcredstop: forall ys stack L,
-    cred_inv ys stack L true = cred_inv ys stack L false + stop_cost).
+    cred_inv ys stack L false = cred_inv ys stack L true + stop_cost).
   { intros. rewrite /cred_inv. by pols. }
 
   (* Loop invariant for fold *)
-  xlet as [stack'' continue].
+  xlet as [stack'' interrupted].
 
   (* erewrite credits_split_eq. (* FIXME *) *)
   (* xapp_spec~ (spec ifold_remaining_spec) (* FIXME *) *)
-  xapply (>> (spec ifold_remaining_spec)
-    (fun (ys': list node) (stack'': list node) (continue: bool) =>
+  xapply (>> (spec interruptible_fold_remaining_spec)
+    (fun (ys': list node) (stack'': list node) (interrupted: bool) =>
       Hexists L' I' visited visited_edge ys'', Hexists leftover,
       IsRawGraph g G L' M I' \*
-      \$ cred_inv ys'' stack'' L' continue \*
+      \$ cred_inv ys'' stack'' L' interrupted \*
       \$ (2 * potential_cst * leftover) \*
       \[ invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'')
-         /\ (if continue then ys'' = ys' else True)
+         /\ (if interrupted then True else ys'' = ys')
          /\ x \in visited
-         /\ (if continue then True else
+         /\ (if interrupted then
                exists t, M t = m /\
-               reachable (edge_to_upd G L0 new_level) source t)
+               reachable (edge_to_upd G L0 new_level) source t
+             else True)
          /\ (card (nodes_below G L' new_level) + length stack'' <=
              card (nodes_below G L new_level) + length stack')
          /\ pot_inv G L' new_level leftover
@@ -742,19 +735,17 @@ Proof.
   { intros y ys' stack'' Hys'. xpull.
     intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&Hpot&Hleft).
     unfold ccai_normal.
-    (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' true). xapp. xpay.
+    (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' false). xapp. xpay.
     xapps~. xapps~. xif.
     { (* we found a cycle; stop the traversal *)
-      xbreakcontinue_nosimpl.
-      hsimpl leftover. piggybank: *rhs. splits~;[|].
+      apply xret_lemma. hsimpl leftover. piggybank: *rhs. splits~;[|].
       { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv. unfolds~. }
       { split~. } }
 
     assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
     xapps~. xif_guard as CC.
     { (* L' y < new_level *)
-      xapps~. xapps~.
-      xbreakcontinue_nosimpl.
+      xapps~. xapps~. apply xret_lemma.
       set delta := deltap G L' y (L' y + 1) new_level.
       assert (0 <= delta) by apply~ deltap_nonneg.
       hsimpl (leftover + delta); hsimpl_hint_remove tt.
@@ -772,8 +763,7 @@ Proof.
 
     xrets~. xif_guard as CC2.
     { (* L' y = new_level *)
-      xapps~.
-      xbreakcontinue_nosimpl.
+      xapps~. apply xret_lemma.
       hsimpl leftover; hsimpl_hint_remove tt. hsimpl.
       piggybank: *rhs.
       (*xcontinue~. *)
@@ -782,7 +772,7 @@ Proof.
     }
     { (* L' y > new_level *)
       asserts~: (L' y > new_level).
-      xbreakcontinue_nosimpl.
+      apply xret_lemma.
       hsimpl leftover; hsimpl_hint_remove tt. hsimpl.
       piggybank: *rhs.
       (*xcontinue~. *)split. now apply~ invf_skip_higher_level.
@@ -799,7 +789,8 @@ Proof.
 
   (* ifold pourrait couter 0, ou plutôt le stop pourrait couter 0 *)
   (* est-ce que le set est vraiment nécessaire, ou est-ce que l'identité opaque suffit pour éviter d'être instancié par rewrite *)
-  { hsimpl leftover_credits. piggybank+ (cost ifold_remaining_spec _). piggybank: *. rewrite <-Z.le_sub_le_add_l.
+  { hsimpl leftover_credits. piggybank+ (cost interruptible_fold_remaining_spec _). piggybank: *.
+    rewrite <-Z.le_sub_le_add_l.
     rewrite /cred_inv stack_potential_cons. pols.
     rewrite length_eq. erewrite -> (@length_to_set_noduplicates _ ys) by eassumption.
     pols. piggybank: * done. (*}*)
@@ -812,7 +803,6 @@ Proof.
   xpull. intros ys' L' I' visited' visited_edge' ys'' leftover (Hinv'&?&?&?&?&Hpot&Hleft) Hcontinue.
   xmatch;[]. xif.
   { (* ForwardCyclic *)
-    case_if~;[].
     rewrite (star_assoc (\$ _) (\$ _)) -credits_split_eq.
     xrets~.
     { rewrite le_zarith. unfold cred_inv.
@@ -827,7 +817,7 @@ Proof.
       right. forwards~: Traversal.Inv_visited_reachable.
       applys~ covariant_rtclosure. rel_crush. (* TODO: lemma *)} }
 
-  case_if~;[]. subst ys'' ys'.
+  subst ys'' ys'.
   (* Tail-recursive call. *)
   xapp~ Hinv'. (* FIXME?: super slow *)
   now rew_list~.
