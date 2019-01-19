@@ -50,14 +50,14 @@ Theorem add_edge_spec : forall g G v w,
   let n := card (nodes G) in
   v \in nodes G ->
   w \in nodes G ->
-  app Simple_sparse_ml.add_edge [g v w]
+  app Simple_sparse_ml.add_edge_or_detect_cycle [g v w]
     PRE (IsGraph g G \* \$ (ψ (m+1) n - ψ m n))
     POST (fun (res: Simple_sparse_ml.add_edge_result_) =>
       match res with
-      | Simple_sparse_ml.Ok =>
+      | Simple_sparse_ml.EdgeAdded =>
         IsGraph g (G \+> (v, w))
-      | Simple_sparse_ml.Cycle =>
-        IsDegradedGraph g G \*
+      | Simple_sparse_ml.EdgeCreatesCycle =>
+        Hexists M' L' I', IsRawGraph g G M' L' I' \*
         \[ rtclosure (has_edge G) w v ]
       end).
 Proof. apply Simple_sparse_proof.add_edge_spec. Qed.
