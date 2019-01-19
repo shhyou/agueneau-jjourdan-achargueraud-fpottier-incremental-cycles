@@ -24,8 +24,14 @@ type 'a interruptible_fold_step =
   | Continue of 'a
 
 (* Interruptible fold_left.
-   Returns a boolean indicating whether it stopped because it has been
-   interrupted *)
+
+   At each step, the client function decides whether it wants to continue (by
+   using [Continue new_accumulator]) or stop (by using [Break return_value]).
+
+   Ultimately, [interruptible_fold] returns either the last accumulator or the
+   value returned by [Break], along with a boolean indicating whether it was
+   interrupted prematurely.
+*)
 let rec interruptible_fold f l acc =
   match l with
   | [] -> (acc, false)
