@@ -216,7 +216,7 @@ Proof.
   introv. sets_eq measure: (fuel + length stack). gen M visited_edge fuel stack.
   induction_wf IH: (downto (-1)) measure. hide IH.
   introv -> Hfuel HInv Hinvb.
-  xcf. weaken. xpay. xmatch_no_intros.
+  xcf. weaken. xpay. xvals. xmatch_no_intros.
   { (* VisitBackwardCompleted *)
     intros ->. xrets. splits~; try apply Hinvb. applys~ invb_complete. }
 

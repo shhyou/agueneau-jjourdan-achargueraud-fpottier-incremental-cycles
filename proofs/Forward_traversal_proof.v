@@ -657,7 +657,7 @@ Proof.
   introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
   gen L M I visited visited_edge stack leftover_credits. induction_wf IH: (downto 0) measure; hide IH.
   introv -> HInv Hpotinv.
-  xcf. weaken costf. xpay. xmatch_no_intros.
+  xcf. weaken costf. xpay. xvals. xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~.
     rewrite -stack_potential_nonneg //.

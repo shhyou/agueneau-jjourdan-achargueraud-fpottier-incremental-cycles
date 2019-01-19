@@ -110,8 +110,8 @@ let rec visit_backward
   (* fuel >= 0 *)
   match stack with
   | [] -> VisitBackwardCompleted
-  | node :: stack' ->
-    let (stack'', fuel'), interrupted = interruptible_fold (fun y (stack, fuel) ->
+  | node :: stack ->
+    let (stack, fuel), interrupted = interruptible_fold (fun y (stack, fuel) ->
       if fuel = 0 then
         (* There is no fuel left *)
         Break (stack, -1)
@@ -127,12 +127,12 @@ let rec visit_backward
           Continue (y :: stack, fuel - 1)
         end
       end
-    ) (incoming g node) (stack', fuel)
+    ) (incoming g node) (stack, fuel)
     in
     if interrupted then
-      if fuel' = -1 then VisitBackwardInterrupted else VisitBackwardCyclic
+      if fuel = -1 then VisitBackwardInterrupted else VisitBackwardCyclic
     else
-      visit_backward g target mark fuel' stack''
+      visit_backward g target mark fuel stack
 
 type backward_traversal_result =
   | BackwardForward of int * mark
@@ -194,8 +194,8 @@ let rec visit_forward
   =
   match stack with
   | [] -> ForwardCompleted
-  | x :: stack' ->
-    let stack'', interrupted = interruptible_fold (fun y stack ->
+  | x :: stack ->
+    let stack, interrupted = interruptible_fold (fun y stack ->
       if mark_eq visited_backward (get_mark g y) then
         (* We found a path to a marked node *)
         Break stack
@@ -211,10 +211,10 @@ let rec visit_forward
         end else (* y_level > new_level *)
           Continue stack
       end
-    ) (outgoing g x) stack'
+    ) (outgoing g x) stack
     in
     if interrupted then ForwardCyclic
-    else visit_forward g new_level visited_backward stack''
+    else visit_forward g new_level visited_backward stack
 
 (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
    graph forwards starting from [w], updating the levels and incoming edges
