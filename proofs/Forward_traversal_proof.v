@@ -27,13 +27,13 @@ Open Scope graph_scope.
 
 Section Forward_traversal.
 
-Context `{GM: GraphModel node}.
+Context `{GM: GraphModel vertex}.
 
-Implicit Types x y z : node.
-Implicit Types G : graph node.
-Implicit Types L : node -> int. (* levels *)
-Implicit Types M : node -> mark. (* marks *)
-Implicit Types I : node -> set node. (* incoming nodes *)
+Implicit Types x y z : vertex.
+Implicit Types G : graph vertex.
+Implicit Types L : vertex -> int. (* levels *)
+Implicit Types M : vertex -> mark. (* marks *)
+Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
 Local Ltac auto_tilde ::= eauto with graph maths.
 Local Ltac done ::= solve [autos~].
@@ -46,7 +46,7 @@ Definition edge_to_upd G L0 new_level :=
 Hint Unfold edge_to_upd : rel_crush.
 Hint Extern 1 (edge_to_upd _ _ _ _ _) => now (unfold edge_to_upd; splits~).
 
-Definition incoming_partial G L (visited_edge: set (node * node)) I y :=
+Definition incoming_partial G L (visited_edge: set (vertex * vertex)) I y :=
      I y \c incoming_level G L y
   /\ (forall x, incoming_level G L y x -> ~ x \in I y -> ~ (x, y) \in visited_edge).
 
@@ -54,9 +54,9 @@ Definition incoming_partial G L (visited_edge: set (node * node)) I y :=
 (* (incoming_level G L y \n dom visited_edge) \c I y \c incoming_level G L y *)
 
 Record invf
-       G L0 L M I0 I (new_level: int) (source: node) (target: set node)
-       (visited: set node) (visited_edge: set (node * node))
-       (stack: list node) (processing: list (node * node))
+       G L0 L M I0 I (new_level: int) (source: vertex) (target: set vertex)
+       (visited: set vertex) (visited_edge: set (vertex * vertex))
+       (stack: list vertex) (processing: list (vertex * vertex))
   :=
 {
   invf_trav:
@@ -113,22 +113,22 @@ Hint Resolve invf_trav.
 
 (******************************************************************************)
 (* Auxiliary definitions for the termination argument: the function terminates
-   because it consumes the stack, or decreases the number of nodes below the new
-   level (and there is a finite number of nodes). *)
+   because it consumes the stack, or decreases the number of vertices below the new
+   level (and there is a finite number of vertices). *)
 
-Definition nodes_below G L (l: int): set node :=
-  \set{ x \in nodes G | L x < l }.
+Definition vertices_below G L (l: int): set vertex :=
+  \set{ x \in vertices G | L x < l }.
 
-Lemma finite_nodes_below : forall G L l, finite (nodes_below G L l).
+Lemma finite_vertices_below : forall G L l, finite (vertices_below G L l).
 Proof.
   eauto using finite_incl, comprehension_incl, finite_graph.
 Qed.
 
-Lemma nodes_below_fupdate : forall G L x l,
+Lemma vertices_below_fupdate : forall G L x l,
   L x < l ->
-  nodes_below G (fupdate L x l) l = nodes_below G L l \-- x.
+  vertices_below G (fupdate L x l) l = vertices_below G L l \-- x.
 Proof.
-  intros. unfold nodes_below. rew_set. intro z.
+  intros. unfold vertices_below. rew_set. intro z.
   splits; intros HH; rew_set in *.
   - rewrite fupdate_eq in HH. case_if~. false. math.
   - unpack; fupdate_case.
@@ -196,7 +196,7 @@ Proof. intros. reflexivity. Qed.
 
 Lemma incoming_level_incl : forall G L L' x,
   (forall z, L z = L x -> L' z = L' x) ->
-  (incoming_level G L x : set node) \c incoming_level G L' x.
+  (incoming_level G L x : set vertex) \c incoming_level G L' x.
 Proof.
   introv HH.
   rewrite incoming_level_as_set. rew_set. intros x' Hx'. rew_set in Hx'.
@@ -577,7 +577,7 @@ Qed.
 
 (******************************************************************************)
 
-Definition marked M m : set node :=
+Definition marked M m : set vertex :=
   \set{ x | M x = m }.
 
 Definition stack_potential G stack :=
@@ -611,8 +611,8 @@ Definition visit_forward_spec :
   (0 <= potential_cst) *
   spec1 [cost] (
     forall g G L0 L M I0 I,
-    forall (new_level: int) (source: node)
-           (m: mark) (stack: list node) (visited: set node) (visited_edge: set (node * node)),
+    forall (new_level: int) (source: vertex)
+           (m: mark) (stack: list vertex) (visited: set vertex) (visited_edge: set (vertex * vertex)),
     forall leftover_credits,
     invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
     pot_inv G L new_level leftover_credits ->
@@ -644,7 +644,7 @@ Definition visit_forward_spec :
              I' = incoming_level G L' /\
              (forall x,    (reachable (has_edge G) source x /\ L' x = new_level)
                         \/ enough_edges_below G L' x) /\
-             (forall x, x \notin nodes G -> L' x = L0 x) /\
+             (forall x, x \notin vertices G -> L' x = L0 x) /\
              (forall t, reachable (edge_to_upd G L0 new_level) source t ->
                         M t <> m)
            end ])))%type.
@@ -654,7 +654,7 @@ Proof.
   defer Ha: (0 <= potential_cst). split; [ apply Ha |].
   begin defer assuming costf in gcost.
   xspecO (fun (_:unit) => costf). defer Hcost: (0 <= costf).
-  introv. sets_eq measure: (card (nodes_below G L new_level) + length stack).
+  introv. sets_eq measure: (card (vertices_below G L new_level) + length stack).
   gen L M I visited visited_edge stack leftover_credits. induction_wf IH: (downto 0) measure; hide IH.
   introv -> HInv Hpotinv.
   xcf. weaken costf. xpay. xvals. xmatch_no_intros.
@@ -683,7 +683,7 @@ Proof.
   assert (L0 x < new_level).
   { forwards~: invf_stack __. rew_listx~ in *. }
 
-  pose (cred_inv := fun (ys stack: list node) L interrupted =>
+  pose (cred_inv := fun (ys stack: list vertex) L interrupted =>
     (potential_cst + (* kept for paying the recursive call afterwards *)
      2 * potential_cst * length ys +
      potential_cst * stack_potential G stack +
@@ -714,7 +714,7 @@ Proof.
   (* erewrite credits_split_eq. (* FIXME *) *)
   (* xapp_spec~ (spec ifold_remaining_spec) (* FIXME *) *)
   xapply (>> (spec interruptible_fold_remaining_spec)
-    (fun (ys': list node) (stack'': list node) (interrupted: bool) =>
+    (fun (ys': list vertex) (stack'': list vertex) (interrupted: bool) =>
       Hexists L' I' visited visited_edge ys'', Hexists leftover,
       IsRawGraph g G L' M I' \*
       \$ cred_inv ys'' stack'' L' interrupted \*
@@ -726,8 +726,8 @@ Proof.
                exists t, M t = m /\
                reachable (edge_to_upd G L0 new_level) source t
              else True)
-         /\ (card (nodes_below G L' new_level) + length stack'' <=
-             card (nodes_below G L new_level) + length stack')
+         /\ (card (vertices_below G L' new_level) + length stack'' <=
+             card (vertices_below G L new_level) + length stack')
          /\ pot_inv G L' new_level leftover
     ])).
 
@@ -754,9 +754,9 @@ Proof.
       (* xcontinue~. *) (* FIXME *)
       split. now apply~ invf_bump_lower_level.
       rew_set. rew_listx. (*splits~;[|].*) splits~.
-      { rewrite~ nodes_below_fupdate. rewrite~ card_diff_single'.
-        { apply finite_nodes_below. }
-        { unfold nodes_below. rew_set. splits~. } }
+      { rewrite~ vertices_below_fupdate. rewrite~ card_diff_single'.
+        { apply finite_vertices_below. }
+        { unfold vertices_below. rew_set. splits~. } }
       { split; [| math]. rewrite~ potential_bump_levels_sub.
         apply Zplus_le_reg_r with (p := card (out_edges G y)). ring_simplify.
         rewrite~ edges_unvisited_fupdate. } }
@@ -885,7 +885,7 @@ Qed.
 (******************************************************************************)
 
 Lemma invf_init : forall G L M I w new_w_level m,
-  w \in nodes G ->
+  w \in vertices G ->
   M w <> m ->
   L w < new_w_level ->
   Inv G L I ->
@@ -931,8 +931,8 @@ Qed.
 
 Definition forward_traversal_spec :
   spec1 [cost] (
-    forall g G L M I (w: node) (new_w_level: int) (visited_backward: mark),
-    w \in nodes G ->
+    forall g G L M I (w: vertex) (new_w_level: int) (visited_backward: mark),
+    w \in vertices G ->
     L w < new_w_level ->
     M w <> visited_backward ->
     app forward_traversal [g w new_w_level visited_backward]

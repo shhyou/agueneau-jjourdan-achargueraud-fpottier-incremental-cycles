@@ -26,26 +26,26 @@ Open Scope graph_scope.
 
 Section Backward_traversal.
 
-Context `{GM: GraphModel node}.
+Context `{GM: GraphModel vertex}.
 
-Implicit Types x y z : node.
-Implicit Types G : graph node.
-Implicit Types L : node -> int. (* levels *)
-Implicit Types M : node -> mark. (* marks *)
-Implicit Types I : node -> set node. (* incoming nodes *)
+Implicit Types x y z : vertex.
+Implicit Types G : graph vertex.
+Implicit Types L : vertex -> int. (* levels *)
+Implicit Types M : vertex -> mark. (* marks *)
+Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
 Local Ltac auto_tilde ::= eauto with graph maths.
 Local Ltac done ::= solve [autos~].
 
 (******************************************************************************)
 
-Definition visited M m : set node :=
+Definition visited M m : set vertex :=
   \set{ x | M x = m }.
 
 Record invb
-       G L M (m: mark) (source target: node)
-       (visited_edge: set (node * node))
-       (stack: list node) (processing: list (node * node))
+       G L M (m: mark) (source target: vertex)
+       (visited_edge: set (vertex * vertex))
+       (stack: list vertex) (processing: list (vertex * vertex))
   :=
 {
   invb_trav:
@@ -117,8 +117,8 @@ Proof.
 Qed.
 
 Lemma invb_init : forall G L M m source target,
-  source \in nodes G ->
-  target \in nodes G ->
+  source \in vertices G ->
+  target \in vertices G ->
   source <> target ->
   (forall x, M x = m <-> x = source) ->
   invb G L M m source target \{} (source :: nil) nil.
@@ -139,13 +139,13 @@ Qed.
 
 (******************************************************************************)
 
-Definition swap : node*node -> node*node :=
+Definition swap : vertex*vertex -> vertex*vertex :=
   fun '(x, y) => (y, x).
 
 Lemma swap_inj : LibOperation.injective swap.
 Proof. intros [u v] [u' v'] ?. simpl in *. congruence. Qed.
 
-Definition edges_rev (S: set (node * node)) :=
+Definition edges_rev (S: set (vertex * vertex)) :=
   image swap S.
 
 Lemma edges_rev_card : forall S,
@@ -183,7 +183,7 @@ Lemma visit_backward_spec_raw :
   0 <= a /\
   0 <= b /\
   (forall g G L M I,
-   forall (source target: node) (m: mark) (fuel: int) visited_edge (stack: list node),
+   forall (source target: vertex) (m: mark) (fuel: int) visited_edge (stack: list vertex),
    let cost := (fun '(x, y) => a * x + b * y + c) in
      0 <= fuel ->
      Inv G L I ->
@@ -251,7 +251,7 @@ Proof.
 
   xlet as [[stack'' fuel'] interrupted].
   xapp_spec (spec interruptible_fold_remaining_spec) (* FIXME *)
-    (fun (ys': list node) '(stack'', fuel') (interrupted: bool) =>
+    (fun (ys': list vertex) '(stack'', fuel') (interrupted: bool) =>
       Hexists M' visited_edge' ys'', IsRawGraph g G L M' I \*
       \$ cred_inv fuel' interrupted \*
       \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
@@ -375,12 +375,12 @@ Lemma backward_traversal_spec_raw :
   sigT (fun a =>
   sig (fun b =>
   0 <= a /\
-  (forall fuel g G L M I (v w: node),
+  (forall fuel g G L M I (v w: vertex),
    let cost := (fun n => a * n + b) in
    0 <= fuel ->
    v <> w ->
-   v \in nodes G ->
-   w \in nodes G ->
+   v \in vertices G ->
+   w \in vertices G ->
    L w <= L v ->
    Inv G L I ->
    app backward_traversal [fuel g v w]

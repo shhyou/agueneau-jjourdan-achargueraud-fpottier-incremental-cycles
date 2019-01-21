@@ -11,34 +11,34 @@ Notation reachable := rtclosure.
 
 Section Paths.
 
-Context `{GM: GraphModel node}.
+Context `{GM: GraphModel vertex}.
 
-Implicit Types x y z : node.
-Implicit Types G : graph node.
-Implicit Types L : node -> int. (* levels *)
-Implicit Types M : node -> mark. (* marks *)
-Implicit Types I : node -> set node. (* incoming nodes *)
+Implicit Types x y z : vertex.
+Implicit Types G : graph vertex.
+Implicit Types L : vertex -> int. (* levels *)
+Implicit Types M : vertex -> mark. (* marks *)
+Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
 Ltac auto_tilde ::= eauto with graph maths.
 
 (******************************************************************************)
 
-Definition incoming_level G L : binary node :=
+Definition incoming_level G L : binary vertex :=
   fun x y => has_edge G y x /\ L y = L x.
 
 Hint Unfold incoming_level : rel_crush.
 
-Definition outgoing_level G L : binary node :=
+Definition outgoing_level G L : binary vertex :=
   fun x y => has_edge G x y /\ L y = L x.
 
 Hint Unfold outgoing_level : rel_crush.
 
 (******************************************************************************)
 
-Definition src_marked M (m: mark) : binary node :=
+Definition src_marked M (m: mark) : binary vertex :=
   fun x y => M x = m.
 
-Definition marked M (m: mark) : binary node :=
+Definition marked M (m: mark) : binary vertex :=
   fun x y => M x = m /\ M y = m.
 
 Hint Unfold src_marked marked : rel_crush.
@@ -209,7 +209,7 @@ Qed.
 
 (******************************************************************************)
 
-Definition edges_at_level G L (l: int): set (node * node) :=
+Definition edges_at_level G L (l: int): set (vertex * vertex) :=
   set_st (fun '(x, y) => has_edge G x y /\ L x = l /\ L y = l).
 
 Lemma edges_at_level_finite : forall G L l,
@@ -225,10 +225,10 @@ Hint Resolve edges_at_level_finite.
 
 (******************************************************************************)
 
-Definition coacc_edges G (z: node): set (node * node) :=
+Definition coacc_edges G (z: vertex): set (vertex * vertex) :=
   set_st (fun '(x, y) => has_edge G x y /\ reachable (has_edge G) y z).
 
-Definition coacc_edges_at_level G L (l: int) (z: node): set (node * node) :=
+Definition coacc_edges_at_level G L (l: int) (z: vertex): set (vertex * vertex) :=
   edges_at_level G L l \n coacc_edges G z.
 
 Lemma coacc_edges_at_level_finite : forall G L l z,

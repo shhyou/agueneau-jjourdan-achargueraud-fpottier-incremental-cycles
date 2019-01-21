@@ -13,7 +13,7 @@ Require Import Forward_traversal_proof.
 
 Section Graph.
 
-Context `{GM: GraphModel node}.
+Context `{GM: GraphModel vertex}.
 
 Definition IsGraph g G : hprop :=
   Hexists L M I,

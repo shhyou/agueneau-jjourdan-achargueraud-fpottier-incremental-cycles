@@ -16,19 +16,19 @@ Ltac auto_tilde ::= eauto with graph maths.
 
 Section Traversal.
 
-Context {node} `{GM: GraphModel node}.
+Context {vertex} `{GM: GraphModel vertex}.
 
 Record Inv
-       (G: graph node) (edge: node -> node -> Prop)
-       (source: node) (target: set node)
-       (visited: set node) (visited_edges: set (node * node))
-       (stack: list node) (processing: list (node * node))
+       (G: graph vertex) (edge: vertex -> vertex -> Prop)
+       (source: vertex) (target: set vertex)
+       (visited: set vertex) (visited_edges: set (vertex * vertex))
+       (stack: list vertex) (processing: list (vertex * vertex))
   :=
 {
   Inv_source: source \in visited;
   Inv_target: target \# visited;
 
-  Inv_visited: visited \c nodes G;
+  Inv_visited: visited \c vertices G;
 
   Inv_visited_edges_edge: forall x y,
     (x, y) \in visited_edges -> edge x y;
@@ -57,23 +57,23 @@ Record Inv
          (mem (x, y) processing);
 
   Inv_edge: forall x y,
-    edge x y -> x \in nodes G /\ y \in nodes G;
+    edge x y -> x \in vertices G /\ y \in vertices G;
 }.
 
 (******************************************************************************)
 
-Lemma Inv_visited_is_node :
-  forall (G: graph node) edge source target visited visited_edges stack processing x,
+Lemma Inv_visited_is_vertex :
+  forall (G: graph vertex) edge source target visited visited_edges stack processing x,
   Inv G edge source target visited visited_edges stack processing ->
   x \in visited ->
-  x \in nodes G.
+  x \in vertices G.
 Proof.
   introv HI Hx.
   forwards~ HH: Inv_visited HI. rew_set in HH. applys~ HH.
 Qed.
 
 Lemma Inv_in_stack_visited :
-  forall (G: graph node) edge source target visited visited_edges stack processing x,
+  forall (G: graph vertex) edge source target visited visited_edges stack processing x,
   Inv G edge source target visited visited_edges stack processing ->
   mem x stack ->
   x \in visited.
@@ -85,7 +85,7 @@ Qed.
 Hint Resolve Inv_in_stack_visited.
 
 Lemma Inv_in_processing_source_visited :
-  forall (G: graph node) edge source target visited visited_edges stack processing x y,
+  forall (G: graph vertex) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   x \in visited.
@@ -97,7 +97,7 @@ Qed.
 Hint Resolve Inv_in_processing_source_visited.
 
 Lemma Inv_in_processing_is_edge :
-  forall (G: graph node) edge source target visited visited_edges stack processing x y,
+  forall (G: graph vertex) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   edge x y.
@@ -107,7 +107,7 @@ Proof.
 Qed.
 
 Lemma Inv_visited_in_processing_notin_stack :
-  forall (G: graph node) edge source target visited visited_edges stack processing x y,
+  forall (G: graph vertex) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   x \in visited ->
   mem (x, y) processing ->
@@ -120,7 +120,7 @@ Qed.
 Hint Resolve Inv_visited_in_processing_notin_stack.
 
 Lemma Inv_visited_in_processing_notin_visited_edges :
-  forall (G: graph node) edge source target visited visited_edges stack processing x y,
+  forall (G: graph vertex) edge source target visited visited_edges stack processing x y,
   Inv G edge source target visited visited_edges stack processing ->
   mem (x, y) processing ->
   (x, y) \notin visited_edges.
@@ -132,7 +132,7 @@ Qed.
 Hint Resolve Inv_visited_in_processing_notin_visited_edges.
 
 Lemma Inv_stack_pop :
-  forall (G: graph node) edge source target visited visited_edges stack x ys,
+  forall (G: graph vertex) edge source target visited visited_edges stack x ys,
   to_set ys = edge x -> (* XX *)
   noduplicates ys ->
   Inv G edge source target visited visited_edges (x :: stack) nil ->
@@ -156,7 +156,7 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_stop_low :
-  forall (G: graph node) (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall (G: graph vertex) (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   (y \notin visited -> forall y',
       edge y y' ->
@@ -206,7 +206,7 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_stop_visited :
-  forall G (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall G (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   y \in visited ->
   Inv G edge source target visited visited_edges stack ((x, y) :: ys) ->
   Inv G edge source target
@@ -223,7 +223,7 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_stop_noedge :
-  forall G (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall G (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   (forall y', ~ edge y y') ->
   Inv G edge source target visited visited_edges stack ((x, y) :: ys) ->
@@ -238,7 +238,7 @@ Qed.
 
 (* XX: copy paste from above *)
 Lemma Inv_visit_edge_continue :
-  forall G (edge: node -> node -> Prop) source target visited visited_edges stack x y ys,
+  forall G (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   y \notin visited ->
   Inv G edge source target visited visited_edges stack ((x, y) :: ys) ->
@@ -294,10 +294,10 @@ Proof.
 Qed.
 
 Lemma Inv_init :
-  forall G (edge: node -> node -> Prop) source target,
+  forall G (edge: vertex -> vertex -> Prop) source target,
   source \notin target ->
-  source \in nodes G ->
-  (forall x y, edge x y -> x \in nodes G /\ y \in nodes G) ->
+  source \in vertices G ->
+  (forall x y, edge x y -> x \in vertices G /\ y \in vertices G) ->
   Inv G edge source target \{source} \{} (source :: nil) nil.
 Proof.
   introv HT.
@@ -312,7 +312,7 @@ Proof.
 Qed.
 
 Lemma Inv_complete :
-  forall G (edge: node -> node -> Prop) source target visited visited_edge,
+  forall G (edge: vertex -> vertex -> Prop) source target visited visited_edge,
   Inv G edge source target visited visited_edge nil nil ->
   forall x, reachable edge source x -> x \in visited.
 Proof.
@@ -327,7 +327,7 @@ Qed.
 
 End Traversal.
 
-Hint Resolve Inv_visited_is_node.
+Hint Resolve Inv_visited_is_vertex.
 Hint Resolve Inv_source.
 Hint Resolve Inv_in_stack_visited.
 Hint Resolve Inv_in_processing_source_visited.

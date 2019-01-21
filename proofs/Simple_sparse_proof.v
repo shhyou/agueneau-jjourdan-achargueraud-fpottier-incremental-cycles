@@ -32,13 +32,13 @@ Open Scope graph_scope.
 
 Section Simple_sparse.
 
-Context `{GM: GraphModel node}.
+Context `{GM: GraphModel vertex}.
 
-Implicit Types x y z : node.
-Implicit Types G : graph node.
-Implicit Types L : node -> int. (* levels *)
-Implicit Types M : node -> mark. (* marks *)
-Implicit Types I : node -> set node. (* incoming nodes *)
+Implicit Types x y z : vertex.
+Implicit Types G : graph vertex.
+Implicit Types L : vertex -> int. (* levels *)
+Implicit Types M : vertex -> mark. (* marks *)
+Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
 Local Ltac auto_tilde ::= eauto with graph maths.
 Local Ltac done ::= solve [autos~].
@@ -70,8 +70,8 @@ Proof.
 Qed.
 
 Lemma enough_edges_below1: forall G L new_level x y z,
-  x \in nodes G ->
-  y \in nodes G ->
+  x \in vertices G ->
+  y \in vertices G ->
   (forall u,
       reachable (has_edge G) x u /\ L u = new_level \/ enough_edges_below G L u) ->
   ~ reachable (has_edge G) x y ->
@@ -86,8 +86,8 @@ Proof.
 Qed.
 
 Lemma enough_edges_below2: forall G L L' new_level x y z,
-  x \in nodes G ->
-  y \in nodes G ->
+  x \in vertices G ->
+  y \in vertices G ->
   L y <= card (coacc_edges_at_level G L (L y) y) ->
   (forall u, L' u = L u \/ reachable (has_edge G) x u) ->
   (reachable (has_edge G) x z /\ L' z = new_level \/ enough_edges_below G L' z) ->
@@ -111,20 +111,20 @@ Definition Δψ₁ G v w :=
   graph_potential_max (G \+> (v, w)) - graph_potential_max G.
 
 Lemma Δψ₁_nonneg : forall G v w,
-  v \in nodes G ->
-  w \in nodes G ->
+  v \in vertices G ->
+  w \in vertices G ->
   0 <= Δψ₁ G v w.
 Proof.
   intros. rewrite /Δψ₁.
-  apply Zle_minus_le_0. rewrite /graph_potential_max nodes_add_edge.
+  apply Zle_minus_le_0. rewrite /graph_potential_max vertices_add_edge.
   apply potential_max_mono_l. splits~.
   tests: (has_edge G v w). now rewrite add_edge_redundant //.
   now rewrite card_edges_add_edge //.
 Qed.
 
 Lemma Δψ₁_to_ϕ L : forall G v w,
-  v \in nodes G ->
-  w \in nodes G ->
+  v \in vertices G ->
+  w \in vertices G ->
   ~ has_edge G v w ->
   2 * potential_cst * Δψ₁ G v w = ϕ (G \+> (v, w)) L - ϕ G L + 2 * potential_cst * (L v - 1).
 Proof.
@@ -135,16 +135,16 @@ Proof.
 Qed.
 
 Lemma Δψ₁_Lv : forall G L I v w,
-  v \in nodes G ->
-  w \in nodes G ->
+  v \in vertices G ->
+  w \in vertices G ->
   ~ has_edge G v w ->
   Inv G L I ->
   L v <= Δψ₁ G v w.
 Proof.
   intros. lets: potential_cst_nonneg. rewrite /Δψ₁.
-  transitivity (level_upper_bound (card (edges G)) (card (nodes G))).
+  transitivity (level_upper_bound (card (edges G)) (card (vertices G))).
   { applys~ Inv_level_upper_bound. }
-  { rewrite /graph_potential_max card_edges_add_edge // nodes_add_edge.
+  { rewrite /graph_potential_max card_edges_add_edge // vertices_add_edge.
     rewrite plus_nat_eq_plus_int //=. apply~ delta_potential_max_add_edge. }
 Qed.
 
@@ -164,8 +164,8 @@ Lemma add_edge_spec_raw :
   sig (fun ψ₁_cst =>
   0 <= ψ₁_cst /\
   forall g G v w,
-  v \in nodes G ->
-  w \in nodes G ->
+  v \in vertices G ->
+  w \in vertices G ->
   app add_edge_or_detect_cycle [g v w]
     PRE (IsGraph g G \* \$ (ψ₁_cst * Δψ₁ G v w + ψ₁_cst))
     POST (fun (res: add_edge_result_) =>
@@ -202,7 +202,7 @@ Proof.
     hsimpl_credits. hsimpl~. rewrite le_zarith. pols.
     (* note that we throw away some credits: we ask for the variation of the
        maximum potential, but we need the variation of the potential: it may
-       be less if the node v is at a higher level.
+       be less if the vertex v is at a higher level.
        However we do not need to be that precise, and it would add a dependency
        on L, so we just throw away the extra credits. *)
     lets: potential_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
@@ -286,9 +286,9 @@ Definition Δψ₂ G v :=
 Lemma Δψ₂_nonneg : forall G v, 0 <= Δψ₂ G v.
 Proof.
   intros. rewrite /Δψ₂. apply Zle_minus_le_0.
-  rewrite /graph_potential_max edges_add_node.
-  apply potential_max_mono_r. math. rewrite nodes_add_node.
-  tests~: (v \in nodes G).
+  rewrite /graph_potential_max edges_add_vertex.
+  apply potential_max_mono_r. math. rewrite vertices_add_vertex.
+  tests~: (v \in vertices G).
   { apply Z.eq_le_incl. do 2 fequal. rew_set. intros. rew_set.
     split~. intros [?|?]; subst; auto. }
   { rewrite card_disjoint_union_single //. apply finite_graph. }
@@ -298,15 +298,15 @@ Lemma Δψ₂_ϕ L : forall G v,
   2 * potential_cst * Δψ₂ G v = ϕ (G \++ v) L - ϕ G L.
 Proof.
   intros. rewrite /Δψ₂ /ϕ. polf. fequal.
-  rewrite edges_add_node. pols. rewrite delta_potential_add_node //.
+  rewrite edges_add_vertex. pols. rewrite delta_potential_add_vertex //.
 Qed.
 
-Lemma add_node_spec_raw :
+Lemma add_vertex_spec_raw :
   sig (fun ψ₂_cst =>
   0 <= ψ₂_cst /\
   forall g G v,
-  v \notin nodes G ->
-  app add_node [g v]
+  v \notin vertices G ->
+  app add_vertex [g v]
     PRE (IsGraph g G \* \$ (ψ₂_cst * Δψ₂ G v + ψ₂_cst))
     POST (fun (_:unit) => IsGraph g (G \++ v))).
 Proof.
@@ -316,7 +316,7 @@ Proof.
   xpay. xapps~. xif. { stop_refine. false. }
   xapp_no_simpl~. { piggybank_split_for_later. hsimpl. piggybank: *rhs. }
   { intros _. xchange IsGraph_close.
-    { applys~ Inv_add_node. }
+    { applys~ Inv_add_vertex. }
     { piggybank: *. apply Z.le_sub_le_add_l. rewrite -Δψ₂_ϕ. piggybank: *done. }
     { hsimpl. } }
 
@@ -326,9 +326,9 @@ Proof.
   end defer. elia.
 Qed.
 
-Definition ψ₂_cst : Z := proj1_sig add_node_spec_raw.
-Definition ψ₂_cst_nonneg : 0 <= ψ₂_cst := proj1 (proj2_sig add_node_spec_raw).
-Definition add_node_raw_spec := proj2 (proj2_sig add_node_spec_raw).
+Definition ψ₂_cst : Z := proj1_sig add_vertex_spec_raw.
+Definition ψ₂_cst_nonneg : 0 <= ψ₂_cst := proj1 (proj2_sig add_vertex_spec_raw).
+Definition add_vertex_raw_spec := proj2 (proj2_sig add_vertex_spec_raw).
 Hint Resolve ψ₂_cst_nonneg.
 
 Definition ψ_cst :=
@@ -338,12 +338,12 @@ Definition ψ (m n : Z) :=
   ψ_cst * (potential_max m n + m + n).
 
 Theorem add_edge_spec : forall g G v w,
-  v \in nodes G ->
-  w \in nodes G ->
+  v \in vertices G ->
+  w \in vertices G ->
   app add_edge_or_detect_cycle [g v w]
     PRE (IsGraph g G \*
-         \$ (ψ (card (edges G) + 1) (card (nodes G)) -
-             ψ (card (edges G)) (card (nodes G))))
+         \$ (ψ (card (edges G) + 1) (card (vertices G)) -
+             ψ (card (edges G)) (card (vertices G))))
     POST (fun (res: add_edge_result_) =>
       match res with
       | EdgeAdded => IsGraph g (G \+> (v, w))
@@ -356,7 +356,7 @@ Proof.
   rewrite le_zarith -/ψ₁_cst.
   assert (Hψ: ψ₁_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
   rewrite /Δψ₁ /ψ /graph_potential_max. polf. pols.
-  apply Zle_minus_le_0. rewrite nodes_add_edge.
+  apply Zle_minus_le_0. rewrite vertices_add_edge.
   tests: ((v, w) \in edges G).
   { rewrite add_edge_redundant //.
     apply~ Zmult_le_compat. pols. apply Zle_minus_le_0.
@@ -367,18 +367,18 @@ Proof.
     apply Zle_minus_le_0. apply~ potential_max_mono_l. }
 Qed.
 
-Theorem add_node_spec : forall g G v,
-  v \notin nodes G ->
-  app add_node [g v]
+Theorem add_vertex_spec : forall g G v,
+  v \notin vertices G ->
+  app add_vertex [g v]
     PRE (IsGraph g G \*
-         \$ (ψ (card (edges G)) (card (nodes G) + 1) -
-             ψ (card (edges G)) (card (nodes G))))
+         \$ (ψ (card (edges G)) (card (vertices G) + 1) -
+             ψ (card (edges G)) (card (vertices G))))
     POST (fun (_:unit) => IsGraph g (G \++ v)).
 Proof.
-  intros. xapply~ add_node_raw_spec.
+  intros. xapply~ add_vertex_raw_spec.
   hsimpl_credits. rewrite -/ψ₂_cst le_zarith.
   assert (Hψ: ψ₂_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
-  rewrite /Δψ₂ /ψ /graph_potential_max edges_add_node card_nodes_add_node //.
+  rewrite /Δψ₂ /ψ /graph_potential_max edges_add_vertex card_vertices_add_vertex //.
   polf. pols. apply Zle_minus_le_0.
   rewrite plus_nat_eq_plus_int (_: nat_to_Z 1%nat = 1) //.
   apply~ Zmult_le_compat. apply~ Z.add_nonneg_nonneg.

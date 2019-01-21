@@ -9,12 +9,13 @@
 *)
 
 (* TODO
-   - Generalize the structure for the accumulator of nodes to explore, for graph
-   traversal functions. Currently this is a list (used as a stack), which makes
-   the traversal a DFS, but it could be any bag-like structure (e.g. a Queue for
-   a BFS). Being able to try different bag-like structures will be useful to
-   make experiments. In particular JHJ wonders if using a Queue would be a good
-   idea as graphs are likely to contain "hubs" (nodes with a lot of successors).
+   - Generalize the structure for the accumulator of vertices to explore, for
+   graph traversal functions. Currently this is a list (used as a stack), which
+   makes the traversal a DFS, but it could be any bag-like structure (e.g. a
+   Queue for a BFS). Being able to try different bag-like structures will be
+   useful to make experiments. In particular JHJ wonders if using a Queue would
+   be a good idea as graphs are likely to contain "hubs" (vertices with a lot of
+   successors).
 *)
 
 (******************************************************************************)
@@ -48,7 +49,7 @@ let rec interruptible_fold f l acc =
    for what will be functor arguments. *)
 
 type graph
-type node
+type vertex
 type mark
 
 let get_fresh_mark (g: graph): mark =
@@ -56,38 +57,38 @@ let get_fresh_mark (g: graph): mark =
 let mark_eq (m1: mark) (m2: mark): bool =
   assert false
 
-let node_eq (n1: node) (n2: node): bool =
+let vertex_eq (n1: vertex) (n2: vertex): bool =
   assert false
-let get_mark (g: graph) (n: node): mark =
+let get_mark (g: graph) (n: vertex): mark =
   assert false
-let set_mark (g: graph) (n: node) (m: mark): unit =
+let set_mark (g: graph) (n: vertex) (m: mark): unit =
   assert false
-let get_level (g: graph) (n: node): int =
+let get_level (g: graph) (n: vertex): int =
   assert false
-let set_level (g: graph) (n: node) (l: int): unit =
+let set_level (g: graph) (n: vertex) (l: int): unit =
    assert false
 
-let incoming (g: graph) (n: node): node list =
+let incoming (g: graph) (n: vertex): vertex list =
   assert false
-let clear_incoming (g: graph) (n: node): unit =
-  assert false
-
-let add_incoming (g: graph) (n1: node) (n2: node): unit =
-  assert false
-let set_incoming_singleton (g: graph) (n1: node) (n2: node): unit =
+let clear_incoming (g: graph) (n: vertex): unit =
   assert false
 
-let outgoing (g: graph) (n: node): node list =
+let add_incoming (g: graph) (n1: vertex) (n2: vertex): unit =
+  assert false
+let set_incoming_singleton (g: graph) (n1: vertex) (n2: vertex): unit =
   assert false
 
-let raw_add_edge (g: graph) (n1: node) (n2: node): unit =
-  assert false
-let contains_edge (g: graph) (n1: node) (n2: node): bool =
+let outgoing (g: graph) (n: vertex): vertex list =
   assert false
 
-let raw_add_node (g: graph) (n: node): unit =
+let raw_add_edge (g: graph) (n1: vertex) (n2: vertex): unit =
   assert false
-let contains_node (g: graph) (n: node): bool =
+let contains_edge (g: graph) (n1: vertex) (n2: vertex): bool =
+  assert false
+
+let raw_add_vertex (g: graph) (n: vertex): unit =
+  assert false
+let contains_vertex (g: graph) (n: vertex): bool =
   assert false
 
 (******************************************************************************)
@@ -100,7 +101,7 @@ type visit_backward_result =
   | VisitBackwardCyclic
 
 (* Traverse the graph backwards from entries in [stack], looking for [target],
-   and marking explored nodes with [mark].
+   and marking explored vertices with [mark].
 
    If a path to [target] is found, return [VisitBackwardCyclic].
 
@@ -109,31 +110,31 @@ type visit_backward_result =
    Otherwise, report that the search was complete with [VisitBackwardCompleted].
 *)
 let rec visit_backward
-    (g: graph) (target: node) (mark: mark)
-    (fuel: int) (stack: node list):
+    (g: graph) (target: vertex) (mark: mark)
+    (fuel: int) (stack: vertex list):
   visit_backward_result
   =
   (* fuel >= 0 *)
   match stack with
   | [] -> VisitBackwardCompleted
-  | node :: stack ->
+  | vertex :: stack ->
     let (stack, fuel), interrupted = interruptible_fold (fun y (stack, fuel) ->
       if fuel = 0 then
         (* There is no fuel left *)
         Break (stack, -1)
       else begin
-        if node_eq y target then
+        if vertex_eq y target then
           (* A path to [target] has been found *)
           Break (stack, fuel)
         else if mark_eq (get_mark g y) mark then
-          (* This node has already been visited, skip it *)
+          (* This vertex has already been visited, skip it *)
           Continue (stack, fuel - 1)
         else begin
           set_mark g y mark;
           Continue (y :: stack, fuel - 1)
         end
       end
-    ) (incoming g node) (stack, fuel)
+    ) (incoming g vertex) (stack, fuel)
     in
     if interrupted then
       if fuel = -1 then VisitBackwardInterrupted else VisitBackwardCyclic
@@ -154,14 +155,14 @@ type backward_traversal_result =
    If [w] is not found and the algorithm should continue with the forward
    traversal phase, return [BackwardForward (new_w_level, visited)], where
    [new_w_level] is the level at which [w] needs to be put, and [visited]
-   is the mark of nodes that have been visited during the traversal.
+   is the mark of vertices that have been visited during the traversal.
 
    If [w] is not found and the algorithm should directly skip to the last step,
    return [BackwardAcyclic].
 *)
 let backward_traversal
     (fuel: int)
-    (g: graph) (v: node) (w: node):
+    (g: graph) (v: vertex) (w: vertex):
   backward_traversal_result
   =
   let mark = get_fresh_mark g in
@@ -185,17 +186,17 @@ type forward_traversal_result =
   | ForwardCompleted
 
 (* Traverse the graph forwards. [stack] contains the current working set of
-   nodes; these are at level [new_level] but their neighbors have not been yet
-   all visited.
+   vertices; these are at level [new_level] but their neighbors have not been
+   yet all visited.
 
-   Only follow edges that point to nodes with a smaller level, but update the
-   incoming edges sets for all nodes encountered.
+   Only follow edges that point to vertices with a smaller level, but update the
+   incoming edges sets for all vertices encountered.
 
-   If a node that has been visited during the backward traversal phase is
+   If a vertex that has been visited during the backward traversal phase is
    encountered, return [ForwardCyclic]. Otherwise, return [ForwardCompleted]. *)
 let rec visit_forward
     (g: graph) (new_level: int) (visited_backward: mark)
-    (stack: node list):
+    (stack: vertex list):
   forward_traversal_result
   =
   match stack with
@@ -203,7 +204,7 @@ let rec visit_forward
   | x :: stack ->
     let stack, interrupted = interruptible_fold (fun y stack ->
       if mark_eq visited_backward (get_mark g y) then
-        (* We found a path to a marked node *)
+        (* We found a path to a marked vertex *)
         Break stack
       else begin
         let y_level = get_level g y in
@@ -229,7 +230,7 @@ let rec visit_forward
    This function is a simple wrapper over [visit_forward].
 *)
 let forward_traversal
-    (g: graph) (w: node) (new_w_level: int) (visited_backward: mark):
+    (g: graph) (w: vertex) (new_w_level: int) (visited_backward: mark):
   forward_traversal_result
   =
   clear_incoming g w;
@@ -245,9 +246,9 @@ type add_edge_result =
 
    This efficiently checks if there is a path from [w] to [v].
    If there is none, then it adds the edge [(v, w)] to the graph. *)
-let add_edge_or_detect_cycle (g: graph) (v: node) (w: node) =
+let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
   let succeed () = (raw_add_edge g v w; EdgeAdded) in
-  if node_eq v w then
+  if vertex_eq v w then
     EdgeCreatesCycle
   else if contains_edge g v w then
     (* The edge is already present in the graph *)
@@ -265,9 +266,9 @@ let add_edge_or_detect_cycle (g: graph) (v: node) (w: node) =
       | ForwardCyclic -> EdgeCreatesCycle
       | ForwardCompleted -> succeed ()
 
-let add_node (g: graph) (v: node) =
-  if contains_node g v then
+let add_vertex (g: graph) (v: vertex) =
+  if contains_vertex g v then
     (* TODO: or fail instead? *)
     ()
   else
-    raw_add_node g v
+    raw_add_vertex g v

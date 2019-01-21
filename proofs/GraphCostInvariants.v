@@ -26,13 +26,13 @@ Local Ltac auto_tilde ::= eauto with maths graph.
 
 Section GraphCostInvariants.
 
-Context `{GM: GraphModel node}.
+Context `{GM: GraphModel vertex}.
 
-Implicit Types x y z : node.
-Implicit Types G : graph node.
-Implicit Types L : node -> int. (* levels *)
-Implicit Types M : node -> mark. (* marks *)
-Implicit Types I : node -> set node. (* incoming nodes *)
+Implicit Types x y z : vertex.
+Implicit Types G : graph vertex.
+Implicit Types L : vertex -> int. (* levels *)
+Implicit Types M : vertex -> mark. (* marks *)
+Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
 (******************************************************************************)
 (* Upper bound on the number of levels *)
@@ -132,11 +132,11 @@ Proof.
   unfold Rsqr in Hle. lra.
 Qed.
 
-Lemma Inv_card_nodes_lower_bound_rec : forall G L I k,
+Lemma Inv_card_vertices_lower_bound_rec : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
   (2/3 * (IZR k-1) * sqrt (IZR k-1) <=
-     IZR (card (set_st (fun x => x \in nodes G /\ L x < k)%Z)))%R.
+     IZR (card (set_st (fun x => x \in vertices G /\ L x < k)%Z)))%R.
 Proof.
   introv INV. induction_wf IH: (downto 1) k. introv [x <-].
   forwards~ [HLx%Z.lt_gt|HLx]%Zle_lt_or_eq : Inv_levels x; cycle 1.
@@ -149,19 +149,19 @@ Proof.
     rewrite (is_empty_prove (coacc_edges_at_level _ _ _ _)) // card_empty.
     math. }
   assert (HcardLx : (sqrt (IZR (L x) - 1) <=
-            IZR (card (set_st (fun y => y \in nodes G /\ L y = L x - 1)%Z)))%R).
+            IZR (card (set_st (fun y => y \in vertices G /\ L y = L x - 1)%Z)))%R).
   { apply Rsqr_incr_0_var; [|apply IZR_le; math].
     rewrite <-minus_IZR, Rsqr_sqrt; [|apply IZR_le; math].
     unfold Rsqr. rewrite <-mult_IZR. apply IZR_le.
     etransitivity; [now apply Hcard_edges|].
-    assert (LibSet.finite (set_st (fun y : node => y \in nodes G /\ L y = (L x - 1)%I))).
+    assert (LibSet.finite (set_st (fun y : vertex => y \in vertices G /\ L y = (L x - 1)%I))).
     { eapply finite_incl, (finite_graph G). apply incl_prove.
       intros u. rewrite in_set_st_eq. tauto. }
     rewrite <-Nat2Z.inj_mul, <-card_prod; [|now auto..].
     apply inj_le, card_le_of_incl. now auto using finite_prod.
     apply incl_prove. intros [u v]. unfold coacc_edges_at_level, edges_at_level.
     rewrite in_inter_eq in_prod_eq !in_set_st_eq. intros [(Huv & -> & ->) _].
-    repeat splits~. apply~ has_edge_in_nodes_l. apply~ has_edge_in_nodes_r. }
+    repeat splits~. apply~ has_edge_in_vertices_l. apply~ has_edge_in_vertices_r. }
   forwards Hcard' : Rplus_le_compat.
   { apply HcardLx. } { apply IH'. }
   rewrite <-plus_IZR, <-plus_nat_eq_plus_int, <-card_disjoint_union in Hcard'; cycle 1.
@@ -195,23 +195,23 @@ Proof.
   - lra.
 Qed.
 
-Lemma Inv_card_nodes_lower_bound : forall G L I k,
+Lemma Inv_card_vertices_lower_bound : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
-  (2/3 * (IZR k-1) * sqrt (IZR k-1) <= IZR (card (nodes G)))%R.
+  (2/3 * (IZR k-1) * sqrt (IZR k-1) <= IZR (card (vertices G)))%R.
 Proof.
-  introv INV Hk. eapply Rle_trans. eapply Inv_card_nodes_lower_bound_rec; now eauto.
+  introv INV Hk. eapply Rle_trans. eapply Inv_card_vertices_lower_bound_rec; now eauto.
   apply IZR_le, card_le_of_incl'; [now apply finite_graph|].
   apply incl_prove. intros u. rewrite in_set_st_eq. intuition.
 Qed.
 
-Lemma Inv_level_upper_bound_nodes : forall G L I k,
+Lemma Inv_level_upper_bound_vertices : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
-  k <= Int_part (power_two_third (3/2 * IZR (card (nodes G)))) + 1.
+  k <= Int_part (power_two_third (3/2 * IZR (card (vertices G)))) + 1.
 Proof.
   introv INV Hk.
-  assert (IZR k <= power_two_third (3 / 2 * IZR (card (nodes G))) + 1)%R
+  assert (IZR k <= power_two_third (3 / 2 * IZR (card (vertices G))) + 1)%R
     as Hbound; cycle 1.
   { eapply Zlt_succ_le, lt_IZR, Rle_lt_trans.
     - apply Hbound.
@@ -219,7 +219,7 @@ Proof.
       match goal with
       | |- context [Int_part ?X] => destruct (base_Int_part X) as [_ ?]; lra
       end. }
-  forwards Hbound : Inv_card_nodes_lower_bound G L I k; [now auto..|].
+  forwards Hbound : Inv_card_vertices_lower_bound G L I k; [now auto..|].
   assert (1 <= IZR k)%R as Hk1.
   { apply IZR_le. destruct Hk as [x <-]. eauto using Inv_levels. }
   unfold power_two_third. destruct Rle_dec as [?|?%Rnot_le_lt].
@@ -239,10 +239,10 @@ Qed.
 Lemma Inv_level_upper_bound : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
-  k <= level_upper_bound (card (edges G)) (card (nodes G)).
+  k <= level_upper_bound (card (edges G)) (card (vertices G)).
 Proof.
   introv ??. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
-  eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_nodes.
+  eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_vertices.
 Qed.
 
 (******************************************************************************)
@@ -256,7 +256,7 @@ Definition anti_potential G L : Z :=
   fold Zadd_monoid (fun '(u, v) => L u) (edges G).
 
 Definition graph_potential_max G : Z :=
-  potential_max (card (edges G)) (card (nodes G)).
+  potential_max (card (edges G)) (card (vertices G)).
 
 Definition potential G L : Z :=
   graph_potential_max G - anti_potential G L.
@@ -271,11 +271,11 @@ Proof.
   rewrite {1}fold_eq_fold_to_list {1}card_eq_length_to_list;
     [apply finite_graph_edges|].
   apply Zle_minus_le_0.
-  assert (Hlst : forall u v, LibList.mem (u, v) (to_list (edges G)) -> u \in nodes G).
+  assert (Hlst : forall u v, LibList.mem (u, v) (to_list (edges G)) -> u \in vertices G).
   { intros u v.
     forwards [_ He] : list_repr_to_list_of_finite (edges G);
       [now apply finite_graph_edges|].
-    now intros [? _]%He%edges_in_nodes. }
+    now intros [? _]%He%edges_in_vertices. }
   revert Hlst. induction (to_list (edges G)) as [|[u v] lst IH].
   - intros _. rewrite LibList.fold_nil LibList.length_nil. simpl. math.
   - intros Hlst. rewrite LibList.fold_cons LibList.length_cons. simpl.
@@ -287,15 +287,15 @@ Lemma potential_graph_empty L :
   potential graph_empty L = 0.
 Proof.
   rewrite /potential /anti_potential /graph_potential_max.
-  rewrite graph_empty_edges graph_empty_nodes !card_empty.
+  rewrite graph_empty_edges graph_empty_vertices !card_empty.
   rewrite /potential_max Z.mul_0_l Z.sub_0_l.
   rewrite LibSet.fold_empty. reflexivity.
 Qed.
 
 (******************************************************************************)
 (* Core lemmas for justifying that the potential is preserved by the forward
-   traversal. There are two cases: either we bump the level of a node and we
-   expect to get some credits back, or we can just bump the level of a node and
+   traversal. There are two cases: either we bump the level of a vertex and we
+   expect to get some credits back, or we can just bump the level of a vertex and
    not expect anything in return (hence weakening the potential).
 
    This corresponds to the two [potential_*_level] lemmas.
@@ -342,7 +342,7 @@ Qed.
 
 (******************************************************************************)
 (* Alternative formulation of the two lemmas above, with an explicit expression
-   [deltap] for the number of potential "lost" by weakening when bumping a node
+   [deltap] for the number of potential "lost" by weakening when bumping a vertex
    several levels at once, and using only the potential for bumping of one
    level.
 
@@ -356,7 +356,7 @@ Qed.
    as the right inequation to justify that we can eventually GC them (this
    appears in the specification and proof of visit_forward). *)
 
-(* The difference of potential when moving node [x] from level [l1] to [l2]. *)
+(* The difference of potential when moving vertex [x] from level [l1] to [l2]. *)
 Definition deltap G L x l1 l2 :=
   potential G (fupdate L x l1) - potential G (fupdate L x l2).
 
@@ -424,8 +424,8 @@ Qed.
 (* Variation of [potential] when adding an edge/vertex *)
 
 Lemma anti_potential_add_edge : forall G L v w,
-  v \in nodes G ->
-  w \in nodes G ->
+  v \in vertices G ->
+  w \in vertices G ->
   ~ has_edge G v w ->
   anti_potential (G \+> (v, w)) L = anti_potential G L + L v.
 Proof.
@@ -435,21 +435,21 @@ Proof.
   simpl. rewrite LibSet.fold_single. reflexivity.
 Qed.
 
-Lemma anti_potential_add_node : forall G L v,
+Lemma anti_potential_add_vertex : forall G L v,
   anti_potential (G \++ v) L = anti_potential G L.
-Proof.  intros. rewrite /anti_potential edges_add_node //. Qed.
+Proof.  intros. rewrite /anti_potential edges_add_vertex //. Qed.
 
 Lemma delta_potential_add_edge : forall G L v w,
-  v \in nodes G ->
-  w \in nodes G ->
+  v \in vertices G ->
+  w \in vertices G ->
   ~ has_edge G v w ->
   potential (G \+> (v, w)) L - potential G L =
   graph_potential_max (G \+> (v, w)) - graph_potential_max G - L v.
 Proof. intros. rewrite /potential anti_potential_add_edge //. math. Qed.
 
-Lemma delta_potential_add_node : forall G L v,
+Lemma delta_potential_add_vertex : forall G L v,
   potential (G \++ v) L - potential G L =
   graph_potential_max (G \++ v) - graph_potential_max G.
-Proof. intros. rewrite /potential anti_potential_add_node. math. Qed.
+Proof. intros. rewrite /potential anti_potential_add_vertex. math. Qed.
 
 End GraphCostInvariants.

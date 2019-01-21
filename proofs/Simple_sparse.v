@@ -11,10 +11,10 @@ From CFML Require Import CFLib.
 
 Section Simple_sparse.
 
-Context `{GM: GraphModel node}.
+Context `{GM: GraphModel vertex}.
 
 (* External "potential" cost function that describes the cost of cumulated edge
-   and node insertions. Its definition is not exposed. *)
+   and vertex insertions. Its definition is not exposed. *)
 Definition ψ (m n : Z) : Z :=
   Simple_sparse_proof.ψ m n.
 
@@ -28,28 +28,28 @@ Theorem dominated_ψ :
        + n).
 Proof. apply Simple_sparse_proof.dominated_ψ. Qed.
 
-(* Adding a node or an edge costs the variation of ψ *)
+(* Adding a vertex or an edge costs the variation of ψ *)
 
-(* Adding a node to a graph with m edges and n nodes has cost
+(* Adding a vertex to a graph with m edges and n vertices has cost
    [ψ m (n+1) - ψ m n]
 *)
-Theorem add_node_spec : forall g G v,
+Theorem add_vertex_spec : forall g G v,
   let m := card (edges G) in
-  let n := card (nodes G) in
-  v \notin nodes G ->
-  app Simple_sparse_ml.add_node [g v]
+  let n := card (vertices G) in
+  v \notin vertices G ->
+  app Simple_sparse_ml.add_vertex [g v]
     PRE (IsGraph g G \* \$ (ψ m (n+1) - ψ m n))
     POST (fun (_:unit) => IsGraph g (G \++ v)).
-Proof. apply Simple_sparse_proof.add_node_spec. Qed.
+Proof. apply Simple_sparse_proof.add_vertex_spec. Qed.
 
-(* Adding an edge to a graph with m edges and n nodes has (amortized) cost
+(* Adding an edge to a graph with m edges and n vertices has (amortized) cost
    [ψ (m+1) n - ψ m n]
 *)
 Theorem add_edge_spec : forall g G v w,
   let m := card (edges G) in
-  let n := card (nodes G) in
-  v \in nodes G ->
-  w \in nodes G ->
+  let n := card (vertices G) in
+  v \in vertices G ->
+  w \in vertices G ->
   app Simple_sparse_ml.add_edge_or_detect_cycle [g v w]
     PRE (IsGraph g G \* \$ (ψ (m+1) n - ψ m n))
     POST (fun (res: Simple_sparse_ml.add_edge_result_) =>
@@ -62,9 +62,9 @@ Theorem add_edge_spec : forall g G v w,
       end).
 Proof. apply Simple_sparse_proof.add_edge_spec. Qed.
 
-(* From the specifications for [add_node] and [add_edge], it immediately follows
-   that adding k edges and h nodes to a graph with initially m edges and n nodes
-   has amortized cost [ψ (m + k) (n + h) - ψ m n].
+(* From the specifications for [add_vertex] and [add_edge], it immediately
+   follows that adding k edges and h vertices to a graph with initially m edges
+   and n vertices has amortized cost [ψ (m + k) (n + h) - ψ m n].
 *)
 
 End Simple_sparse.

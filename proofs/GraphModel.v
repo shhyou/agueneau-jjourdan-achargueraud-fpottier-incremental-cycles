@@ -7,90 +7,90 @@ Ltac auto_tilde ::= intuition jauto.
 (********************************************************************)
 (* ** Representation of graphs with oriented, unlabeled edges *)
 
-Class GraphModel (node: Type) := MkGraphModel {
+Class GraphModel (vertex: Type) := MkGraphModel {
   graph : Type;
 
   graph_empty : graph;
-  graph_add_node : graph -> node -> graph;
-  graph_add_edge : graph -> node * node -> graph;
+  graph_add_vertex : graph -> vertex -> graph;
+  graph_add_edge : graph -> vertex * vertex -> graph;
 
-  nodes : graph -> set node;
-  edges : graph -> set (node * node);
+  vertices : graph -> set vertex;
+  edges : graph -> set (vertex * vertex);
 
-  graph_empty_nodes : nodes graph_empty = \{};
+  graph_empty_vertices : vertices graph_empty = \{};
   graph_empty_edges : edges graph_empty = \{};
 
-  edges_in_nodes g x y :
+  edges_in_vertices g x y :
     (x, y) \in (edges g) ->
-    x \in (nodes g) /\ y \in (nodes g);
+    x \in (vertices g) /\ y \in (vertices g);
 
   finite_graph g :
-    finite (nodes g);
+    finite (vertices g);
   finite_graph_edges g :
     finite (edges g);
 
-  nodes_add_node g x :
-    nodes (graph_add_node g x) = nodes g \u \{x};
-  edges_add_node g x :
-    edges (graph_add_node g x) = edges g;
+  vertices_add_vertex g x :
+    vertices (graph_add_vertex g x) = vertices g \u \{x};
+  edges_add_vertex g x :
+    edges (graph_add_vertex g x) = edges g;
 
-  nodes_add_edge g x y :
-    nodes (graph_add_edge g (x, y)) = nodes g;
+  vertices_add_edge g x y :
+    vertices (graph_add_edge g (x, y)) = vertices g;
   edges_add_edge g x y :
-    x \in nodes g ->
-    y \in nodes g ->
+    x \in vertices g ->
+    y \in vertices g ->
     edges (graph_add_edge g (x, y)) = edges g \u \{(x, y)};
 
   prove_graph_eq g1 g2 :
-    nodes g1 = nodes g2 ->
+    vertices g1 = vertices g2 ->
     edges g1 = edges g2 ->
     g1 = g2;
 }.
 
-Arguments graph node {GraphModel}.
+Arguments graph vertex {GraphModel}.
 
 Section Graph.
-Context {node} `{GraphModel node}.
+Context {vertex} `{GraphModel vertex}.
 
 (** Derived definition for working with graphs *)
 
-Definition out_edges (G : graph node) i :=
+Definition out_edges (G : graph vertex) i :=
   set_st (fun j => (i,j) \in edges G).
 
-Definition has_edge (G : graph node) x y :=
+Definition has_edge (G : graph vertex) x y :=
   (x,y) \in edges G.
 
 (********************************************************************)
 
-Definition acyclic (G : graph node) :=
+Definition acyclic (G : graph vertex) :=
   forall x, tclosure (has_edge G) x x -> False.
 
 (********************************************************************)
 (* ** Basic well-formedness facts on graphs *)
 
-Lemma out_edges_has_edge : forall (G : graph node) i j,
+Lemma out_edges_has_edge : forall (G : graph vertex) i j,
   j \in out_edges G i <-> has_edge G i j.
 Proof using.
   intros. unfold has_edge, out_edges. rewrite~ in_set_st_eq.
 Qed.
 
-Lemma has_edge_nodes : forall (G : graph node) x y,
-  has_edge G x y -> x \in nodes G /\ y \in nodes G.
+Lemma has_edge_vertices : forall (G : graph vertex) x y,
+  has_edge G x y -> x \in vertices G /\ y \in vertices G.
 Proof using.
-  =>> M. rewrite <- out_edges_has_edge in M. applys* edges_in_nodes.
+  =>> M. rewrite <- out_edges_has_edge in M. applys* edges_in_vertices.
 Qed.
 
-Lemma has_edge_in_nodes_l : forall (G : graph node) x y,
-  has_edge G x y -> x \in nodes G. (* trivial *)
-Proof using. intros. forwards*: has_edge_nodes. Qed.
+Lemma has_edge_in_vertices_l : forall (G : graph vertex) x y,
+  has_edge G x y -> x \in vertices G. (* trivial *)
+Proof using. intros. forwards*: has_edge_vertices. Qed.
 
-Lemma has_edge_in_nodes_r : forall (G : graph node) x y,
-  has_edge G x y -> y \in nodes G. (* trivial *)
-Proof using. intros. forwards*: has_edge_nodes. Qed.
+Lemma has_edge_in_vertices_r : forall (G : graph vertex) x y,
+  has_edge G x y -> y \in vertices G. (* trivial *)
+Proof using. intros. forwards*: has_edge_vertices. Qed.
 
-Lemma has_edge_add_edge : forall (G: graph node) x y x' y',
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma has_edge_add_edge : forall (G: graph vertex) x y x' y',
+  x \in vertices G ->
+  y \in vertices G ->
   has_edge (graph_add_edge G (x, y)) x' y' = (has_edge G x' y' \/ (x = x' /\ y = y')).
 Proof using.
   introv Hx Hy. unfold has_edge. rewrite~ edges_add_edge.
@@ -98,31 +98,31 @@ Proof using.
 Qed.
 
 (* Lemma prove_graph_eq : forall (G1 G2: graph), *)
-(*   nodes G1 = nodes G2 -> *)
+(*   vertices G1 = vertices G2 -> *)
 (*   edges G1 = edges G2 -> *)
 (*   G1 = G2. *)
 (* Proof. *)
 (*   introv HN HE. *)
-(*   destruct G1 as [nodes1 edges1 ein1 f1]; simpl in *. *)
-(*   destruct G2 as [nodes2 edges2 ein2 f2]; simpl in *. *)
+(*   destruct G1 as [vertices1 edges1 ein1 f1]; simpl in *. *)
+(*   destruct G2 as [vertices2 edges2 ein2 f2]; simpl in *. *)
 (*   destruct HN, HE. f_equal; apply proof_irrelevance. *)
 (* Qed. *)
 
-Lemma add_edge_redundant : forall (G: graph node) x y,
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma add_edge_redundant : forall (G: graph vertex) x y,
+  x \in vertices G ->
+  y \in vertices G ->
   has_edge G x y ->
   graph_add_edge G (x, y) = G.
 Proof.
   introv Hx Hy HE. apply prove_graph_eq.
-  now rewrite~ nodes_add_edge. rewrite~ edges_add_edge.
+  now rewrite~ vertices_add_edge. rewrite~ edges_add_edge.
   unfold has_edge in HE. rew_set. intros [? ?]. rew_set.
   splits~. invp; substs~.
 Qed.
 
-Lemma has_edge_add_edge_old : forall (G : graph node) x y x' y',
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma has_edge_add_edge_old : forall (G : graph vertex) x y x' y',
+  x \in vertices G ->
+  y \in vertices G ->
   has_edge G x' y' ->
   has_edge (graph_add_edge G (x, y)) x' y'.
 Proof.
@@ -130,23 +130,23 @@ Proof.
   rew_set. tauto.
 Qed.
 
-Lemma has_edge_add_edge_new : forall (G : graph node) x y,
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma has_edge_add_edge_new : forall (G : graph vertex) x y,
+  x \in vertices G ->
+  y \in vertices G ->
   has_edge (graph_add_edge G (x, y)) x y.
 Proof. introv ? ?. rewrite~ has_edge_add_edge. Qed.
 
-Lemma rel_incl_add_edge : forall (G : graph node) x y,
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma rel_incl_add_edge : forall (G : graph vertex) x y,
+  x \in vertices G ->
+  y \in vertices G ->
   rel_incl (has_edge G) (has_edge (graph_add_edge G (x, y))).
 Proof. unfolds~ rel_incl. applys~ has_edge_add_edge_old. Qed.
 
 Ltac auto_tilde ::= eauto with maths.
 
-Lemma add_edge_reachable : forall (G : graph node) x y z,
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma add_edge_reachable : forall (G : graph vertex) x y z,
+  x \in vertices G ->
+  y \in vertices G ->
   rtclosure (has_edge (graph_add_edge G (x, y))) y z ->
   rtclosure (has_edge G) y z.
 Proof.
@@ -165,9 +165,9 @@ Proof.
   rew_set in He. auto.
 Qed.
 
-Lemma acyclic_add_edge : forall (G : graph node) x y,
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma acyclic_add_edge : forall (G : graph vertex) x y,
+  x \in vertices G ->
+  y \in vertices G ->
   acyclic G ->
   ~ rtclosure (has_edge G) y x ->
   acyclic (graph_add_edge G (x, y)).
@@ -188,22 +188,22 @@ Proof.
   applys~ Hxy. applys~ Ind z. splits~. applys~ rtclosure_refl.
 Qed.
 
-Lemma acyclic_add_node : forall (G : graph node) x,
-  x \notin nodes G ->
+Lemma acyclic_add_vertex : forall (G : graph vertex) x,
+  x \notin vertices G ->
   acyclic G ->
-  acyclic (graph_add_node G x).
+  acyclic (graph_add_vertex G x).
 Proof.
   introv Hx AG. intros z Hz.
   forwards [Hz_loop | [y [Hz1 Hz2]]] : tclosure_inv_l Hz; clear Hz.
-  { rewrite /has_edge edges_add_node in Hz_loop. apply (AG z).
+  { rewrite /has_edge edges_add_vertex in Hz_loop. apply (AG z).
     apply~ tclosure_once. }
-  { rewrite /has_edge edges_add_node in Hz1, Hz2. apply (AG z).
+  { rewrite /has_edge edges_add_vertex in Hz1, Hz2. apply (AG z).
     apply tclosure_l with y; autos~. }
 Qed.
 
-Lemma card_edges_add_edge : forall (G : graph node) x y,
-  x \in nodes G ->
-  y \in nodes G ->
+Lemma card_edges_add_edge : forall (G : graph vertex) x y,
+  x \in vertices G ->
+  y \in vertices G ->
   ~ has_edge G x y ->
   card (edges (graph_add_edge G (x, y))) = card (edges G) + 1.
 Proof.
@@ -213,11 +213,11 @@ Proof.
   rew_set. intros [? ?]. rew_set. unfold has_edge in Hxy. congruence.
 Qed.
 
-Lemma card_nodes_add_node : forall (G : graph node) x,
-  x \notin nodes G ->
-  card (nodes (graph_add_node G x)) = card (nodes G) + 1.
+Lemma card_vertices_add_vertex : forall (G : graph vertex) x,
+  x \notin vertices G ->
+  card (vertices (graph_add_vertex G x)) = card (vertices G) + 1.
 Proof.
-  introv Hx. rewrite nodes_add_node card_disjoint_union ?card_single //.
+  introv Hx. rewrite vertices_add_vertex card_disjoint_union ?card_single //.
   now apply finite_graph.
   now apply finite_single.
   rew_set. intro. rew_set. unfolds in Hx. intros ? ->. auto.
@@ -250,7 +250,7 @@ Qed.
 
 End Graph.
 
-Notation "G \++ x" := (@graph_add_node _ _ G x)
+Notation "G \++ x" := (@graph_add_vertex _ _ G x)
   (at level 50, left associativity) : graph_scope.
 Notation "G \+> e" := (@graph_add_edge _ _ G e)
   (at level 50, left associativity) : graph_scope.
@@ -262,7 +262,7 @@ Notation "G \+> e" := (@graph_add_edge _ _ G e)
 Create HintDb graph.
 
 Hint Resolve
-     has_edge_in_nodes_l has_edge_in_nodes_r
+     has_edge_in_vertices_l has_edge_in_vertices_r
      has_edge_add_edge_old has_edge_add_edge_new
      rel_incl_add_edge
   : graph.
