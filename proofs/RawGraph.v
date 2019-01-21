@@ -122,6 +122,7 @@ Parameter add_incoming_spec :
     (forall g G L M I (x y: vertex),
      x \in vertices G ->
      y \in vertices G ->
+     y \notin I x ->
      app add_incoming [g x y]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (# IsRawGraph g G L M (fupdate_add I x y))).

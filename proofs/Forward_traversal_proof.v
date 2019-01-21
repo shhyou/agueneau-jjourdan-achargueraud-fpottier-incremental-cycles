@@ -16,6 +16,7 @@ Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import IFold_proof.
 
 Require Import BigO.CFMLBigO.
+Require Import BigO.BigEnough.
 Require Import elia.
 Require Import ssreflect.
 Require Import PolTac.PolTac.
@@ -46,12 +47,8 @@ Definition edge_to_upd G L0 new_level :=
 Hint Unfold edge_to_upd : rel_crush.
 Hint Extern 1 (edge_to_upd _ _ _ _ _) => now (unfold edge_to_upd; splits~).
 
-Definition incoming_partial G L (visited_edge: set (vertex * vertex)) I y :=
-     I y \c incoming_level G L y
-  /\ (forall x, incoming_level G L y x -> ~ x \in I y -> ~ (x, y) \in visited_edge).
-
-(* par contraposée *)
-(* (incoming_level G L y \n dom visited_edge) \c I y \c incoming_level G L y *)
+Definition incoming_partial G L (stack: list vertex) (processing : list (vertex * vertex)) I y :=
+  I y = \set{x | incoming_level G L y x /\ ~ mem x stack /\ ~ mem (x, y) processing }.
 
 Record invf
        G L0 L M I0 I (new_level: int) (source: vertex) (target: set vertex)
@@ -94,14 +91,13 @@ Record invf
     ~ y \in visited ->
     I y = I0 y;
 
-  invf_incoming_visited y:
-    y \in visited ->
-    incoming_partial G L visited_edge I y;
-    (* couper incoming_partial en deux invariants *)
+  invf_incoming_level y:
+    L y = new_level ->
+    incoming_partial G L stack processing I y;
 
-  invf_incoming_monotonic_above_level y:
-    new_level <= L0 y ->
-    I0 y \c I y;
+  invf_incoming_above_level y:
+    new_level < L0 y ->
+    I0 y = I y;
 
   invf_edges_below x :
        (reachable (has_edge G) source x
@@ -204,105 +200,59 @@ Proof.
   splits~.
 Qed.
 
-Lemma invf_incoming_above_level : forall G L0 L M I0 I new_level source target visited visited_edge stack processing y,
-  new_level <= L y ->
-  invf G L0 L M I0 I new_level source target visited visited_edge stack processing ->
-  incoming_partial G L visited_edge I y.
-Proof.
-  introv Hy HI.
-  tests: (y \in visited).
-  { applys~ invf_incoming_visited. }
-  { split.
-    { rewrites~ (>>invf_incoming_notvisited HI y). rewrites~ (>>invf_incoming0 HI).
-      apply incoming_level_incl. intros x Hx.
-      rewrites~ (>> invf_notvisited_level HI y). rewrite <-Hx.
-      forwards~ [?|?]: invf_level_increases HI x.
-      forwards~: invf_notvisited_level. }
-    { intros x Hx1 Hx2 Hedge.
-      forwards~: Traversal.Inv_visited_edges_visited HI x y. tauto. } }
-Qed.
-
-Lemma incoming_partial_unrelated_I : forall G L I visited_edge x y y' I'y',
+Lemma incoming_partial_unrelated_I : forall G L I stack processing y y' I'y',
   y <> y' ->
-  incoming_partial G L visited_edge I y ->
-  incoming_partial G L visited_edge (fupdate I y' I'y') y.
-Proof.
-  introv ? (HI1&HI2). split.
-  { revert HI1. rewrite incoming_level_as_set. rew_set.
-    unfold fupdate_add. fupdate_case. }
-  { intros z Hz1 Hz2. fupdate_case_in Hz2. }
-Qed.
+  incoming_partial G L stack processing I y ->
+  incoming_partial G L stack processing (fupdate I y' I'y') y.
+Proof. unfold incoming_partial. introv ? HI. fupdate_case. Qed.
 
-Lemma incoming_partial_unrelated_ve : forall G L I visited_edge x y y',
+Lemma incoming_partial_unrelated_ve : forall G L I stack processing x y y',
   y <> y' ->
-  incoming_partial G L visited_edge I y ->
-  incoming_partial G L (visited_edge \u '{(x, y')}) I y.
+  incoming_partial G L stack ((x, y')::processing) I y ->
+  incoming_partial G L stack processing I y.
 Proof.
-  introv ? (HI1&HI2). splits~.
-  { intros z Hz1 Hz2. rew_set. rew_logic. splits~. congruence. }
+  unfold incoming_partial. introv ? ->. rew_set=>x'. rew_set.
+  split; intros [?[? Hpro]]; splits~. contradict Hpro. inversion* Hpro.
 Qed.
 
-Lemma set_cons_incl : forall A (s1 s2 : set A) (x:A),
-  s1 \c s2 ->
-  x \in s2 ->
-  s1 \u \{x} \c s2.
-Proof.
-  introv H1 H2.
-  rew_set in *. intro z. rew_set. specializes H1 z. intros [?|?]; subst; tauto.
-Qed.
-
-Lemma incoming_partial_add_edge : forall G L I visited_edge x y y',
+Lemma incoming_partial_add_edge : forall G L I stack processing x y,
   has_edge G x y ->
   L x = L y ->
-  incoming_partial G L visited_edge I y ->
-  incoming_partial G L (visited_edge \u '{(x, y)}) (fupdate_add I y x) y.
+  ~ mem x stack ->
+  ~ mem (x, y) processing ->
+  incoming_partial G L stack ((x,y)::processing) I y ->
+  incoming_partial G L stack processing (fupdate_add I y x) y.
 Proof.
-  introv ? ? (HI1&HI2). split.
-  { unfold fupdate_add. fupdate_case. applys~ set_cons_incl. split~. }
-  { intros z Hz1 Hz2. unfold fupdate_add in Hz2. fupdate_case_in Hz2.
-    rew_set in Hz2. rew_logic in Hz2. destruct Hz2 as (Hz2&?).
-    forwards~: HI2. rew_set. rew_logic. splits~. congruence. }
+  unfold incoming_partial. introv ? ? ? ? HI. unfold fupdate_add. fupdate_case.
+  rewrite HI. rew_set=>x'. rew_set. split.
+  { intros [?| ->]; splits*. split~. }
+  { tests~: (x = x'). left. splits*. inversion 1. congruence. jauto. }
 Qed.
 
-Lemma incoming_partial_add_edge_notincoming : forall G L I visited_edge x y,
-  has_edge G x y ->
-  L x < L y ->
-  incoming_partial G L visited_edge I y ->
-  incoming_partial G L (visited_edge \u '{(x, y)}) I y.
-Proof.
-  introv ? ? (HI1&HI2). splits~.
-  intros z Hz1 Hz2. rew_set. rew_logic. splits~. unfold incoming_level in Hz1.
-  unpack. injection. intros ->. math.
-Qed.
-
-Lemma incoming_partial_init_edge : forall G L I new_level visited_edge x y,
-  has_edge G x y ->
-  L x = new_level ->
-  L y < new_level ->
-  (forall z, ~ (z, y) \in visited_edge) ->
-  incoming_partial G (fupdate L y new_level) (visited_edge \u '{(x, y)})
-    (fupdate I y '{x}) y.
-Proof.
-  introv ? ? Hedge. split.
-  { fupdate_case. apply single_incl_r. split~. repeat fupdate_case. }
-  { intros z Hz. fupdate_case. rew_set. rew_logic.
-    intro. splits~. congruence. }
-Qed.
-
-Lemma incoming_partial_bump_unrelated_level : forall G L I new_level visited_edge y y',
+Lemma incoming_partial_bump_unrelated_level : forall G L I new_level stack processing y y',
   L y < new_level ->
   new_level <= L y' ->
-  y <> y' ->
-  ~ (y, y') \in visited_edge ->
-  incoming_partial G L visited_edge I y' ->
-  incoming_partial G (fupdate L y new_level) visited_edge I y'.
+  incoming_partial G L stack processing I y' ->
+  incoming_partial G (fupdate L y new_level) (y::stack) processing I y'.
 Proof.
-  introv ? ? ? (HI1&HI2). split.
-  { eapply incl_trans; [typeclass | apply HI1 |]. (* XX *)
-    apply incoming_level_incl. intros. repeat fupdate_case. substs~. }
-  { intros z Hz ? ?.
-    destruct Hz as (?&Hz). fupdate_case_in Hz; fupdate_case_in Hz.
-    applys~ HI2. unfolds~. }
+  unfold incoming_partial, incoming_level. introv ? ? ->. rew_set=>x'.
+  rew_set. assert (y <> y') by (intros ->; math). repeat fupdate_case.
+  { subst. split.
+    { intros [[_ ?]_]. math. }
+    { intros [_ [Hy _]]. destruct~ Hy. } }
+  { rewrite* mem_cons_eq. }
+Qed.
+
+Lemma incoming_partial_pop : forall G L I stack x y ys,
+  to_set ys = out_edges G x ->
+  incoming_partial G L (x::stack) nil I y ->
+  incoming_partial G L stack (mkedges x ys) I y.
+Proof.
+  unfold incoming_partial, incoming_level. introv ->. rew_set=>x'. rew_set.
+  split; intros [[??][Hstack Hpro]].
+  { splits~. apply not_mem_mkedges. contradict Hstack. subst. left. }
+  { splits~; [|exact (@mem_nil_inv _ _)]. contradict Hstack.
+    inversion~ Hstack. subst. destruct Hpro. applys~ mem_mkedges. }
 Qed.
 
 Lemma enough_edges_below_bump_level_notreachable: forall G L source new_level y z,
@@ -343,9 +293,10 @@ Lemma invf_already_at_level :
   L0 x < new_level ->
   has_edge G x y ->
   L y = new_level ->
-  invf G L0 L M I0 I new_level source target visited visited_edge stack ((x,y) :: ys) ->
+  invf G L0 L M I0 I new_level source target visited visited_edge
+       stack (mkedges x (y::ys)) ->
   invf G L0 L M I0 (fupdate_add I y x) new_level source target
-    (visited \u \{y}) (visited_edge \u \{(x,y)}) stack ys.
+    (visited \u \{y}) (visited_edge \u \{(x,y)}) stack (mkedges x ys).
 Proof.
   introv Hx HTy HL0x Hxy Hy HI.
   constructor; try now apply HI.
@@ -360,19 +311,15 @@ Proof.
     applys~ HI. }
   { intro y'. rew_set. rew_logic. unfold fupdate_add. fupdate_case. now tauto.
     intros (? & _). forwards~ ->: invf_incoming_notvisited HI y'. tauto. }
-  { intros y'. rew_set. intro Hy'.
-    destruct (or_inv_classic_r Hy') as [->|(?&?)]; clear Hy'.
-    { assert (HH: new_level <= L y) by autos. (* XX *)
-      forwards HLy: invf_incoming_above_level HH HI.
-      applys~ incoming_partial_add_edge.
-      (* clear Hxy. clear HH. clear HLy. clear HTy.  *)
-      forwards~ [?|?]: invf_level_increases HI x.
-      forwards~: invf_visited_level HI x. (* lemma instead of the 2 forwards? *) }
-    { forwards~: invf_incoming_visited HI y'.
-      applys~ incoming_partial_unrelated_ve incoming_partial_unrelated_I. } }
-  { intros y' Hy'.
-    eapply incl_trans; [typeclass|applys~ invf_incoming_monotonic_above_level HI y'|].
-    unfold fupdate_add. fupdate_case; [subst y'; applys incl_union_l |]; apply incl_refl. }
+  { intros y'. rew_set. intros Hy'.
+    forwards~: invf_incoming_level HI y'. tests: (y' = y).
+    { applys~ incoming_partial_add_edge.
+      { forwards~ [?|?]: invf_level_increases HI x.
+        forwards~: invf_visited_level HI x. (* lemma instead of the 2 forwards? *) }
+      { forwards~ : Traversal.Inv_processing_nodup HI. } }
+    { applys~ incoming_partial_unrelated_ve incoming_partial_unrelated_I. } }
+  { intros y' Hy'. unfold fupdate_add. fupdate_case; [|apply~ HI]. subst y'.
+    forwards~ : invf_level_increases HI y. by intuition. }
 Qed.
 
 Lemma invf_bump_lower_level :
@@ -406,25 +353,40 @@ Proof.
   { fupdate_case. apply~ HI. }
   { intro y'. rew_set. rew_logic. intros (Hy'&?). intro z.
     fupdate_case. forwards~ ->: invf_incoming_notvisited HI y'. tauto. }
-  { intro y'. rew_set. intro Hy'.
-    destruct (or_inv_classic_r Hy') as [->|(?&?)]; clear Hy'.
-    { applys~ incoming_partial_init_edge.
-      { forwards~ [?|?]: invf_level_increases HI x.
-        forwards~: invf_visited_level HI x. (* lemma *) }
-      { intros z Hz.
-        forwards~ (?&?): Traversal.Inv_visited_edges_visited HI.
-        forwards~: invf_visited_level HI y. math. } }
-    { forwards~: invf_incoming_visited HI y'.
-      applys~ incoming_partial_unrelated_I incoming_partial_unrelated_ve.
-      applys~ incoming_partial_bump_unrelated_level.
-      { applys~ invf_visited_level HI y'. }
-      { intro Hyy'.
-        forwards~ (?&?): Traversal.Inv_visited_edges_visited HI Hyy'.
-        forwards~: invf_visited_level HI y. math. } } } (* blerg *)
-  { intros y' Hy'. forwards~: invf_incoming_monotonic_above_level.
-    eapply incl_trans;[typeclass|apply H|].
-    rew_set. intro z. fupdate_case. subst y'.
-    false. forwards~ [?|?]: invf_level_increases HI y; math. }
+  { intro y'. fupdate_case.
+    { subst y'=>_. unfold incoming_partial, incoming_level. rew_set=>x'.
+      fupdate_case. rew_set.
+      assert (L x = new_level).
+      { forwards~ : invf_visited_level HI x.
+        forwards~ [|] : invf_level_increases HI x. }
+      assert (x <> y) by (intros ->; math). split.
+      { intros ->. split~; split~.
+        { repeat fupdate_case. }
+        { forwards* [?|[?|[_[_ Hxstack]]]] : Traversal.Inv_visited_edge HI x y.
+          contradict Hxstack. inversion* Hxstack. }
+        { forwards~ : Traversal.Inv_processing_nodup HI. } }
+      { intros ([? HLx']&Hx'stack&?). tests: (visited x').
+        { forwards~ [(?&_&_)|[(?&_&_)|(Hys&_&_)]] : Traversal.Inv_visited_edge HI x' y.
+          { split~. destruct~ (invf_level_increases HI x').
+            forwards~ : invf_levels_pseudotopo HI x' y.
+            destruct (invf_level_increases HI y); math. }
+          { forwards~ [_ ?] : Traversal.Inv_visited_edges_visited HI x' y.
+            forwards~ : invf_visited_level HI y. math. }
+          { destruct~ Hx'stack. }
+          { inversion* Hys. } }
+        { rewrite fupdate_same fupdate_neq in HLx'.
+          { contradict Hx'stack. subst~. }
+          forwards~ : invf_notvisited_level HI x'.
+          forwards~ : invf_levels_pseudotopo HI x' y.
+          destruct (invf_level_increases HI y); math. } } (* lemma *) }
+    { intros Hy'.
+      forwards~ : invf_incoming_level HI y'.
+      applys~ incoming_partial_unrelated_I.
+      applys~ incoming_partial_unrelated_ve.
+      applys~ incoming_partial_bump_unrelated_level. } }
+  { intros y' Hy'. forwards~ -> : invf_incoming_above_level.
+    rewrite fupdate_neq //. intros ->.
+    forwards~ [?|?]: invf_level_increases HI y; math. }
   { intros z. forwards: invf_edges_below HI z.
     destruct (or_inv_classic_l H) as [(?&?)| (H1 & H2)]; clear H.
     { left. splits~. fupdate_case. }
@@ -443,7 +405,7 @@ Lemma invf_skip_higher_level :
   ~ y \in target ->
   L0 x < new_level ->
   has_edge G x y ->
-  L y > new_level ->
+  new_level < L y ->
   invf G L0 L M I0 I new_level source target visited visited_edge stack ((x,y) :: ys) ->
   invf G L0 L M I0 I new_level source target (visited \u \{y}) (visited_edge \u \{(x,y)}) stack ys.
 Proof.
@@ -457,12 +419,9 @@ Proof.
   { intro y'. rew_set. rew_logic. intros (?&?). intro z.
     forwards~ ->: invf_incoming_notvisited HI y'. tauto. }
   { intro y'. rew_set. intro Hy'.
-    destruct (or_inv_classic_r Hy') as [->|(?&?)]; clear Hy'.
-    { assert (HH: new_level <= L y) by autos.
-      forwards~: invf_incoming_above_level HH HI. (* XX *)
-      applys~ incoming_partial_add_edge_notincoming.
-      forwards~ [?|?]: invf_level_increases HI x. (* lemma *)}
-    { applys~ incoming_partial_unrelated_ve. applys~ invf_incoming_visited. } }
+    applys~ incoming_partial_unrelated_ve x y.
+    { intros ->. math. }
+    { applys~ invf_incoming_level. } }
 Qed.
 
 Lemma invf_stack_pop :
@@ -481,6 +440,7 @@ Proof.
     unfold edge_to_upd. rewrite out_edges_has_edge. split; intro H; try tauto.
     splits~. forwards~ [? ?]: Forall_cons_inv (invf_stack HI). }
   { forwards~: invf_stack HI. rew_listx in *. tauto. }
+  { intros. applys~ incoming_partial_pop HI. }
 Qed.
 
 Lemma invf_complete0 : forall G L0 L M I0 I new_level source target visited visited_edge,
@@ -504,61 +464,26 @@ Proof.
         forwards~: invf_visited_level HI y. applys~ HI. }
       { forwards~: invf_notvisited_level HI x. } } }
   { apply fun_ext_1. intro y.
-    tests: (y \in visited).
-    { forwards~ (IP1 & IP2): invf_incoming_visited HI y.
-      applys~ double_inclusion IP1. rewrite incoming_level_as_set. rew_set.
-      intro x. rew_set. intro Hx. specializes IP2 Hx.
-      lets IP2': contrapose_inv IP2. clear IP2.
-      destruct Hx as (?&Hx).
-
-      tests: (x \in visited).
-      { tests: (L0 x < new_level).
-        { forwards~: Traversal.Inv_visited_edge HI x y.
-          rew_listx in *. branchx; tauto. }
-        { assert (new_level <= L0 x) by math. clear C1.
-          forwards~ [HLx|?]: invf_level_increases HI x; [| false; math].
-          forwards~ [?|?]: invf_level_increases HI y; cycle 1.
-          { forwards~: invf_levels_pseudotopo HI x y. math. }
-          forwards~ Hmon: invf_incoming_monotonic_above_level HI y.
-          rew_set in Hmon. specializes Hmon x.
-          apply Hmon. rewrites~ (>>invf_incoming0 HI).
-          rewrite incoming_level_as_set. rew_set. unfolds~. } }
-
-      { forwards~ HL0x: invf_notvisited_level HI x.
-        forwards~ HLy: invf_visited_level HI y.
-        assert (new_level <= L0 y).
-        { forwards~: invf_levels_pseudotopo HI x y. }
-        forwards~ Hmon: invf_incoming_monotonic_above_level HI y.
-        rew_set in Hmon. specializes Hmon x.
-        apply Hmon. rewrites~ (>>invf_incoming0 HI).
-        rewrite incoming_level_as_set. rew_set. unfolds~. splits~.
-        forwards~ [?|?]: invf_level_increases HI x.
-        forwards~ [?|?]: invf_level_increases HI y. } }
-
-    (* ~ y \in visited *)
-    { rewrites~ (>>invf_incoming_notvisited HI). rewrites~ (>>invf_incoming0 HI).
-      rew_set. intro x. split; intro Hx.
-      { rewrite incoming_level_as_set in Hx |- *. rew_set in *.
-        unfold incoming_level in *. destruct Hx as (?&Hx). split~.
-        rewrites~ (>> invf_notvisited_level HI y). rewrite <-Hx.
-
-        forwards~ [?|(?&?)]: invf_level_increases HI x;[]. false.
-        assert (~ x \in visited).
-        { intro. forwards~ HH: Traversal.Inv_visited_edge HI x y.
-          rew_listx in HH. branchx; try tauto; [].
-          forwards~: Traversal.Inv_visited_edges_visited. tauto. }
-        forwards~: invf_notvisited_level HI x. math. }
-      { rewrite incoming_level_as_set in Hx |- *. rew_set in *.
-        unfold incoming_level in *. destruct Hx as (?&Hx). split~.
-        rewrites~ (>> invf_notvisited_level HI y) in Hx. rewrite <-Hx.
-
-        (* copy/paste from previous case *)
-        forwards~ [?|(?&?)]: invf_level_increases HI x;[]. false.
-        assert (~ x \in visited).
-        { intro. forwards~ HH: Traversal.Inv_visited_edge HI x y. rew_listx in HH.
-          branchx; autos~;[]. forwards~: Traversal.Inv_visited_edges_visited. tauto. }
-        forwards~: invf_notvisited_level HI x. math. } } }
-
+    tests: (L y = new_level).
+    { forwards~ ->: invf_incoming_level HI y. rew_set=>x. rew_set.
+      rewrite in_set_st_eq. rewrite !mem_nil_eq. split*. }
+    { forwards* [|[??]]: invf_level_increases HI y.
+      assert (I y = I0 y) as ->.
+      { tests: (y \in visited).
+        { forwards~ : invf_visited_level HI y.
+          forwards~ <- : invf_incoming_above_level HI. }
+        { forwards~ -> : invf_incoming_notvisited HI y. } }
+      forwards -> : invf_incoming0 HI. rew_set=>x.
+      rewrite !in_set_st_eq /incoming_level.
+      tests: (y \in visited).
+      { forwards~ : invf_visited_level HI y.
+        forwards [?|[??]]: invf_level_increases HI x; intuition math. }
+      { forwards [?|[??]]: invf_level_increases HI x; (try intuition math); [].
+        split=>-[??]; split~. tests: (x \in visited).
+        { forwards~ Hxy : Traversal.Inv_visited_edge HI x y.
+          rewrite !mem_nil_eq in Hxy. destruct Hxy as [(?&_&_)|[([]&_&_)|([]&_&_)]].
+          forwards* [??] : Traversal.Inv_visited_edges_visited HI x y. }
+        { forwards~ -> : invf_notvisited_level. } } } }
   { applys~ Traversal.Inv_complete. }
 Qed.
 
@@ -762,7 +687,10 @@ Proof.
 
     xrets~. xif_guard as CC2.
     { (* L' y = new_level *)
-      xapps~. apply xret_lemma.
+      xapps~.
+      { rewrites~ (>>invf_incoming_level Hinv). unfold notin.
+        rew_set. intros (_&_&[]). left. }
+      apply xret_lemma.
       hsimpl leftover; hsimpl_hint_remove tt. hsimpl.
       piggybank: *rhs.
       (*xcontinue~. *)
@@ -838,7 +766,6 @@ Proof.
   elia_core. defer. math_lia.
   end defer.
 
-  Require Import BigO.BigEnough.
   exists_big potential_cst Z.
   exists_big stop_cost Z.
   repeat split. big. big. big.
@@ -902,10 +829,16 @@ Proof.
   { apply HI. }
   { apply HI. }
   { intro y. rew_set. intros. fupdate_case. tauto. }
-  { intro y. rew_set. intros ->. split.
-    { fupdate_case. apply empty_incl. }
-    { intros. intro HH. rew_set in HH. tauto. } }
-  { intros. fupdate_case. subst y. math. apply incl_refl. }
+  { intro y. unfold incoming_partial. fupdate_case; subst; fupdate_case.
+    { intros _. rew_set=>x'. rew_set. split*. rewrite mem_one_eq.
+      unfold incoming_level. repeat fupdate_case. tauto. intros [[??]_].
+      forwards~ : Inv_pseudotopo x' w. math. }
+    { intros ?. rew_set=>x'. rew_set. rewrites (>>Inv_incoming HI).
+      rewrite /incoming_level in_set_st_eq mem_one_eq mem_nil_eq. split.
+      { intros [??]. assert (x' <> w) by (intros ->; math).
+        splits~. splits~. repeat fupdate_case. }
+      { repeat fupdate_case; tauto. } } }
+  { intros. fupdate_case. subst y. math. }
   { intros x. forwards HEx: Inv_edges_below HI x.
     apply or_classic_r. rew_logic. intros [HR|HLx].
     { applys~ enough_edges_below_bump_level_notreachable. apply rtclosure_refl. }
@@ -988,7 +921,7 @@ Proof.
     { applys~ Inv_acyclic. }
     { (* levels can only increase so they are still bigger than 1 *)
       intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
-    { intros x Hx. rewrites~ <-(>>Inv_levels_outside_graph HInv x). } }
+    { intros x Hx. rewrites ~ <-(>>Inv_levels_outside_graph HInv x). } }
 
   cleanup_cost. monotonic. dominated.
 Qed.

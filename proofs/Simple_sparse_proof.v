@@ -17,6 +17,7 @@ Require Import PolTac.PolTac.
 Require Import elia.
 Require Import BigO.CFMLBigO.
 Require Import BigO.HeapTactics.
+Require Import BigO.BigEnough.
 
 Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
 Require Import HeapTacticsExtra.
@@ -267,7 +268,6 @@ Proof.
         defer. }
   end defer.
   (* fixme: elia stack overflows here *)
-  Require Import BigO.BigEnough.
   exists_big c Z. repeat split; big.
     match goal with |- Big.closed ?i =>
     instantiate (1 := 0) in (Value of i);
