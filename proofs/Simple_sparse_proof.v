@@ -18,7 +18,7 @@ Require Import elia.
 Require Import BigO.CFMLBigO.
 Require Import BigO.HeapTactics.
 
-Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
+Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
 Require Import HeapTacticsExtra.
 Require Import GraphModel RawGraph Graph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.

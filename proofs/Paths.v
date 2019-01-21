@@ -3,7 +3,7 @@ Set Implicit Arguments.
 From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation LibTactics.
-Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
+Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
 
 Require Import GraphModel RawGraph.
 

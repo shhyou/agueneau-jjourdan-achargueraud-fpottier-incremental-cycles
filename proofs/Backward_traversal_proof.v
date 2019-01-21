@@ -15,7 +15,7 @@ From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
 
-Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
+Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
 Require Import GraphModel RawGraph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import IFold_proof.

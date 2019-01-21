@@ -10,7 +10,7 @@ From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
 
-Require Import TLCBuffer LibRelationExtra CFIteration LibTacticsExtra.
+Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
 Require Import GraphModel RawGraph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import IFold_proof.
@@ -734,7 +734,6 @@ Proof.
   (* body of the loop *)
   { intros y ys' stack'' Hys'. xpull.
     intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&Hpot&Hleft).
-    unfold ccai_normal.
     (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' false). xapp. xpay.
     xapps~. xapps~. xif.
     { (* we found a cycle; stop the traversal *)
