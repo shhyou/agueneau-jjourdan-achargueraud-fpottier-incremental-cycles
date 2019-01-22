@@ -189,11 +189,10 @@ Proof.
 Qed.
 
 Lemma acyclic_add_vertex : forall (G : graph vertex) x,
-  x \notin vertices G ->
   acyclic G ->
   acyclic (graph_add_vertex G x).
 Proof.
-  introv Hx AG. intros z Hz.
+  introv AG. intros z Hz.
   forwards [Hz_loop | [y [Hz1 Hz2]]] : tclosure_inv_l Hz; clear Hz.
   { rewrite /has_edge edges_add_vertex in Hz_loop. apply (AG z).
     apply~ tclosure_once. }
@@ -214,13 +213,11 @@ Proof.
 Qed.
 
 Lemma card_vertices_add_vertex : forall (G : graph vertex) x,
-  x \notin vertices G ->
-  card (vertices (graph_add_vertex G x)) = card (vertices G) + 1.
+  card (vertices (graph_add_vertex G x)) <= card (vertices G) + 1.
 Proof.
-  introv Hx. rewrite vertices_add_vertex card_disjoint_union ?card_single //.
-  now apply finite_graph.
-  now apply finite_single.
-  rew_set. intro. rew_set. unfolds in Hx. intros ? ->. auto.
+  introv. rewrite vertices_add_vertex. etransitivity.
+  apply card_union_le. now apply finite_graph. now apply finite_single.
+  by rewrite card_single.
 Qed.
 
 Lemma card_out_edges_as_list : forall G x,

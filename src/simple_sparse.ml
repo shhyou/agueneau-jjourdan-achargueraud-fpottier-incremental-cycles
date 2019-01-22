@@ -88,8 +88,6 @@ let contains_edge (g: graph) (n1: vertex) (n2: vertex): bool =
 
 let raw_add_vertex (g: graph) (n: vertex): unit =
   assert false
-let contains_vertex (g: graph) (n: vertex): bool =
-  assert false
 
 (******************************************************************************)
 (* The cycle detection algorithm, implemented as an [add_edge] function on
@@ -267,8 +265,4 @@ let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
       | ForwardCompleted -> succeed ()
 
 let add_vertex (g: graph) (v: vertex) =
-  if contains_vertex g v then
-    (* TODO: or fail instead? *)
-    ()
-  else
-    raw_add_vertex g v
+  raw_add_vertex g v

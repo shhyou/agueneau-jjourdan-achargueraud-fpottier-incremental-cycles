@@ -34,6 +34,9 @@ Definition I_add_edge L I x y :=
 
 (******************************************************************************)
 
+Parameter IsNewVertex :
+  vertex -> hprop.
+
 Parameter IsRawGraph :
   graph_ml ->
   graph vertex ->
@@ -150,6 +153,7 @@ Parameter raw_add_edge_spec :
     (forall g G L M I (x y: vertex),
      x \in vertices G ->
      y \in vertices G ->
+     (x, y) \notin edges G ->
      app raw_add_edge [g x y]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun (_:unit) =>
@@ -167,17 +171,9 @@ Parameter contains_edge_spec :
 Parameter raw_add_vertex_spec :
   spec1 [cost]
     (forall g G L M I x,
-     x \notin vertices G ->
      app raw_add_vertex [g x]
-       PRE (\$ cost tt \* IsRawGraph g G L M I)
+       PRE (\$ cost tt \* IsRawGraph g G L M I \* IsNewVertex x)
        POST (fun (_:unit) => IsRawGraph g (G \++ x) L M I)).
-
-Parameter contains_vertex_spec :
-  spec1 [cost]
-    (forall g G L M I x,
-     app contains_vertex [g x]
-       PRE (\$ cost tt \* IsRawGraph g G L M I)
-       POST (fun b => IsRawGraph g G L M I \* \[ b = isTrue (x \in vertices G) ])).
 
 End RawGraph.
 
@@ -199,4 +195,3 @@ Hint Extern 1 (RegisterSpec raw_add_edge) =>
 Hint Extern 1 (RegisterSpec contains_edge) => Provide (provide_specO contains_edge_spec).
 Hint Extern 1 (RegisterSpec raw_add_vertex) =>
   Provide (provide_specO raw_add_vertex_spec).
-Hint Extern 1 (RegisterSpec contains_vertex) => Provide (provide_specO contains_vertex_spec).

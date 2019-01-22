@@ -305,16 +305,14 @@ Lemma add_vertex_spec_raw :
   sig (fun ψ₂_cst =>
   0 <= ψ₂_cst /\
   forall g G v,
-  v \notin vertices G ->
   app add_vertex [g v]
-    PRE (IsGraph g G \* \$ (ψ₂_cst * Δψ₂ G v + ψ₂_cst))
+    PRE (IsGraph g G \* IsNewVertex v \* \$ (ψ₂_cst * Δψ₂ G v + ψ₂_cst))
     POST (fun (_:unit) => IsGraph g (G \++ v))).
 Proof.
   begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. split; [defer|].
-  intros * Hv. xcf. xchange IsGraph_open. xpull;=> L M I HInv.
+  intros *. xcf. xchange IsGraph_open. xpull;=> L M I HInv.
   weaken (ψ₂_cst * Δψ₂ G v + ψ₂_cst).
-  xpay. xapps~. xif. { stop_refine. false. }
-  xapp_no_simpl~. { piggybank_split_for_later. hsimpl. piggybank: *rhs. }
+  xpay. xapp_no_simpl~. { piggybank_split_for_later. hsimpl. piggybank: *rhs. }
   { intros _. xchange IsGraph_close.
     { applys~ Inv_add_vertex. }
     { piggybank: *. apply Z.le_sub_le_add_l. rewrite -Δψ₂_ϕ. piggybank: *done. }
@@ -368,9 +366,8 @@ Proof.
 Qed.
 
 Theorem add_vertex_spec : forall g G v,
-  v \notin vertices G ->
   app add_vertex [g v]
-    PRE (IsGraph g G \*
+    PRE (IsGraph g G \* IsNewVertex v \*
          \$ (ψ (card (edges G)) (card (vertices G) + 1) -
              ψ (card (edges G)) (card (vertices G))))
     POST (fun (_:unit) => IsGraph g (G \++ v)).
@@ -378,11 +375,14 @@ Proof.
   intros. xapply~ add_vertex_raw_spec.
   hsimpl_credits. rewrite -/ψ₂_cst le_zarith.
   assert (Hψ: ψ₂_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
-  rewrite /Δψ₂ /ψ /graph_potential_max edges_add_vertex card_vertices_add_vertex //.
-  polf. pols. apply Zle_minus_le_0.
-  rewrite plus_nat_eq_plus_int (_: nat_to_Z 1%nat = 1) //.
-  apply~ Zmult_le_compat. apply~ Z.add_nonneg_nonneg.
-  apply~ Zle_minus_le_0. apply~ potential_max_mono_r.
+  rewrite /Δψ₂ /ψ /graph_potential_max edges_add_vertex.
+  forwards: card_vertices_add_vertex G v.
+  forwards: potential_max_mono_r (card (edges G))
+            (card (vertices (G \++ v))) (card (vertices G) + 1); [math..|].
+  polf. pols. apply Zle_minus_le_0. etransitivity.
+  { apply~ Zmult_le_compat_l. apply~ Zplus_le_compat_r. apply~ Zplus_le_compat_r. }
+  { apply~ Zmult_le_compat. apply~ Z.add_nonneg_nonneg.
+    apply~ Zle_minus_le_0. apply~ potential_max_mono_r. }
 Qed.
 
 Lemma dominated_mul_1 f g :

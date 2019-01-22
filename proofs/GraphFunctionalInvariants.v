@@ -279,11 +279,10 @@ Proof.
 Qed.
 
 Lemma Inv_add_vertex : forall G L I x,
-  x \notin vertices G ->
   Inv G L I ->
   Inv (G \++ x) L I.
 Proof.
-  introv Hx HInv. constructor; try solve [ apply HInv ].
+  introv HInv. constructor; try solve [ apply HInv ].
   { applys~ acyclic_add_vertex. apply HInv. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite /has_edge edges_add_vertex in Hx'y'. apply~ HInv. }

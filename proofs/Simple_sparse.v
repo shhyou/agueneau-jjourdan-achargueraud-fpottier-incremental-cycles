@@ -36,9 +36,8 @@ Proof. apply Simple_sparse_proof.dominated_ψ. Qed.
 Theorem add_vertex_spec : forall g G v,
   let m := card (edges G) in
   let n := card (vertices G) in
-  v \notin vertices G ->
   app Simple_sparse_ml.add_vertex [g v]
-    PRE (IsGraph g G \* \$ (ψ m (n+1) - ψ m n))
+    PRE (IsGraph g G \* IsNewVertex v \* \$ (ψ m (n+1) - ψ m n))
     POST (fun (_:unit) => IsGraph g (G \++ v)).
 Proof. apply Simple_sparse_proof.add_vertex_spec. Qed.
 
