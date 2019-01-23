@@ -236,12 +236,11 @@ Proof.
     rewrite Rpower_plus Rpower_1 ?Rpower_sqrt; lra.
 Qed.
 
-Lemma Inv_level_upper_bound : forall G L I k,
+Lemma Inv_level_upper_bound : forall G L I x,
   Inv G L I ->
-  (exists x, L x = k) ->
-  k <= level_upper_bound (card (edges G)) (card (vertices G)).
+  L x <= level_upper_bound (card (edges G)) (card (vertices G)).
 Proof.
-  introv ??. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
+  introv ?. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
   eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_vertices.
 Qed.
 
