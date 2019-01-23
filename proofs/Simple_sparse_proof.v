@@ -127,7 +127,7 @@ Lemma Δψ₁_to_ϕ L : forall G v w,
   v \in vertices G ->
   w \in vertices G ->
   ~ has_edge G v w ->
-  2 * potential_cst * Δψ₁ G v w = ϕ (G \+> (v, w)) L - ϕ G L + 2 * potential_cst * (L v - 1).
+  ϕ_cst * Δψ₁ G v w = ϕ (G \+> (v, w)) L - ϕ G L + ϕ_cst * (L v - 1).
 Proof.
   intros. rewrite /Δψ₁ /ϕ card_edges_add_edge //.
   polf. fequal.
@@ -142,7 +142,7 @@ Lemma Δψ₁_Lv : forall G L I v w,
   Inv G L I ->
   L v <= Δψ₁ G v w.
 Proof.
-  intros. lets: potential_cst_nonneg. rewrite /Δψ₁.
+  intros. rewrite /Δψ₁.
   transitivity (level_upper_bound (card (edges G)) (card (vertices G))).
   { applys~ Inv_level_upper_bound. }
   { rewrite /graph_potential_max card_edges_add_edge // vertices_add_edge.
@@ -206,7 +206,7 @@ Proof.
        be less if the vertex v is at a higher level.
        However we do not need to be that precise, and it would add a dependency
        on L, so we just throw away the extra credits. *)
-    lets: potential_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
+    lets: ϕ_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
   xapps~. xif.
   { (* v = w *)
     subst w. eapply xret_lemma. hsimpl~.
@@ -295,7 +295,7 @@ Proof.
 Qed.
 
 Lemma Δψ₂_ϕ L : forall G v,
-  2 * potential_cst * Δψ₂ G v = ϕ (G \++ v) L - ϕ G L.
+  ϕ_cst * Δψ₂ G v = ϕ (G \++ v) L - ϕ G L.
 Proof.
   intros. rewrite /Δψ₂ /ϕ. polf. fequal.
   rewrite edges_add_vertex. pols. rewrite delta_potential_add_vertex //.

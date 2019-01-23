@@ -71,7 +71,7 @@ Lemma IsGraph_init : forall g M,
 Proof.
   intros. hchange IsGraph_close.
   - apply Inv_init.
-  - rewrite /ϕ /const graph_empty_edges card_empty Z.mul_0_r Z.add_0_r.
+  - rewrite /ϕ /const graph_empty_edges card_empty Z.add_0_r.
     rewrite potential_graph_empty Z.mul_0_r credits_zero_eq. hsimpl.
   - hsimpl.
 Qed.
