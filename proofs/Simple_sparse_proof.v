@@ -332,8 +332,30 @@ Hint Resolve ψ₂_cst_nonneg.
 Definition ψ_cst :=
   Z.max ψ₁_cst ψ₂_cst.
 
+Lemma ψ_cst_nonneg : 0 <= ψ_cst.
+Proof. rewrite /ψ_cst. eauto with zarith. Qed.
+Hint Resolve ψ_cst_nonneg.
+
 Definition ψ (m n : Z) :=
   ψ_cst * (potential_max m n + m + n).
+
+Lemma ψ_nonneg : forall m n,
+  0 <= m -> 0 <= n ->
+  0 <= ψ m n.
+Proof.
+  intros. unfold ψ, ψ_cst.
+  eauto using potential_max_nonneg with zarith.
+Qed.
+
+Lemma ψ_mono : forall m n m' n',
+  0 <= m <= m' ->
+  n <= n' ->
+  ψ m n <= ψ m' n'.
+Proof.
+  intros.
+  transitivity (ψ m' n); unfold ψ;
+    eauto using potential_max_mono_l, potential_max_mono_r with zarith.
+Qed.
 
 Theorem add_edge_spec : forall g G v w,
   v \in vertices G ->
