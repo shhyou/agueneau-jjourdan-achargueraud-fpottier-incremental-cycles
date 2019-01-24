@@ -48,10 +48,10 @@ Parameter IsRawGraph :
 Parameter IsRawGraph_affine : forall g G L M I,
   affine (IsRawGraph g G L M I).
 
-Parameter get_fresh_mark_spec :
+Parameter gen_fresh_mark_spec :
   spec1 [cost]
     (forall g G L M I,
-     app get_fresh_mark [g]
+     app gen_fresh_mark [g]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
        POST (fun (m:mark) => IsRawGraph g G L M I \* \[ forall n, M n <> m ])).
 
@@ -63,21 +63,13 @@ Parameter vertex_eq_spec :
        PRE (\$ cost tt)
        POST \[= isTrue (x = y)]).
 
-(* TODO: generalize to an equivalence relation on marks *)
-Parameter mark_eq_spec :
+Parameter is_marked_spec :
   spec1 [cost]
-    (forall (m n: mark),
-     app mark_eq [m n]
-       PRE (\$ cost tt)
-       POST \[= isTrue (m = n)]).
-
-Parameter get_mark_spec :
-  spec1 [cost]
-    (forall g G L M I (x: vertex),
+    (forall g G L M I (x: vertex) (m: mark),
      x \in vertices G ->
-     app get_mark [g x]
+     app is_marked [g x m]
        PRE (\$ cost tt \* IsRawGraph g G L M I)
-       POST (fun m => IsRawGraph g G L M I \* \[m = M x])).
+       POST (fun (b:bool) => IsRawGraph g G L M I \* \[if b then M x = m else M x <> m])).
 
 Parameter set_mark_spec :
   spec1 [cost]
@@ -177,10 +169,9 @@ Parameter raw_add_vertex_spec :
 
 End RawGraph.
 
-Hint Extern 1 (RegisterSpec get_fresh_mark) => Provide (provide_specO get_fresh_mark_spec).
+Hint Extern 1 (RegisterSpec gen_fresh_mark) => Provide (provide_specO gen_fresh_mark_spec).
 Hint Extern 1 (RegisterSpec vertex_eq) => Provide (provide_specO vertex_eq_spec).
-Hint Extern 1 (RegisterSpec mark_eq) => Provide (provide_specO mark_eq_spec).
-Hint Extern 1 (RegisterSpec get_mark) => Provide (provide_specO get_mark_spec).
+Hint Extern 1 (RegisterSpec is_marked) => Provide (provide_specO is_marked_spec).
 Hint Extern 1 (RegisterSpec set_mark) => Provide (provide_specO set_mark_spec).
 Hint Extern 1 (RegisterSpec get_level) => Provide (provide_specO get_level_spec).
 Hint Extern 1 (RegisterSpec set_level) => Provide (provide_specO set_level_spec).

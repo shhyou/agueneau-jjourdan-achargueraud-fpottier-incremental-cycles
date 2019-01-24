@@ -660,7 +660,7 @@ Proof.
   { intros y ys' stack'' Hys'. xpull.
     intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&Hpot&Hleft).
     (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' false). xapp. xpay.
-    xapps~. xapps~. xif.
+    xapp~. intros Hismarked. xif.
     { (* we found a cycle; stop the traversal *)
       apply xret_lemma. hsimpl leftover. piggybank: *rhs. splits~;[|].
       { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv. unfolds~. }

@@ -278,7 +278,7 @@ Proof.
       xapps~. xif.
       { (* y = target *)
         subst y. xbreak~. subst invfuel. splits~. }
-      xapps~. xapps~. xif.
+      xapps~. intros. xif.
       { (* M y = m *)
         xcontinue~.
         subst invfuel. rewrite mkedges_cons in Hinvb'.
