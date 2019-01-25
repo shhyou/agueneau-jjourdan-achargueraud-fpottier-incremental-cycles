@@ -34,6 +34,7 @@ Implicit Types x y z : vertex.
 Implicit Types G : graph vertex.
 Implicit Types L : vertex -> int. (* levels *)
 Implicit Types M : vertex -> mark. (* marks *)
+Implicit Types Ms : set mark. (* valid marks *)
 Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
 Local Ltac auto_tilde ::= eauto with graph maths.
@@ -535,7 +536,7 @@ Definition visit_forward_spec :
   sigT (fun (potential_cst : Z) =>
   (0 <= potential_cst) *
   spec1 [cost] (
-    forall g G L0 L M I0 I,
+    forall g G L0 L M Ms I0 I,
     forall (new_level: int) (source: vertex)
            (m: mark) (stack: list vertex) (visited: set vertex) (visited_edge: set (vertex * vertex)),
     forall leftover_credits,
@@ -547,9 +548,9 @@ Definition visit_forward_spec :
            \$ (2 * potential_cst * potential G L) \*
            \$ (2 * potential_cst * card (edges G)) \*
            \$ (2 * potential_cst * leftover_credits) \*
-           IsRawGraph g G L M I)
+           IsRawGraph g G L M Ms I)
       POST (fun (res: forward_traversal_result_) =>
-        Hexists L' I', IsRawGraph g G L' M I' \*
+        Hexists L' I', IsRawGraph g G L' M Ms I' \*
         (match res with
          | ForwardCyclic => \[]
          | ForwardCompleted =>
@@ -641,7 +642,7 @@ Proof.
   xapply (>> (spec interruptible_fold_remaining_spec)
     (fun (ys': list vertex) (stack'': list vertex) (interrupted: bool) =>
       Hexists L' I' visited visited_edge ys'', Hexists leftover,
-      IsRawGraph g G L' M I' \*
+      IsRawGraph g G L' M Ms I' \*
       \$ cred_inv ys'' stack'' L' interrupted \*
       \$ (2 * potential_cst * leftover) \*
       \[ invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'')
@@ -863,17 +864,17 @@ Qed.
 
 Definition forward_traversal_spec :
   spec1 [cost] (
-    forall g G L M I (w: vertex) (new_w_level: int) (visited_backward: mark),
+    forall g G L M Ms I (w: vertex) (new_w_level: int) (visited_backward: mark),
     w \in vertices G ->
     L w < new_w_level ->
     M w <> visited_backward ->
     app forward_traversal [g w new_w_level visited_backward]
       PRE (\$ cost tt \*
            \$ ϕ G L \*
-           IsRawGraph g G L M I \*
+           IsRawGraph g G L M Ms I \*
            \[ Inv G L I ])
       POST (fun (res: forward_traversal_result_) =>
-        Hexists L' I', IsRawGraph g G L' M I' \*
+        Hexists L' I', IsRawGraph g G L' M Ms I' \*
         \[ L' w = new_w_level /\
            (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
          match res with

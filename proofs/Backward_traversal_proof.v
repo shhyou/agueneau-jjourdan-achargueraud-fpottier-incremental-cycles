@@ -32,6 +32,7 @@ Implicit Types x y z : vertex.
 Implicit Types G : graph vertex.
 Implicit Types L : vertex -> int. (* levels *)
 Implicit Types M : vertex -> mark. (* marks *)
+Implicit Types Ms : set mark. (* valid marks *)
 Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
 Local Ltac auto_tilde ::= eauto with graph maths.
@@ -182,16 +183,17 @@ Lemma visit_backward_spec_raw :
   sig (fun c =>
   0 <= a /\
   0 <= b /\
-  (forall g G L M I,
+  (forall g G L M Ms I,
    forall (source target: vertex) (m: mark) (fuel: int) visited_edge (stack: list vertex),
    let cost := (fun '(x, y) => a * x + b * y + c) in
+     m \in Ms ->
      0 <= fuel ->
      Inv G L I ->
      invb G L M m source target visited_edge stack nil ->
      app visit_backward [g target m fuel stack]
-       PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M I)
+       PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M Ms I)
        POST (fun (res: visit_backward_result_) =>
-         Hexists M', IsRawGraph g G L M' I \*
+         Hexists M', IsRawGraph g G L M' Ms I \*
          \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
             M' target <> m /\
             M' source = m /\
@@ -215,7 +217,7 @@ Proof.
   exists a b c. splits~.
   introv. sets_eq measure: (fuel + length stack). gen M visited_edge fuel stack.
   induction_wf IH: (downto (-1)) measure. hide IH.
-  introv -> Hfuel HInv Hinvb.
+  introv -> Hm Hfuel HInv Hinvb.
   xcf. weaken. xpay. xvals. xmatch_no_intros.
   { (* VisitBackwardCompleted *)
     intros ->. xrets. splits~; try apply Hinvb. applys~ invb_complete. }
@@ -252,7 +254,7 @@ Proof.
   xlet as [[stack'' fuel'] interrupted].
   xapp_spec (spec interruptible_fold_remaining_spec) (* FIXME *)
     (fun (ys': list vertex) '(stack'', fuel') (interrupted: bool) =>
-      Hexists M' visited_edge' ys'', IsRawGraph g G L M' I \*
+      Hexists M' visited_edge' ys'', IsRawGraph g G L M' Ms I \*
       \$ cred_inv fuel' interrupted \*
       \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
          (if interrupted then True else ys'' = ys') /\
@@ -375,7 +377,7 @@ Lemma backward_traversal_spec_raw :
   sigT (fun a =>
   sig (fun b =>
   0 <= a /\
-  (forall fuel g G L M I (v w: vertex),
+  (forall fuel g G L M Ms I (v w: vertex),
    let cost := (fun n => a * n + b) in
    0 <= fuel ->
    v <> w ->
@@ -384,10 +386,10 @@ Lemma backward_traversal_spec_raw :
    L w <= L v ->
    Inv G L I ->
    app backward_traversal [fuel g v w]
-     PRE (\$ cost fuel \* IsRawGraph g G L M I)
+     PRE (\$ cost fuel \* IsRawGraph g G L M Ms I)
      POST (fun (res: backward_traversal_result_) =>
-       Hexists M',
-         IsRawGraph g G L M' I \*
+       Hexists M' Ms',
+         IsRawGraph g G L M' Ms' I \*
          \[ Inv G L I /\
             match res with
             | BackwardCyclic => reachable (has_edge G) w v
@@ -415,7 +417,10 @@ Proof.
   defer Ha: (0 <= a). splits~.
   introv Hfuel Hvw Hv Hw Hlevels HInv. xcf.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
-  xapps~. xapps~. xapp~ as visit_res.
+  xapps~. xapps~.
+  { rew_set. auto. }
+  xapp~ as visit_res.
+  { rew_set. auto. }
   { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~. }
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.

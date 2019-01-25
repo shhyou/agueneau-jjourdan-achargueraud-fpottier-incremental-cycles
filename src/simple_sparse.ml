@@ -43,51 +43,56 @@ let rec interruptible_fold f l acc =
 
 (******************************************************************************)
 (* The implementation of the algorithm only depends on an abstract graph
-   structure, assuming it provides the following types and functions.
+   structure, assuming it provides the following types and functions. *)
 
-   For the time being, we avoid using functors and provide dummy implementations
-   for what will be functor arguments. *)
-
-type graph
-type vertex
-type mark
+type mark = int
+type graph = {
+    mutable next_mark : mark
+}
+type vertex = {
+    mutable outgoing : vertex list;
+    mutable incoming : vertex list;
+    mutable mark : mark;
+    mutable level : int
+}
 
 let get_fresh_mark (g: graph): mark =
-  assert false
+  let res = g.next_mark in
+  g.next_mark <- res + 1;
+  res
 let mark_eq (m1: mark) (m2: mark): bool =
-  assert false
+  m1 = m2
 
 let vertex_eq (n1: vertex) (n2: vertex): bool =
-  assert false
+  n1 == n2
 let get_mark (g: graph) (n: vertex): mark =
-  assert false
+  n.mark
 let set_mark (g: graph) (n: vertex) (m: mark): unit =
-  assert false
+  n.mark <- m
 let get_level (g: graph) (n: vertex): int =
-  assert false
+  n.level
 let set_level (g: graph) (n: vertex) (l: int): unit =
-   assert false
+  n.level <- l
 
-let incoming (g: graph) (n: vertex): vertex list =
-  assert false
+let get_incoming (g: graph) (n: vertex): vertex list =
+  n.incoming
 let clear_incoming (g: graph) (n: vertex): unit =
-  assert false
+  n.incoming <- []
 
 let add_incoming (g: graph) (n1: vertex) (n2: vertex): unit =
-  assert false
+  n1.incoming <- n2::n1.incoming
 let set_incoming_singleton (g: graph) (n1: vertex) (n2: vertex): unit =
-  assert false
+  n1.incoming <- [n2]
 
-let outgoing (g: graph) (n: vertex): vertex list =
-  assert false
+let get_outgoing (g: graph) (n: vertex): vertex list =
+  n.outgoing
 
 let raw_add_edge (g: graph) (n1: vertex) (n2: vertex): unit =
-  assert false
-let contains_edge (g: graph) (n1: vertex) (n2: vertex): bool =
-  assert false
+  n1.outgoing <- n2::n1.outgoing;
+  if n1.level = n2.level then n2.incoming <- n1::n2.incoming
 
 let raw_add_vertex (g: graph) (n: vertex): unit =
-  assert false
+  ()
 
 (******************************************************************************)
 (* The cycle detection algorithm, implemented as an [add_edge] function on
@@ -132,7 +137,7 @@ let rec visit_backward
           Continue (y :: stack, fuel - 1)
         end
       end
-    ) (incoming g vertex) (stack, fuel)
+    ) (get_incoming g vertex) (stack, fuel)
     in
     if interrupted then
       if fuel = -1 then VisitBackwardInterrupted else VisitBackwardCyclic
@@ -216,7 +221,7 @@ let rec visit_forward
         end else (* y_level > new_level *)
           Continue stack
       end
-    ) (outgoing g x) stack
+    ) (get_outgoing g x) stack
     in
     if interrupted then ForwardCyclic
     else visit_forward g new_level visited_backward stack
@@ -248,9 +253,6 @@ let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
   let succeed () = (raw_add_edge g v w; EdgeAdded) in
   if vertex_eq v w then
     EdgeCreatesCycle
-  else if contains_edge g v w then
-    (* The edge is already present in the graph *)
-    EdgeAdded
   else if get_level g w > get_level g v then
     (* There cannot be a path from [w] to [v], as levels form a
        pseudo-lexicographic ordering: edges always go to equal or increasing

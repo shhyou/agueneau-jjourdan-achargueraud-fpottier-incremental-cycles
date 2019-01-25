@@ -167,36 +167,39 @@ Lemma add_edge_spec_raw :
   forall g G v w,
   v \in vertices G ->
   w \in vertices G ->
+  ~ has_edge G v w ->
   app add_edge_or_detect_cycle [g v w]
     PRE (IsGraph g G \* \$ (ψ₁_cst * Δψ₁ G v w + ψ₁_cst))
     POST (fun (res: add_edge_result_) =>
       match res with
       | EdgeAdded => IsGraph g (G \+> (v, w))
       | EdgeCreatesCycle =>
-        Hexists M' L' I', IsRawGraph g G M' L' I' \*
+        Hexists M' Ms' L' I', IsRawGraph g G M' Ms' L' I' \*
         \[ reachable (has_edge G) w v ]
       end)).
 Proof.
   begin defer assuming ψ₁_cst in _g. exists ψ₁_cst. split; [defer|].
-  introv Hv Hw. xcf.
-  xchange IsGraph_open. xpull; => L M I HInv.
+  introv Hv Hw Hvw. xcf.
+  xchange IsGraph_open. xpull; => L M Ms I HInv.
   weaken (ψ₁_cst * Δψ₁ G v w + ψ₁_cst). (* TODO: uconstr *)
   xpay.
   (* Specification for the [success] local function *)
   (* FIXME?: explicit cost *)
-  xfun (fun success => forall M' L' I',
+  xfun (fun success => forall M' Ms' L' I',
     ~ has_edge G v w ->
     Inv (G \+> (v, w)) L' (I_add_edge L' I' v w) ->
+    v \notin I' w ->
     app success [tt]
     PRE (\$ (cost raw_add_edge_spec tt + 1) \*
          \$ (2 * potential_cst * Δψ₁ G v w) \*
          \$ ϕ G L' \*
-         IsRawGraph g G L' M' I')
+         IsRawGraph g G L' M' Ms' I')
     POST (fun (res: add_edge_result_) =>
       IsGraph g (G \+> (v, w)) \*
       \[ res = EdgeAdded ])
   ).
-  { weaken (cost raw_add_edge_spec tt + 1). xpay. xapp~. xret~. 2: math.
+  { weaken (cost raw_add_edge_spec tt + 1). xpay. xapp~.
+    xret~. 2:unfold mark_; math.
     rewrite (Δψ₁_to_ϕ L') //.
     (* XXX xchange~ IsGraph_close. *)
     xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. autos.
@@ -211,26 +214,25 @@ Proof.
   { (* v = w *)
     subst w. eapply xret_lemma. hsimpl~.
     piggybank: *rhs. applys~ ϕ_nonneg. apply rtclosure_refl. }
-  xapps~. xif_guard as XX.
-  { (* The edge is already in the graph *)
-    rewrite~ add_edge_redundant. xchange~ IsGraph_close.
-    (* FIXME *) eapply xret_lemma. hsimpl. piggybank: *rhs. }
   xapps~. xapps~. xif as CC.
   { (* L w > L v *)
     xapp~.
     { apply~ Inv_add_edge.
       { intro. forwards~: Inv_pseudotopo_reachable w v. math. }
       { intro z. forwards~: Inv_edges_below z. } }
+    { rewrites (>> Inv_incoming HInv). intros [??]. math. }
     { hpull;=> ->. hsimpl. } }
   asserts~: (L w <= L v). clear CC.
   xapps~. xapp~ L as bres. now forwards~: Inv_levels L v.
-  intros M' (HI & Hres). xmatch.
+  intros M' Ms' (HI & Hres). xmatch.
   { (* BackwardCyclic *)
     xrets~. applys~ ϕ_nonneg. }
   { (* BackwardAcyclic *)
-    unpack. xapp. intro. now forwards~: rtclosure_once.
-    apply~ Inv_add_edge. intro z. forwards~: Inv_edges_below z.
-    hpull;=> ->. hsimpl~. }
+    unpack. xapp.
+    { intro. now forwards~: rtclosure_once. }
+    { apply~ Inv_add_edge. intro z. forwards~: Inv_edges_below z. }
+    { rewrites (>> Inv_incoming HInv). intros [? _]. tauto. }
+    { hpull;=> ->. hsimpl~. } }
   { (* BackwardForward *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xlet as fres. xapp_no_simpl; try hsimpl; autos~.
@@ -242,30 +244,26 @@ Proof.
       applys~ (>> rtclosure_trans t). applys~ Hres3. }
     { (* ForwardCompleted *)
       xpull. intros (Rnomark & HI'). xapp. now auto.
-      2: hpull;=> ->; hsimpl.
-      destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
-      { assert (~ reachable (has_edge G) w v).
-        { intro Rwv. forwards~ (z1&z2&?): path_crossing_edge L w v.
-          unpack. forwards~: Rnomark z1 z2. }
-        assert (L' v = new_level).
-        { forwards~ [?|?]: HL' v. false. }
-        apply~ Inv_add_edge. intro. applys~ enough_edges_below1. apply HI'. }
-
-      { assert (~ reachable (has_edge G) w v).
-        { intro Rwv. forwards~ [|(z&?&?)]: rtclosure_inv_r Rwv.
-          forwards~: Rnomark z v. forwards~: Inv_pseudotopo L z v. }
-        assert (L' v + 1 = new_level).
-        { forwards~ [?|?]: HL' v. false. }
-        apply~ Inv_add_edge. intro. applys~ enough_edges_below2. apply HI'. } } }
+      { destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
+        { assert (~ reachable (has_edge G) w v).
+          { intro Rwv. forwards~ (z1&z2&?): path_crossing_edge L w v.
+            unpack. forwards~: Rnomark z1 z2. }
+          assert (L' v = new_level).
+          { forwards~ [?|?]: HL' v. false. }
+          apply~ Inv_add_edge. intro. applys~ enough_edges_below1. apply HI'. }
+        { assert (~ reachable (has_edge G) w v).
+          { intro Rwv. forwards~ [|(z&?&?)]: rtclosure_inv_r Rwv.
+            forwards~: Rnomark z v. forwards~: Inv_pseudotopo L z v. }
+          assert (L' v + 1 = new_level).
+          { forwards~ [?|?]: HL' v. false. }
+          apply~ Inv_add_edge. intro. applys~ enough_edges_below2. apply HI'. } }
+      { rewrites (>> Inv_incoming HI'). intros [? _]. tauto. }
+      { hpull;=> ->; hsimpl. } } }
 
   rewrite -/backward_traversal_cost_a -/backward_traversal_cost_b.
-  case_if.
-  { rewrite /Δψ₁ add_edge_redundant //.
-    pols. rewrite Z.add_0_r (Z.max_r 0). apply cost_nonneg. defer. }
-  { deferred?: (0 <= ψ₁_cst). forwards~: Δψ₁_nonneg v w.
-    repeat case_max; ring_simplify;
-      try rewrite (Δψ₁_Lv v w) //; cancel_factors (Δψ₁ G v w); auto;
-        defer. }
+  deferred?: (0 <= ψ₁_cst). forwards~: Δψ₁_nonneg v w.
+  repeat case_max; ring_simplify;
+    try rewrite (Δψ₁_Lv v w) //; cancel_factors (Δψ₁ G v w); auto; defer.
   end defer.
   (* fixme: elia stack overflows here *)
   exists_big c Z. repeat split; big.
@@ -310,7 +308,7 @@ Lemma add_vertex_spec_raw :
     POST (fun (_:unit) => IsGraph g (G \++ v))).
 Proof.
   begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. split; [defer|].
-  intros *. xcf. xchange IsGraph_open. xpull;=> L M I HInv.
+  intros *. xcf. xchange IsGraph_open. xpull;=> L M Ms I HInv.
   weaken (ψ₂_cst * Δψ₂ G v + ψ₂_cst).
   xpay. xapp_no_simpl~. { piggybank_split_for_later. hsimpl. piggybank: *rhs. }
   { intros _. xchange IsGraph_close.
@@ -338,6 +336,7 @@ Definition ψ (m n : Z) :=
 Theorem add_edge_spec : forall g G v w,
   v \in vertices G ->
   w \in vertices G ->
+  ~ has_edge G v w ->
   app add_edge_or_detect_cycle [g v w]
     PRE (IsGraph g G \*
          \$ (ψ (card (edges G) + 1) (card (vertices G)) -
@@ -346,7 +345,7 @@ Theorem add_edge_spec : forall g G v w,
       match res with
       | EdgeAdded => IsGraph g (G \+> (v, w))
       | Cycle =>
-        Hexists M' L' I', IsRawGraph g G M' L' I' \*
+        Hexists M' Ms' L' I', IsRawGraph g G M' Ms' L' I' \*
         \[ reachable (has_edge G) w v ]
       end).
 Proof.

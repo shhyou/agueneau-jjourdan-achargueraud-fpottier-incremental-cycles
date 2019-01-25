@@ -16,22 +16,22 @@ Section Graph.
 Context `{GM: GraphModel vertex}.
 
 Definition IsGraph g G : hprop :=
-  Hexists L M I,
-  IsRawGraph g G L M I
+  Hexists L M Ms I,
+  IsRawGraph g G L M Ms I
   \* \$ ϕ G L
   \* \[ Inv G L I ].
 
 Definition IsDegradedGraph g G : hprop :=
-  Hexists L M I, IsRawGraph g G L M I.
+  Hexists L M Ms I, IsRawGraph g G L M Ms I.
 
 Lemma IsGraph_open : forall g G,
   IsGraph g G ==>
-  Hexists L M I, IsRawGraph g G L M I \* \$ ϕ G L \* \[ Inv G L I ].
+  Hexists L M Ms I, IsRawGraph g G L M Ms I \* \$ ϕ G L \* \[ Inv G L I ].
 Proof. intros. xunfolds~ IsGraph. Qed.
 
-Lemma IsGraph_close : forall g G L M I,
+Lemma IsGraph_close : forall g G L M Ms I,
   Inv G L I ->
-  IsRawGraph g G L M I \* \$ ϕ G L ==> IsGraph g G.
+  IsRawGraph g G L M Ms I \* \$ ϕ G L ==> IsGraph g G.
 Proof. intros. xunfolds~ IsGraph. Qed.
 
 (* [Graph] and [DegradedGraph] are affine: they can be GCd (since the underlying
@@ -51,7 +51,7 @@ Lemma IsGraph_affine : forall g G,
   affine (IsGraph g G).
 Proof.
   intros. unfold IsGraph.
-  affine. intros L. affine. intros M. affine. intros I.
+  affine. intros L. affine. intros M. affine. intros I. affine. intros Ms.
   apply affine_star; [affine|].
   apply affine_prop_r. intros ?. affine. rewrite le_zarith. applys~ ϕ_nonneg.
 Qed.
@@ -65,8 +65,8 @@ Lemma IsDegradedGraph_affine : forall g G,
   affine (IsDegradedGraph g G).
 Proof. intros. unfold IsDegradedGraph. affine. Qed.
 
-Lemma IsGraph_init : forall g M,
-  IsRawGraph g graph_empty (const 1) M (const \{}) ==>
+Lemma IsGraph_init : forall g M Ms,
+  IsRawGraph g graph_empty (const 1) M Ms (const \{}) ==>
   IsGraph g graph_empty.
 Proof.
   intros. hchange IsGraph_close.
