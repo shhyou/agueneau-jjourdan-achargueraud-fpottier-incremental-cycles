@@ -263,8 +263,8 @@ Lemma enough_edges_below_bump_level_notreachable: forall G L source new_level y 
   enough_edges_below G L z ->
   enough_edges_below G (fupdate L y new_level) z.
 Proof.
-  introv HLy HRy HRz HEz.
-  intros Hz. fupdate_case_in Hz. fupdate_case.
+  introv HLy HRy HRz HEz. unfold enough_edges_below in *.
+  fupdate_case.
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
   applys~ card_le_of_incl'. applys~ coacc_edges_at_level_new_levels.
   intros u Huz Hu. fupdate_case. substs~. false.
@@ -277,8 +277,8 @@ Lemma enough_edges_below_bump_level_abovelevel: forall G L new_level y z,
   enough_edges_below G L z ->
   enough_edges_below G (fupdate L y new_level) z.
 Proof.
-  introv HLy HLz HEz.
-  intros Hz. fupdate_case_in Hz. now substs~. fupdate_case.
+  introv HLy HLz HEz. unfold enough_edges_below in *.
+  fupdate_case; [ now subst~ |].
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
   applys~ card_le_of_incl'. applys~ coacc_edges_at_level_new_levels.
   intros u Huz Hu. fupdate_case. substs~.
@@ -661,7 +661,7 @@ Proof.
   { intros y ys' stack'' Hys'. xpull.
     intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&Hpot&Hleft).
     (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' false). xapp. xpay.
-    xapps~. xapps~. xif.
+    xapp~. intros Hismarked. xif.
     { (* we found a cycle; stop the traversal *)
       apply xret_lemma. hsimpl leftover. piggybank: *rhs. splits~;[|].
       { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv. unfolds~. }
@@ -797,16 +797,20 @@ Definition visit_forward_specO := snd (projT2 visit_forward_spec).
 (* At this point, we can define the potential function for the whole graph,
    since only [forward_traversal] uses it. *)
 
+Definition ϕ_cst := 2 * potential_cst.
+Lemma ϕ_cst_nonneg : 0 <= ϕ_cst.
+Proof. rewrite /ϕ_cst -potential_cst_nonneg //. Qed.
+Hint Resolve ϕ_cst_nonneg.
+
 Definition ϕ G L :=
-  2 * potential_cst * potential G L +
-  2 * potential_cst * card (edges G).
+  ϕ_cst * (potential G L + card (edges G)).
 
 Lemma ϕ_nonneg : forall G L I,
   Inv G L I ->
   0 <= ϕ G L.
 Proof.
-  intros. unfold ϕ. forwards~: Inv_potential_nonneg. lets: potential_cst_nonneg.
-  math_nia.
+  intros. rewrite /ϕ /ϕ_cst. forwards~: Inv_potential_nonneg.
+  lets: potential_cst_nonneg. math_nia.
 Qed.
 
 (******************************************************************************)
@@ -902,9 +906,9 @@ Proof.
     rewrite potential_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
     rewrite -Inv_potential_nonneg // Z.add_0_l. apply card_le_of_incl'.
     now apply finite_graph_edges. now apply edges_unvisited_edges. }
-  { rewrite /ϕ credits_split_eq. hsimpl.
+  { rewrite /ϕ Z.mul_add_distr_l credits_split_eq. hsimpl.
     piggybank+ (cost visit_forward_specO _). piggybank: *.
-    rewrite -/potential_cst stack_potential_cons stack_potential_nil. pols.
+    rewrite -/potential_cst /ϕ_cst stack_potential_cons stack_potential_nil. pols.
     rewrite potential_bump_levels_sub //. pols. piggybank: * done. }
 
   intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). piggybank: *0.
@@ -913,7 +917,7 @@ Proof.
     { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
       applys~ covariant_rtclosure. rel_crush. } }
   { destruct Hres as (?&?&?&?&HR). hsimpl~.
-    { rewrite /ϕ -/potential_cst credits_split_eq. hsimpl~. }
+    { rewrite /ϕ -/potential_cst Z.mul_add_distr_l credits_split_eq. hsimpl~. }
     splits~;[|].
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
       now apply HInv. unfolds~. }

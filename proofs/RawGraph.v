@@ -89,10 +89,10 @@ Proof.
     { simpl. affine=>outl. affine=>inl. affine. apply affine_record_repr. } }
 Qed.
 
-Lemma get_fresh_mark_spec :
+Lemma gen_fresh_mark_spec :
   spec1 [cost]
     (forall g G L M Ms I,
-     app get_fresh_mark [g]
+     app gen_fresh_mark [g]
        PRE (\$ cost tt \* IsRawGraph g G L M Ms I)
        POST (fun (m:mark) => IsRawGraph g G L M (Ms \u \{m}) I \*
                                        \[ forall n, M n <> m ])).
@@ -119,27 +119,18 @@ Proof.
   cleanup_cost. monotonic. dominated.
 Qed.
 
-Lemma mark_eq_spec :
+Lemma is_marked_spec :
   spec1 [cost]
-    (forall (m n: mark),
-     app mark_eq [m n]
-       PRE (\$ cost tt)
-       POST \[= isTrue (m = n)]).
-Proof.
-  xspecO_refine straight_line. introv. xcf. xpay. xret~.
-  cleanup_cost. monotonic. dominated.
-Qed.
-
-Lemma get_mark_spec :
-  spec1 [cost]
-    (forall g G L M Ms I (x: vertex),
+    (forall g G L M Ms I (x: vertex) (m: mark),
      x \in vertices G ->
-     app get_mark [g x]
+     app is_marked [g x m]
        PRE (\$ cost tt \* IsRawGraph g G L M Ms I)
-       POST (fun m => IsRawGraph g G L M Ms I \* \[m = M x])).
+       POST (fun (b:bool) => IsRawGraph g G L M Ms I \*
+                                  \[if b then M x = m else M x <> m])).
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
-  rewrites~ (>>Vertices_isolate x). xpull=>m Hm ???. xapp. hsimpl~.
+  rewrites~ (>>Vertices_isolate x). xpull=>m' [Hm' ?] ???. xapps. xret.
+  hsimpl~. case_if~.
   cleanup_cost. monotonic. dominated.
 Qed.
 
@@ -391,10 +382,9 @@ Qed.
 
 End RawGraph.
 
-Hint Extern 1 (RegisterSpec get_fresh_mark) => Provide (provide_specO get_fresh_mark_spec).
+Hint Extern 1 (RegisterSpec gen_fresh_mark) => Provide (provide_specO gen_fresh_mark_spec).
 Hint Extern 1 (RegisterSpec vertex_eq) => Provide (provide_specO vertex_eq_spec).
-Hint Extern 1 (RegisterSpec mark_eq) => Provide (provide_specO mark_eq_spec).
-Hint Extern 1 (RegisterSpec get_mark) => Provide (provide_specO get_mark_spec).
+Hint Extern 1 (RegisterSpec is_marked) => Provide (provide_specO is_marked_spec).
 Hint Extern 1 (RegisterSpec set_mark) => Provide (provide_specO set_mark_spec).
 Hint Extern 1 (RegisterSpec get_level) => Provide (provide_specO get_level_spec).
 Hint Extern 1 (RegisterSpec set_level) => Provide (provide_specO set_level_spec).

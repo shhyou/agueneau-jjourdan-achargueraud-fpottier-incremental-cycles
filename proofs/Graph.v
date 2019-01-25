@@ -71,10 +71,14 @@ Lemma IsGraph_init : forall g M Ms,
 Proof.
   intros. hchange IsGraph_close.
   - apply Inv_init.
-  - rewrite /ϕ /const graph_empty_edges card_empty Z.mul_0_r Z.add_0_r.
+  - rewrite /ϕ /const graph_empty_edges card_empty Z.add_0_r.
     rewrite potential_graph_empty Z.mul_0_r credits_zero_eq. hsimpl.
   - hsimpl.
 Qed.
+
+Lemma IsGraph_acyclic : forall g G,
+  IsGraph g G ==> IsGraph g G \* \[ acyclic G ].
+Proof. intros. xunfold IsGraph. hsimpl~. applys~ Inv_acyclic. Qed.
 
 End Graph.
 

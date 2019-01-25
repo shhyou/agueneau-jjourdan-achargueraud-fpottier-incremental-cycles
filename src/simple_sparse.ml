@@ -56,17 +56,15 @@ type vertex = {
     mutable level : int
 }
 
-let get_fresh_mark (g: graph): mark =
+let gen_fresh_mark (g: graph): mark =
   let res = g.next_mark in
   g.next_mark <- res + 1;
   res
-let mark_eq (m1: mark) (m2: mark): bool =
-  m1 = m2
 
 let vertex_eq (n1: vertex) (n2: vertex): bool =
   n1 == n2
-let get_mark (g: graph) (n: vertex): mark =
-  n.mark
+let is_marked (g: graph) (n: vertex) (m: mark): bool =
+  n.mark = m
 let set_mark (g: graph) (n: vertex) (m: mark): unit =
   n.mark <- m
 let get_level (g: graph) (n: vertex): int =
@@ -129,7 +127,7 @@ let rec visit_backward
         if vertex_eq y target then
           (* A path to [target] has been found *)
           Break (stack, fuel)
-        else if mark_eq (get_mark g y) mark then
+        else if is_marked g y mark then
           (* This vertex has already been visited, skip it *)
           Continue (stack, fuel - 1)
         else begin
@@ -168,7 +166,7 @@ let backward_traversal
     (g: graph) (v: vertex) (w: vertex):
   backward_traversal_result
   =
-  let mark = get_fresh_mark g in
+  let mark = gen_fresh_mark g in
   let v_level = get_level g v in
   set_mark g v mark;
   match visit_backward g w mark fuel [v] with
@@ -198,7 +196,7 @@ type forward_traversal_result =
    If a vertex that has been visited during the backward traversal phase is
    encountered, return [ForwardCyclic]. Otherwise, return [ForwardCompleted]. *)
 let rec visit_forward
-    (g: graph) (new_level: int) (visited_backward: mark)
+    (g: graph) (new_level: int) (visited: mark)
     (stack: vertex list):
   forward_traversal_result
   =
@@ -206,7 +204,7 @@ let rec visit_forward
   | [] -> ForwardCompleted
   | x :: stack ->
     let stack, interrupted = interruptible_fold (fun y stack ->
-      if mark_eq visited_backward (get_mark g y) then
+      if is_marked g y visited then
         (* We found a path to a marked vertex *)
         Break stack
       else begin
@@ -224,7 +222,7 @@ let rec visit_forward
     ) (get_outgoing g x) stack
     in
     if interrupted then ForwardCyclic
-    else visit_forward g new_level visited_backward stack
+    else visit_forward g new_level visited stack
 
 (* The whole forward traversal phase (Step 3 of the algorithm). Explores the
    graph forwards starting from [w], updating the levels and incoming edges
@@ -233,12 +231,12 @@ let rec visit_forward
    This function is a simple wrapper over [visit_forward].
 *)
 let forward_traversal
-    (g: graph) (w: vertex) (new_w_level: int) (visited_backward: mark):
+    (g: graph) (w: vertex) (new_w_level: int) (visited: mark):
   forward_traversal_result
   =
   clear_incoming g w;
   set_level g w new_w_level;
-  visit_forward g new_w_level visited_backward [w]
+  visit_forward g new_w_level visited [w]
 
 
 type add_edge_result =

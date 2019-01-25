@@ -34,8 +34,8 @@ Definition levels_pseudotopo G L :=
     L x <= L y.
 
 Definition enough_edges_below G L x :=
-  L x > 1 ->
-  L x - 1 <= card (coacc_edges_at_level G L (L x - 1) x).
+  let k := L x - 1 in
+  k <= card (coacc_edges_at_level G L k x).
 
 Record InvExcept E G L I := {
   Inv_acyclic :
@@ -166,7 +166,7 @@ Lemma enough_edges_below_add_edge1 : forall G L x y z,
   enough_edges_below G L z ->
   enough_edges_below (G \+> (y, x)) L z.
 Proof.
-  introv Hx Hy H. intros Hz. specializes H Hz.
+  introv Hx Hy H. unfold enough_edges_below in *.
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); auto.
   apply~ card_le_of_incl'.
   unfold coacc_edges_at_level.
@@ -183,8 +183,7 @@ Lemma enough_edges_below_reachable : forall G L x y,
   L x = L y ->
   enough_edges_below G L y.
 Proof.
-  introv Hx Hxy HLxy.
-  intros HLy. specializes Hx __. math.
+  introv Hx Hxy HLxy. unfold enough_edges_below in *.
   transitivity (card (coacc_edges_at_level G L (L x - 1) x)); autos~.
   apply~ card_le_of_incl'. rewrite HLxy. unfold coacc_edges_at_level.
   forwards~: coacc_edges_reachable x y.
@@ -209,7 +208,7 @@ Lemma enough_edges_below_add_edge3 : forall G L x y,
   L y = L x + 1 ->
   enough_edges_below (G \+> (x, y)) L y.
 Proof.
-  introv ? ? HLx HEx HLy.
+  introv ? ? HLx HEx. unfold enough_edges_below.
   rewrite HEx. ring_simplify. transitivity (card (coacc_edges_at_level G L (L x) x)); autos~.
   apply~ card_le_of_incl'. unfold coacc_edges_at_level.
   forwards~: edges_at_level_add_edge_incl G L (L x) x y.
@@ -223,7 +222,7 @@ Lemma enough_edges_below_add_vertex : forall G L x y,
   enough_edges_below (G \++ x) L y.
 Proof.
   introv HE. unfold enough_edges_below in *.
-  intros HLy. specialize (HE HLy). rewrite coacc_edges_at_level_add_vertex //.
+  rewrite coacc_edges_at_level_add_vertex //.
 Qed.
 
 (* FIXME: use elsewhere where needed *)
@@ -239,7 +238,7 @@ Proof.
   { rewrite incoming_level_as_sets /const.
     apply fun_ext_1; intro. rew_set. intro.
     rew_set. rewrite /has_edge graph_empty_edges. rew_set. tauto. }
-  { intro x. right. unfold enough_edges_below. intro H. unfold const in H. false~. }
+  { intro x. right. unfold enough_edges_below. unfold const. math. }
 Qed.
 
 (* forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level) *)

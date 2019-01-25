@@ -28,6 +28,19 @@ Theorem dominated_ψ :
        + n).
 Proof. apply Simple_sparse_proof.dominated_ψ. Qed.
 
+(* ψ is non-negative *)
+Theorem ψ_nonneg : forall m n,
+  0 <= m -> 0 <= n ->
+  0 <= ψ m n.
+Proof. apply Simple_sparse_proof.ψ_nonneg. Qed.
+
+(* ψ is monotonic *)
+Lemma ψ_mono : forall m n m' n',
+  0 <= m <= m' ->
+  n <= n' ->
+  ψ m n <= ψ m' n'.
+Proof. apply Simple_sparse_proof.ψ_mono. Qed.
+
 (* Adding a vertex or an edge costs the variation of ψ *)
 
 (* Adding a vertex to a graph with m edges and n vertices has cost

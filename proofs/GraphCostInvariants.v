@@ -85,7 +85,7 @@ Proof.
   introv INV. induction_wf IH: (downto 1) k. introv [x <-].
   forwards~ [HLx%Z.lt_gt|<-]%Zle_lt_or_eq : Inv_levels x; cycle 1.
   { apply (Rle_trans _ 0%R). unfold Rsqr. lra. apply IZR_le. math. }
-  forwards~ Hcard : Inv_edges_below x HLx.
+  forwards~ Hcard : Inv_edges_below x. unfold enough_edges_below in Hcard.
   forwards IH' : IH (L x - 1); [math| |].
   { assert (exists e, e \in coacc_edges_at_level G L (L x - 1) x)
       as [[a b] [[?[??]]?]]; [|now eauto].
@@ -141,7 +141,8 @@ Proof.
   introv INV. induction_wf IH: (downto 1) k. introv [x <-].
   forwards~ [HLx%Z.lt_gt|HLx]%Zle_lt_or_eq : Inv_levels x; cycle 1.
   { rewrite <- HLx. ring_simplify. apply IZR_le. math. }
-  forwards~ Hcard_edges : Inv_edges_below x HLx.
+  forwards~ Hcard_edges : Inv_edges_below x.
+  unfold enough_edges_below in Hcard_edges.
   forwards IH' : IH (L x - 1); [math| |].
   { assert (exists e, e \in coacc_edges_at_level G L (L x - 1) x)
       as [[a b] [[?[??]]?]]; [|now eauto].
@@ -236,12 +237,11 @@ Proof.
     rewrite Rpower_plus Rpower_1 ?Rpower_sqrt; lra.
 Qed.
 
-Lemma Inv_level_upper_bound : forall G L I k,
+Lemma Inv_level_upper_bound : forall G L I x,
   Inv G L I ->
-  (exists x, L x = k) ->
-  k <= level_upper_bound (card (edges G)) (card (vertices G)).
+  L x <= level_upper_bound (card (edges G)) (card (vertices G)).
 Proof.
-  introv ??. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
+  introv ?. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
   eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_vertices.
 Qed.
 
