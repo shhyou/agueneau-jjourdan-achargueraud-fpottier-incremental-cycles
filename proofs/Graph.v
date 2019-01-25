@@ -76,6 +76,10 @@ Proof.
   - hsimpl.
 Qed.
 
+Lemma IsGraph_acyclic : forall g G,
+  IsGraph g G ==> IsGraph g G \* \[ acyclic G ].
+Proof. intros. xunfold IsGraph. hsimpl~. applys~ Inv_acyclic. Qed.
+
 End Graph.
 
 Hint Resolve IsGraph_affine : affine.

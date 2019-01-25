@@ -262,8 +262,8 @@ Lemma enough_edges_below_bump_level_notreachable: forall G L source new_level y 
   enough_edges_below G L z ->
   enough_edges_below G (fupdate L y new_level) z.
 Proof.
-  introv HLy HRy HRz HEz.
-  intros Hz. fupdate_case_in Hz. fupdate_case.
+  introv HLy HRy HRz HEz. unfold enough_edges_below in *.
+  fupdate_case.
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
   applys~ card_le_of_incl'. applys~ coacc_edges_at_level_new_levels.
   intros u Huz Hu. fupdate_case. substs~. false.
@@ -276,8 +276,8 @@ Lemma enough_edges_below_bump_level_abovelevel: forall G L new_level y z,
   enough_edges_below G L z ->
   enough_edges_below G (fupdate L y new_level) z.
 Proof.
-  introv HLy HLz HEz.
-  intros Hz. fupdate_case_in Hz. now substs~. fupdate_case.
+  introv HLy HLz HEz. unfold enough_edges_below in *.
+  fupdate_case; [ now subst~ |].
   transitivity (card (coacc_edges_at_level G L (L z - 1) z)); autos.
   applys~ card_le_of_incl'. applys~ coacc_edges_at_level_new_levels.
   intros u Huz Hu. fupdate_case. substs~.
