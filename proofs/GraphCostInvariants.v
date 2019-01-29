@@ -2,6 +2,7 @@ Set Implicit Arguments.
 
 From Coq Require Import Reals.
 From Coq.micromega Require Import Lra Lia.
+From PolTac Require Import PolTac.
 
 From TLC Require Import LibInt LibRelation LibSet LibMap LibLogic LibTactics
                         LibEpsilon LibWf LibFun LibIntTactics.
@@ -250,7 +251,7 @@ Qed.
    amortization argument. *)
 
 Definition potential_max (m n : Z) :=
-  m * level_upper_bound m n.
+  m * (level_upper_bound m n + 1).
 
 Definition anti_potential G L : Z :=
   fold Zadd_monoid (fun '(u, v) => L u) (edges G).
@@ -261,13 +262,14 @@ Definition graph_potential_max G : Z :=
 Definition potential G L : Z :=
   graph_potential_max G - anti_potential G L.
 
-(* Basic correctness property for [potential]: if [Inv] holds, then it is
-   positive. *)
-Lemma Inv_potential_nonneg : forall G L I,
+(* Basic correctness property for [potential]: if [Inv] holds, then it holds
+   at least one potential per edge. *)
+Lemma Inv_potential_lowerbound : forall G L I,
   Inv G L I ->
-  0 <= potential G L.
+  card (edges G) <= potential G L.
 Proof.
   intros. unfold potential, anti_potential, graph_potential_max, potential_max.
+  rewrite Z.mul_add_distr_l Z.mul_1_r. pols.
   rewrite {1}fold_eq_fold_to_list {1}card_eq_length_to_list;
     [apply finite_graph_edges|].
   apply Zle_minus_le_0.

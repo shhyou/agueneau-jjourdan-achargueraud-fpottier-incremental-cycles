@@ -529,24 +529,23 @@ Proof. intros. reflexivity. Qed.
 
 Definition pot_inv G L new_level leftover_credits :=
      card (edges_unvisited G L new_level)
-     <= potential G L + card (edges G) + leftover_credits
+     <= potential G L + leftover_credits
   /\ 0 <= leftover_credits.
 
 Definition visit_forward_spec :
   sigT (fun (potential_cst : Z) =>
   (0 <= potential_cst) *
   spec1 [cost] (
+    forall (leftover_credits: int),
     forall g G L0 L M Ms I0 I,
     forall (new_level: int) (source: vertex)
            (m: mark) (stack: list vertex) (visited: set vertex) (visited_edge: set (vertex * vertex)),
-    forall leftover_credits,
     invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
     pot_inv G L new_level leftover_credits ->
     app visit_forward [g new_level m stack]
       PRE (\$ cost tt \*
            \$ (potential_cst * stack_potential G stack) \*
            \$ (2 * potential_cst * potential G L) \*
-           \$ (2 * potential_cst * card (edges G)) \*
            \$ (2 * potential_cst * leftover_credits) \*
            IsRawGraph g G L M Ms I)
       POST (fun (res: forward_traversal_result_) =>
@@ -554,8 +553,7 @@ Definition visit_forward_spec :
         (match res with
          | ForwardCyclic => \[]
          | ForwardCompleted =>
-           \$ (2 * potential_cst * potential G L') \*
-           \$ (2 * potential_cst * card (edges G))
+           \$ (2 * potential_cst * potential G L')
          end) \*
         \[
           (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
@@ -614,7 +612,6 @@ Proof.
      2 * potential_cst * length ys +
      potential_cst * stack_potential G stack +
      2 * potential_cst * potential G L +
-     2 * potential_cst * card (edges G) +
      if interrupted then 0 else stop_cost)).
 
   assert (Hcredys: forall y ys stack L interrupted,
@@ -803,15 +800,21 @@ Proof. rewrite /ϕ_cst -potential_cst_nonneg //. Qed.
 Hint Resolve ϕ_cst_nonneg.
 
 Definition ϕ G L :=
-  ϕ_cst * (potential G L + card (edges G)).
+  ϕ_cst * potential G L.
 
+Lemma ϕ_lowerbound : forall G L I,
+  Inv G L I ->
+  ϕ_cst * card (edges G) <= ϕ G L.
+Proof.
+  intros. rewrite /ϕ /ϕ_cst. forwards~: Inv_potential_lowerbound.
+  lets: potential_cst_nonneg. math_nia.
+Qed.
+
+(* Immediate corollary *)
 Lemma ϕ_nonneg : forall G L I,
   Inv G L I ->
   0 <= ϕ G L.
-Proof.
-  intros. rewrite /ϕ /ϕ_cst. forwards~: Inv_potential_nonneg.
-  lets: potential_cst_nonneg. math_nia.
-Qed.
+Proof. intros. forwards~: ϕ_lowerbound. lets: ϕ_cst_nonneg. math_nia. Qed.
 
 (******************************************************************************)
 
@@ -899,16 +902,16 @@ Proof.
   xspecO_refine straight_line.
   intros. xcf. intro HInv.
   xpay. xapp~. xapp~.
-  xapply (>> spec visit_forward_specO g G L (fupdate L w new_w_level)
-             __ (deltap G L w (L w + 1) new_w_level)).
+  xapply (>> spec visit_forward_specO (deltap G L w (L w + 1) new_w_level)
+             g G L (fupdate L w new_w_level)).
   { applys~ invf_init. }
   { unfold pot_inv. split; [| apply~ deltap_nonneg].
     rewrite potential_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
-    rewrite -Inv_potential_nonneg // Z.add_0_l. apply card_le_of_incl'.
+    rewrite -Inv_potential_lowerbound //. apply card_le_of_incl'.
     now apply finite_graph_edges. now apply edges_unvisited_edges. }
-  { rewrite /ϕ Z.mul_add_distr_l credits_split_eq. hsimpl.
+  { hsimpl.
     piggybank+ (cost visit_forward_specO _). piggybank: *.
-    rewrite -/potential_cst /ϕ_cst stack_potential_cons stack_potential_nil. pols.
+    rewrite /ϕ -/potential_cst /ϕ_cst stack_potential_cons stack_potential_nil.
     rewrite potential_bump_levels_sub //. pols. piggybank: * done. }
 
   intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). piggybank: *0.
@@ -916,9 +919,7 @@ Proof.
   { hsimpl; try splits~.
     { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
       applys~ covariant_rtclosure. rel_crush. } }
-  { destruct Hres as (?&?&?&?&HR). hsimpl~.
-    { rewrite /ϕ -/potential_cst Z.mul_add_distr_l credits_split_eq. hsimpl~. }
-    splits~;[|].
+  { destruct Hres as (?&?&?&?&HR). hsimpl~. splits~;[|].
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
       now apply HInv. unfolds~. }
     (* Prove [InvExcept] on the updated graph. *)

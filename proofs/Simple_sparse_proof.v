@@ -127,12 +127,9 @@ Lemma Δψ₁_to_ϕ L : forall G v w,
   v \in vertices G ->
   w \in vertices G ->
   ~ has_edge G v w ->
-  ϕ_cst * Δψ₁ G v w = ϕ (G \+> (v, w)) L - ϕ G L + ϕ_cst * (L v - 1).
+  ϕ_cst * Δψ₁ G v w = ϕ (G \+> (v, w)) L - ϕ G L + ϕ_cst * L v.
 Proof.
-  intros. rewrite /Δψ₁ /ϕ card_edges_add_edge //.
-  polf. fequal.
-  transitivity (potential (G \+> (v, w)) L - potential G L + L v); [|math_nia].
-  rewrite delta_potential_add_edge //.
+  intros. rewrite /Δψ₁ /ϕ. polf. fequal. rewrite delta_potential_add_edge //.
 Qed.
 
 Lemma Δψ₁_Lv : forall G L I v w,
@@ -295,8 +292,7 @@ Qed.
 Lemma Δψ₂_ϕ L : forall G v,
   ϕ_cst * Δψ₂ G v = ϕ (G \++ v) L - ϕ G L.
 Proof.
-  intros. rewrite /Δψ₂ /ϕ. polf. fequal.
-  rewrite edges_add_vertex. pols. rewrite delta_potential_add_vertex //.
+  intros. rewrite /Δψ₂ /ϕ. polf. fequal. rewrite delta_potential_add_vertex //.
 Qed.
 
 Lemma add_vertex_spec_raw :
@@ -533,7 +529,10 @@ Lemma dominated_potential_max :
     (fun '(m, n) => potential_max m n)
     (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3)))).
 Proof.
-  unfold potential_max. dominated. apply dominated_level_upper_bound.
+  unfold potential_max. dominated.
+  apply_nary dominated_sum_distr_nary.
+  apply dominated_level_upper_bound.
+  apply dominated_1_sqrt_pow23.
 Qed.
 
 Theorem dominated_ψ :

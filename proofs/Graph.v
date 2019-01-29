@@ -53,7 +53,7 @@ Proof.
   intros. unfold IsGraph.
   affine. intros L. affine. intros M. affine. intros I. affine. intros Ms.
   apply affine_star; [affine|].
-  apply affine_prop_r. intros ?. affine. rewrite le_zarith. applys~ ϕ_nonneg.
+  apply affine_prop_r. intros ?. affine. rewrite le_zarith. apply~ ϕ_nonneg.
 Qed.
 
 (* As an immediate corrolary, IsGraph is GC-able *)
@@ -71,8 +71,7 @@ Lemma IsGraph_init : forall g M Ms,
 Proof.
   intros. hchange IsGraph_close.
   - apply Inv_init.
-  - rewrite /ϕ /const graph_empty_edges card_empty Z.add_0_r.
-    rewrite potential_graph_empty Z.mul_0_r credits_zero_eq. hsimpl.
+  - rewrite /ϕ /const potential_graph_empty Z.mul_0_r credits_zero_eq. hsimpl.
   - hsimpl.
 Qed.
 

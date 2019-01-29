@@ -301,7 +301,7 @@ Proof.
     { auto with finite. }
     { intros v Hv.
       assert (out_edges G v = out_edges (G \+> (x, y)) v) as ->; [|reflexivity].
-      unfold out_edges. rew_set in Hv. rew_set=>w. rewrite* edges_add_edge. rew_set. 
+      unfold out_edges. rew_set in Hv. rew_set=>w. rewrite* edges_add_edge. rew_set.
       intuition congruence. } }
   rewrites <- (>>vertices_add_edge G x y).
   xchange~ <- (>>Vertices_isolate (G \+> (x, y)) x).
