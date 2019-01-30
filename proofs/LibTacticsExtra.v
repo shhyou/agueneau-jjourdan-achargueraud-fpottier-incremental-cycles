@@ -69,20 +69,6 @@ Proof. unfold Add. now rewrite Z.add_0_r. Qed.
 Instance Add_default a b : Add a b (a+b) | 5.
 Proof. reflexivity. Qed.
 
-Class Mul (a b c : Z) :=
-  MkMul : c = a * b.
-
-Instance Mul0l a : Mul 0 a 0.
-Proof. reflexivity. Qed.
-Instance Mul0r a : Mul a 0 0.
-Proof. unfold Mul. now rewrite Z.mul_0_r. Qed.
-Instance Mul1l a : Mul 1 a a.
-Proof. unfold Mul. now rewrite Z.mul_1_l. Qed.
-Instance Mul1r a : Mul a 1 a.
-Proof. unfold Mul. now rewrite Z.mul_1_r. Qed.
-Instance Mul_default a b : Mul a b (a*b) | 5.
-Proof. reflexivity. Qed.
-
 Class FactorBy (f: Z) (a b c : Z) :=
   MkFactorBy : a = b * f + c.
 
