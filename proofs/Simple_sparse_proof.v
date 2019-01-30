@@ -25,8 +25,8 @@ Require Import GraphModel RawGraph Graph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import PowerTwoThird SqrtAsymptotics.
 
-Require Import Backward_traversal_proof.
-Require Import Forward_traversal_proof.
+Require Import Backward_search_proof.
+Require Import Forward_search_proof.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -257,7 +257,7 @@ Proof.
       { rewrites (>> Inv_incoming HI'). intros [? _]. tauto. }
       { hpull;=> ->; hsimpl. } } }
 
-  rewrite -/backward_traversal_cost_a -/backward_traversal_cost_b.
+  rewrite -/backward_search_cost_a -/backward_search_cost_b.
   deferred?: (0 <= ψ₁_cst). forwards~: Δψ₁_nonneg v w.
   repeat case_max; ring_simplify;
     try rewrite (Δψ₁_Lv v w) //; cancel_factors (Δψ₁ G v w); auto; defer.

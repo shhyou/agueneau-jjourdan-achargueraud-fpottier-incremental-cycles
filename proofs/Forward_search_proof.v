@@ -26,7 +26,7 @@ Require Traversal.
 Open Scope set_scope.
 Open Scope graph_scope.
 
-Section Forward_traversal.
+Section Forward_search.
 
 Context `{GM: GraphModel vertex}.
 
@@ -548,7 +548,7 @@ Definition visit_forward_spec :
            \$ (2 * potential_cst * potential G L) \*
            \$ (2 * potential_cst * leftover_credits) \*
            IsRawGraph g G L M Ms I)
-      POST (fun (res: forward_traversal_result_) =>
+      POST (fun (res: forward_search_result_) =>
         Hexists L' I', IsRawGraph g G L' M Ms I' \*
         (match res with
          | ForwardCyclic => \[]
@@ -659,7 +659,7 @@ Proof.
     intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&Hpot&Hleft).
     (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' false). xapp. xpay.
     xapp~. intros Hismarked. xif.
-    { (* we found a cycle; stop the traversal *)
+    { (* we found a cycle; stop the search *)
       apply xret_lemma. hsimpl leftover. piggybank: *rhs. splits~;[|].
       { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv. unfolds~. }
       { split~. } }
@@ -792,7 +792,7 @@ Definition visit_forward_specO := snd (projT2 visit_forward_spec).
 
 (******************************************************************************)
 (* At this point, we can define the potential function for the whole graph,
-   since only [forward_traversal] uses it. *)
+   since only [forward_search] uses it. *)
 
 Definition ϕ_cst := 2 * potential_cst.
 Lemma ϕ_cst_nonneg : 0 <= ϕ_cst.
@@ -869,18 +869,18 @@ Proof.
     forwards~: Hind. applys~ rtclosure_l. }
 Qed.
 
-Definition forward_traversal_spec :
+Definition forward_search_spec :
   spec1 [cost] (
     forall g G L M Ms I (w: vertex) (new_w_level: int) (visited_backward: mark),
     w \in vertices G ->
     L w < new_w_level ->
     M w <> visited_backward ->
-    app forward_traversal [g w new_w_level visited_backward]
+    app forward_search [g w new_w_level visited_backward]
       PRE (\$ cost tt \*
            \$ ϕ G L \*
            IsRawGraph g G L M Ms I \*
            \[ Inv G L I ])
-      POST (fun (res: forward_traversal_result_) =>
+      POST (fun (res: forward_search_result_) =>
         Hexists L' I', IsRawGraph g G L' M Ms I' \*
         \[ L' w = new_w_level /\
            (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
@@ -932,10 +932,10 @@ Proof.
   cleanup_cost. monotonic. dominated.
 Qed.
 
-End Forward_traversal.
+End Forward_search.
 
 Hint Unfold edge_to_upd : rel_crush.
 Hint Extern 1 (edge_to_upd _ _ _ _ _) => now (unfold edge_to_upd; splits~).
 
-Hint Extern 1 (RegisterSpec forward_traversal) =>
-  Provide (provide_specO forward_traversal_spec).
+Hint Extern 1 (RegisterSpec forward_search) =>
+  Provide (provide_specO forward_search_spec).

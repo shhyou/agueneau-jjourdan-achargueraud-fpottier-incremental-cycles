@@ -24,7 +24,7 @@ Require Traversal.
 Open Scope set_scope.
 Open Scope graph_scope.
 
-Section Backward_traversal.
+Section Backward_search.
 
 Context `{GM: GraphModel vertex}.
 
@@ -373,7 +373,7 @@ Hint Extern 1 (RegisterSpec visit_backward) =>
 
 Arguments Filter.sort : simpl never.
 
-Lemma backward_traversal_spec_raw :
+Lemma backward_search_spec_raw :
   sigT (fun a =>
   sig (fun b =>
   0 <= a /\
@@ -385,9 +385,9 @@ Lemma backward_traversal_spec_raw :
    w \in vertices G ->
    L w <= L v ->
    Inv G L I ->
-   app backward_traversal [fuel g v w]
+   app backward_search [fuel g v w]
      PRE (\$ cost fuel \* IsRawGraph g G L M Ms I)
-     POST (fun (res: backward_traversal_result_) =>
+     POST (fun (res: backward_search_result_) =>
        Hexists M' Ms',
          IsRawGraph g G L M' Ms' I \*
          \[ Inv G L I /\
@@ -451,18 +451,18 @@ Proof.
   now rewrite -visit_backward_cost_a_nonneg -visit_backward_cost_b_nonneg.
 Qed.
 
-Definition backward_traversal_cost_a :=
-  projT1 backward_traversal_spec_raw.
-Definition backward_traversal_cost_b :=
-  proj1_sig (projT2 backward_traversal_spec_raw).
-Definition backward_traversal_cost_a_nonneg : 0 <= backward_traversal_cost_a :=
-  proj1 (proj2_sig (projT2 backward_traversal_spec_raw)).
-Definition backward_traversal_spec :=
-  proj2 (proj2_sig (projT2 backward_traversal_spec_raw)).
+Definition backward_search_cost_a :=
+  projT1 backward_search_spec_raw.
+Definition backward_search_cost_b :=
+  proj1_sig (projT2 backward_search_spec_raw).
+Definition backward_search_cost_a_nonneg : 0 <= backward_search_cost_a :=
+  proj1 (proj2_sig (projT2 backward_search_spec_raw)).
+Definition backward_search_spec :=
+  proj2 (proj2_sig (projT2 backward_search_spec_raw)).
 
-End Backward_traversal.
+End Backward_search.
 
-Hint Extern 1 (RegisterSpec backward_traversal) =>
-  Provide backward_traversal_spec.
+Hint Extern 1 (RegisterSpec backward_search) =>
+  Provide backward_search_spec.
 
-Hint Resolve backward_traversal_cost_a_nonneg.
+Hint Resolve backward_search_cost_a_nonneg.

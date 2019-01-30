@@ -142,29 +142,29 @@ let rec visit_backward
     else
       visit_backward g target mark fuel stack
 
-type backward_traversal_result =
+type backward_search_result =
   | BackwardForward of int * mark
   | BackwardCyclic
   | BackwardAcyclic
 
-(* The whole backwards traversal phase (Step 2 of the algorithm). Explores the
+(* The whole backwards search phase (Step 2 of the algorithm). Explores the
    graph backwards starting from [v], and looking for [w].
    This function mainly calls [visit_backward] and does some post-processing.
 
    If [w] is found, return [BackwardCyclic].
 
    If [w] is not found and the algorithm should continue with the forward
-   traversal phase, return [BackwardForward (new_w_level, visited)], where
+   search phase, return [BackwardForward (new_w_level, visited)], where
    [new_w_level] is the level at which [w] needs to be put, and [visited]
-   is the mark of vertices that have been visited during the traversal.
+   is the mark of vertices that have been visited during the search.
 
    If [w] is not found and the algorithm should directly skip to the last step,
    return [BackwardAcyclic].
 *)
-let backward_traversal
+let backward_search
     (fuel: int)
     (g: graph) (v: vertex) (w: vertex):
-  backward_traversal_result
+  backward_search_result
   =
   let mark = gen_fresh_mark g in
   let v_level = get_level g v in
@@ -182,7 +182,7 @@ let backward_traversal
       (* w_level < v_level *)
       BackwardForward (v_level, mark)
 
-type forward_traversal_result =
+type forward_search_result =
   | ForwardCyclic
   | ForwardCompleted
 
@@ -193,12 +193,12 @@ type forward_traversal_result =
    Only follow edges that point to vertices with a smaller level, but update the
    incoming edges sets for all vertices encountered.
 
-   If a vertex that has been visited during the backward traversal phase is
+   If a vertex that has been visited during the backward search phase is
    encountered, return [ForwardCyclic]. Otherwise, return [ForwardCompleted]. *)
 let rec visit_forward
     (g: graph) (new_level: int) (visited: mark)
     (stack: vertex list):
-  forward_traversal_result
+  forward_search_result
   =
   match stack with
   | [] -> ForwardCompleted
@@ -224,15 +224,15 @@ let rec visit_forward
     if interrupted then ForwardCyclic
     else visit_forward g new_level visited stack
 
-(* The whole forward traversal phase (Step 3 of the algorithm). Explores the
+(* The whole forward search phase (Step 3 of the algorithm). Explores the
    graph forwards starting from [w], updating the levels and incoming edges
    sets.
 
    This function is a simple wrapper over [visit_forward].
 *)
-let forward_traversal
+let forward_search
     (g: graph) (w: vertex) (new_w_level: int) (visited: mark):
-  forward_traversal_result
+  forward_search_result
   =
   clear_incoming g w;
   set_level g w new_w_level;
@@ -256,11 +256,11 @@ let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
        pseudo-lexicographic ordering: edges always go to equal or increasing
        levels. *)
     succeed ()
-  else match backward_traversal (get_level g v) g v w with
+  else match backward_search (get_level g v) g v w with
     | BackwardCyclic -> EdgeCreatesCycle
     | BackwardAcyclic -> succeed ()
     | BackwardForward (new_level, visited) ->
-      match forward_traversal g w new_level visited with
+      match forward_search g w new_level visited with
       | ForwardCyclic -> EdgeCreatesCycle
       | ForwardCompleted -> succeed ()
 

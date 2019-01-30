@@ -6,7 +6,7 @@ Require Import TLC.LibIntTactics TLC.LibFun.
 
 Require Import GraphModel RawGraph.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
-Require Import Forward_traversal_proof.
+Require Import Forward_search_proof.
 
 (******************************************************************************)
 (* The representation predicate for the whole graph with invariants. *)
