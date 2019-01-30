@@ -1,16 +1,26 @@
-maintainer: "Armaël Guéneau <armael.gueneau@inria.fr>"
-authors: "Armaël Guéneau <armael.gueneau@inria.fr>"
+name: "coq-incremental-cycles"
+description: "Formal proof of an incremental cycle detection algorithm"
+opam-version: "2.0"
+maintainer: "armael.gueneau@inria.fr"
+authors: [
+  "Armaël Guéneau <>"
+  "Jacques-Henri Jourdan <>"
+  "Arthur Charguéraud <>"
+  "François Pottier <>"
+]
 homepage: "https://gitlab.inria.fr/agueneau/incremental-cycles"
-bug-reports: "https://gitlab.inria.fr/agueneau/incremental-cycles/issues"
-opam-version: "1.2"
-build: [
-  ["jbuilder" "build" "-p" name "-j" jobs]
-]
+license: "LGPL"
+dev-repo: "git+https://gitlab.inria.fr/agueneau/incremental-cycles"
 depends: [
-  "jbuilder" {build}
-  "coq" {>= "8.7"}
-  "coq-label"
-  "coq-tlc"
-  "coq-cfml"
+  "dune"
+  "coq" {>= "8.8"}
+  "coq-tlc" {>= "20180316"}
+  "coq-cfml" {>= "20180525"}
+  "coq-template-coq"
+  "coq-poltac"
+  "coq-cfml-bigO"
 ]
-available: [ ocaml-version >= "4.00.0" ]
+pin-depends: [
+  [ "coq-poltac.dev" "git+https://github.com/thery/PolTac.git" ]
+  [ "coq-cfml-bigO.dev" "git+https://gitlab.inria.fr/agueneau/coq-bigO.git" ]
+]
