@@ -8,17 +8,23 @@ Bender, M. A., Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
 
 ## Building the proofs
 
-Dependencies:
-- Coq >= 8.8
-- coq-tlc, coq-cfml, coq-template-coq (available in the
-  [coq-released](https://github.com/coq/opam-coq-archive) opam repository)
-- `opam pin add coq-cfml-bigO.dev https://gitlab.inria.fr/agueneau/coq-bigO`
-- `opam pin add coq-poltac.dev https://github.com/thery/PolTac`
+### Installing the dependencies
 
-then run:
+You need to have [opam](https://opam.ocaml.org) >= 2.0 installed.
+
+- If you already have an opam switch with Coq >= 8.8 and the
+  [coq-released](https://github.com/coq/opam-coq-archive) opam repository:
+
+  `opam install --deps-only .`
+
+- Otherwise, create a fresh local switch with everything needed:
+
+  `opam switch create -y --deps-only --repositories=default,coq-released=https://coq.inria.fr/opam/released .`
+
+### Building the proofs
 
 ```
 make proofs
 ```
 
-The main entry point at the moment is `proofs/Simple_sparse.v`.
+Then, the toplevel theorems and specifications are in `proofs/Simple_sparse.v`.
