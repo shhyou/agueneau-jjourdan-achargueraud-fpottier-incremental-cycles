@@ -23,6 +23,7 @@ You need to have [opam](https://opam.ocaml.org) >= 2.0 installed.
 
   ```
   opam switch create -y --deps-only --repositories=default,coq-released=https://coq.inria.fr/opam/released .
+  eval $(opam env)
   ```
 
 ### Building
