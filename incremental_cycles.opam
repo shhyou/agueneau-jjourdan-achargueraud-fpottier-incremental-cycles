@@ -1,5 +1,5 @@
 name: "coq-incremental-cycles"
-description: "Formal proof of an incremental cycle detection algorithm"
+synopsis: "Formal proof of an incremental cycle detection algorithm"
 opam-version: "2.0"
 maintainer: "armael.gueneau@inria.fr"
 bug-reports: "armael.gueneau@inria.fr"
