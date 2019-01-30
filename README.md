@@ -9,9 +9,11 @@ Bender, M. A., Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
 ## Building the proofs
 
 Dependencies:
-- Coq >= 8.7
-- [TLC](https://gitlab.inria.fr/charguer/tlc/) (as released in opam)
-- [CFML](https://gitlab.inria.fr/charguer/cfml) (as released in opam)
+- Coq >= 8.8
+- coq-tlc, coq-cfml, coq-template-coq (available in the
+  [coq-released](https://github.com/coq/opam-coq-archive) opam repository)
+- `opam pin add coq-cfml-bigO.dev https://gitlab.inria.fr/agueneau/coq-bigO`
+- `opam pin add coq-poltac.dev https://github.com/thery/PolTac`
 
 then run:
 
