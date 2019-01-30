@@ -1,9 +1,9 @@
 # Formalization of Incremental Cycle Detection algorithms
 
-This is a work in progress formalization of the incremental cycle detection
-algorithms described in the paper [*A New Approach to Incremental Cycle
-Detection and Related Problems*](https://dl.acm.org/citation.cfm?id=2756553) by
-Bender, M. A., Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
+This is a formalization of the incremental cycle detection algorithms described
+in the paper [*A New Approach to Incremental Cycle Detection and Related
+Problems*](https://dl.acm.org/citation.cfm?id=2756553) by Bender, M. A.,
+Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
 
 
 ## Building the proofs
@@ -17,11 +17,11 @@ You need to have [opam](https://opam.ocaml.org) >= 2.0 installed.
 
   `opam install --deps-only .`
 
-- Otherwise, create a fresh local switch with everything needed:
+- Otherwise, create a fresh *local* opam switch with everything needed:
 
   `opam switch create -y --deps-only --repositories=default,coq-released=https://coq.inria.fr/opam/released .`
 
-### Building the proofs
+### Building
 
 ```
 make proofs
