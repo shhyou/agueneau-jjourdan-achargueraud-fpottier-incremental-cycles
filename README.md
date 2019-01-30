@@ -15,7 +15,7 @@ You need to have [opam](https://opam.ocaml.org) >= 2.0 installed.
 - If you already have an opam switch with Coq >= 8.8 and the
   [coq-released](https://github.com/coq/opam-coq-archive) opam repository:
 
-  `opam install --deps-only .`
+  `opam install -y --deps-only .`
 
 - Otherwise, create a fresh *local* opam switch with everything needed:
 
