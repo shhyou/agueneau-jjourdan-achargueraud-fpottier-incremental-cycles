@@ -776,14 +776,7 @@ Proof.
   assert (0 <= potential_cst) by big. assert (0 <= stop_cost) by big. math.
   assert (1 <= potential_cst) by big. assert (1 <= stop_cost) by big. math.
   pols. apply Zplus_le_reg_r with potential_cst. pols. big.
-  match goal with |- Big.closed ?i =>
-    instantiate (1 := 0) in (Value of i);
-    exists i; reflexivity
-  end.
-  match goal with |- Big.closed ?i =>
-    instantiate (1 := 0) in (Value of i);
-    exists i; reflexivity
-  end.
+  close. close.
 Qed.
 
 Definition potential_cst : Z := projT1 visit_forward_spec.

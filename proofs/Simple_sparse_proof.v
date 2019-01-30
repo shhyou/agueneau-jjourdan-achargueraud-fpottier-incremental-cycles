@@ -263,11 +263,7 @@ Proof.
     try rewrite (Δψ₁_Lv v w) //; cancel_factors (Δψ₁ G v w); auto; defer.
   end defer.
   (* fixme: elia stack overflows here *)
-  exists_big c Z. repeat split; big.
-    match goal with |- Big.closed ?i =>
-    instantiate (1 := 0) in (Value of i);
-    exists i; reflexivity
-  end.
+  exists_big c Z. repeat split; big. close.
 Qed.
 
 Definition ψ₁_cst : Z := proj1_sig add_edge_spec_raw.
