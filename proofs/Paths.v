@@ -33,6 +33,11 @@ Definition outgoing_level G L : binary vertex :=
 
 Hint Unfold outgoing_level : rel_crush.
 
+Lemma incoming_level_as_sets : forall G L,
+  incoming_level G L =
+  fun x => set_st (fun y => has_edge G y x /\ L y = L x).
+Proof. reflexivity. Qed.
+
 (******************************************************************************)
 
 Definition src_marked M (m: mark) : binary vertex :=

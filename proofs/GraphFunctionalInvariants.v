@@ -225,12 +225,6 @@ Proof.
   rewrite coacc_edges_at_level_add_vertex //.
 Qed.
 
-(* FIXME: use elsewhere where needed *)
-Lemma incoming_level_as_sets : forall G L,
-  incoming_level G L =
-  fun x => set_st (fun y => has_edge G y x /\ L y = L x).
-Proof. reflexivity. Qed.
-
 Lemma Inv_init : Inv graph_empty (const 1) (const \{}).
 Proof.
   constructor; try (introv; reflexivity).
@@ -241,7 +235,6 @@ Proof.
   { intro x. right. unfold enough_edges_below. unfold const. math. }
 Qed.
 
-(* forall x,    (reachable (has_edge G) w x /\ L' x = new_w_level) *)
 Lemma Inv_add_edge : forall G L I E x y,
   x \in vertices G ->
   y \in vertices G ->
@@ -258,23 +251,11 @@ Proof.
     rewrite~ has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
     unpack; substs~. }
   { intros z Hz. rewrite vertices_add_edge in Hz. applys~ HInv. }
-  { (* blerg *)
-    assert (HEQ: forall (X Y: vertex -> set vertex), (forall x y, X x y <-> Y x y) -> X = Y).
-    { introv HH. apply LibEqual.fun_ext_1. intro. rew_set. apply HH. }
-    assert (HIL: forall G L x y, y \in (incoming_level G L x:set vertex) = incoming_level G L x y).
-    { intros. reflexivity. }
-
-   rewrites~ (>> Inv_incoming HInv).
-   unfold I_add_edge. case_if.
-   { apply LibEqual.fun_ext_1. intro x'. rew_set. intro y'.
-     unfold fupdate_add. fupdate_case.
-     { subst x'. rew_set. rewrite !HIL. unfold incoming_level.
-       rewrite~ has_edge_add_edge. (* tauto ? *)
-       split; intro; repeat first [ branches~ | progress unpack | substs~ ]. }
-     { rewrite !HIL. unfold incoming_level. rewrite~ has_edge_add_edge.
-       split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
-   { apply HEQ. intros x' y'. unfold incoming_level. rewrite~ has_edge_add_edge.
-     split; intro; repeat first [ branches~ | progress unpack | substs~ ]. false~. } }
+  { rewrite (Inv_incoming HInv) !incoming_level_as_sets.
+    apply fun_ext_1. intro x'. rew_set. intro y'.
+    unfold I_add_edge; case_if; rew_set; rewrite~ has_edge_add_edge.
+    unfold fupdate_add; fupdate_case; subst; rew_set.
+    all: split; intro; repeat first [ branches~ | progress unpack | substs~ ]; false~. }
 Qed.
 
 Lemma Inv_add_vertex : forall G L I x,
@@ -287,12 +268,9 @@ Proof.
     rewrite /has_edge edges_add_vertex in Hx'y'. apply~ HInv. }
   { intros z Hz. rewrite vertices_add_vertex in Hz. unfolds in Hz. rew_set in Hz.
     apply HInv. tauto. }
-  { (* FIXME *)
-    assert (HIL: forall G L x y, y \in (incoming_level G L x:set vertex) = incoming_level G L x y).
-    { intros. reflexivity. }
-    rewrites (>> Inv_incoming HInv). apply LibEqual.fun_ext_1.
-    intros x'. rew_set. intros y'. unfold incoming_level.
-    rewrite !HIL /incoming_level /has_edge edges_add_vertex //. }
+  { rewrite (Inv_incoming HInv) !incoming_level_as_sets.
+    apply fun_ext_1. intro x'. rew_set. intro y'. rew_set.
+    rewrite /has_edge edges_add_vertex //. }
   { intros z. right. rewrite /enough_edges_below. intros HLz.
     apply~ enough_edges_below_add_vertex. apply~ Inv_edges_below. }
 Qed.

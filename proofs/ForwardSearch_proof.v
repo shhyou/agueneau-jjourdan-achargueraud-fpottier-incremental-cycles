@@ -187,20 +187,6 @@ Proof. intros. forwards~: edges_unvisited_fupdate G L x new_level. Qed.
 
 Hint Resolve noduplicates_cons_tail noduplicates_cons_nomem.
 
-Lemma incoming_level_as_set : forall G L y,
-  incoming_level G L y = \set{ x | incoming_level G L y x }.
-Proof. intros. reflexivity. Qed.
-
-Lemma incoming_level_incl : forall G L L' x,
-  (forall z, L z = L x -> L' z = L' x) ->
-  (incoming_level G L x : set vertex) \c incoming_level G L' x.
-Proof.
-  introv HH.
-  rewrite incoming_level_as_set. rew_set. intros x' Hx'. rew_set in Hx'.
-  rewrite incoming_level_as_set. rew_set. unfold incoming_level in Hx' |- *.
-  splits~.
-Qed.
-
 Lemma incoming_partial_unrelated_I : forall G L I stack processing y y' I'y',
   y <> y' ->
   incoming_partial G L stack processing I y ->
