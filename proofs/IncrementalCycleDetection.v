@@ -1,6 +1,6 @@
 From Coq Require Import ZArith Reals.
 
-Require Simple_sparse_ml Simple_sparse_proof.
+Require Simple_sparse_ml SimpleSparse_proof.
 Require Import RawGraph.
 Require Import GraphModel.
 Require Import Graph.
@@ -9,14 +9,14 @@ From TLC Require Import LibSet LibRelation.
 From BigO Require Import Dominated.
 From CFML Require Import CFLib.
 
-Section Simple_sparse.
+Section SimpleSparse.
 
 Context `{GM: GraphModel vertex}.
 
 (* External "potential" cost function that describes the cost of cumulated edge
    and vertex insertions. Its definition is not exposed. *)
 Definition ψ (m n : Z) : Z :=
-  Simple_sparse_proof.ψ m n.
+  SimpleSparse_proof.ψ m n.
 
 (* ψ is O(m * min (m^1/2, n^2/3) + n) *)
 Theorem dominated_ψ :
@@ -26,20 +26,20 @@ Theorem dominated_ψ :
        m * Z.min (Z.sqrt_up m)
                  (Int_part (Rpower (IZR n) (2/3)))
        + n).
-Proof. apply Simple_sparse_proof.dominated_ψ. Qed.
+Proof. apply SimpleSparse_proof.dominated_ψ. Qed.
 
 (* ψ is non-negative *)
 Theorem ψ_nonneg : forall m n,
   0 <= m -> 0 <= n ->
   0 <= ψ m n.
-Proof. apply Simple_sparse_proof.ψ_nonneg. Qed.
+Proof. apply SimpleSparse_proof.ψ_nonneg. Qed.
 
 (* ψ is monotonic *)
 Lemma ψ_mono : forall m n m' n',
   0 <= m <= m' ->
   n <= n' ->
   ψ m n <= ψ m' n'.
-Proof. apply Simple_sparse_proof.ψ_mono. Qed.
+Proof. apply SimpleSparse_proof.ψ_mono. Qed.
 
 (* Adding a vertex or an edge costs the variation of ψ *)
 
@@ -52,7 +52,7 @@ Theorem add_vertex_spec : forall g G v,
   app Simple_sparse_ml.add_vertex [g v]
     PRE (IsGraph g G \* IsNewVertex v \* \$ (ψ m (n+1) - ψ m n))
     POST (fun (_:unit) => IsGraph g (G \++ v)).
-Proof. apply Simple_sparse_proof.add_vertex_spec. Qed.
+Proof. apply SimpleSparse_proof.add_vertex_spec. Qed.
 
 (* Adding an edge to a graph with m edges and n vertices has (amortized) cost
    [ψ (m+1) n - ψ m n]
@@ -73,11 +73,11 @@ Theorem add_edge_spec : forall g G v w,
         Hexists M' Ms' L' I', IsRawGraph g G M' Ms' L' I' \*
         \[ rtclosure (has_edge G) w v ]
       end).
-Proof. apply Simple_sparse_proof.add_edge_spec. Qed.
+Proof. apply SimpleSparse_proof.add_edge_spec. Qed.
 
 (* From the specifications for [add_vertex] and [add_edge], it immediately
    follows that adding k edges and h vertices to a graph with initially m edges
    and n vertices has amortized cost [ψ (m + k) (n + h) - ψ m n].
 *)
 
-End Simple_sparse.
+End SimpleSparse.

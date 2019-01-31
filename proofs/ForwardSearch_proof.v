@@ -26,7 +26,7 @@ Require Traversal.
 Open Scope set_scope.
 Open Scope graph_scope.
 
-Section Forward_search.
+Section ForwardSearch.
 
 Context `{GM: GraphModel vertex}.
 
@@ -925,7 +925,7 @@ Proof.
   cleanup_cost. monotonic. dominated.
 Qed.
 
-End Forward_search.
+End ForwardSearch.
 
 Hint Unfold edge_to_upd : rel_crush.
 Hint Extern 1 (edge_to_upd _ _ _ _ _) => now (unfold edge_to_upd; splits~).

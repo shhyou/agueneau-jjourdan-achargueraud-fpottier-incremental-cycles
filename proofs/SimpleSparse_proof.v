@@ -25,13 +25,13 @@ Require Import GraphModel RawGraph Graph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
 Require Import PowerTwoThird SqrtAsymptotics.
 
-Require Import Backward_search_proof.
-Require Import Forward_search_proof.
+Require Import BackwardSearch_proof.
+Require Import ForwardSearch_proof.
 
 Open Scope set_scope.
 Open Scope graph_scope.
 
-Section Simple_sparse.
+Section SimpleSparse.
 
 Context `{GM: GraphModel vertex}.
 
@@ -554,4 +554,4 @@ Proof.
     apply dominated_potential_max. }
 Qed.
 
-End Simple_sparse.
+End SimpleSparse.

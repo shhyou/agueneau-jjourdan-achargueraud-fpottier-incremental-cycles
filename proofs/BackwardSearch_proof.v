@@ -24,7 +24,7 @@ Require Traversal.
 Open Scope set_scope.
 Open Scope graph_scope.
 
-Section Backward_search.
+Section BackwardSearch.
 
 Context `{GM: GraphModel vertex}.
 
@@ -460,7 +460,7 @@ Definition backward_search_cost_a_nonneg : 0 <= backward_search_cost_a :=
 Definition backward_search_spec :=
   proj2 (proj2_sig (projT2 backward_search_spec_raw)).
 
-End Backward_search.
+End BackwardSearch.
 
 Hint Extern 1 (RegisterSpec backward_search) =>
   Provide backward_search_spec.

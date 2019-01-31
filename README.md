@@ -32,4 +32,4 @@ You need to have [opam](https://opam.ocaml.org) >= 2.0 installed.
 make proofs
 ```
 
-Then, the toplevel theorems and specifications are in `proofs/Simple_sparse.v`.
+Then, the toplevel theorems and specifications are in `proofs/IncrementalCycleDetection.v`.
