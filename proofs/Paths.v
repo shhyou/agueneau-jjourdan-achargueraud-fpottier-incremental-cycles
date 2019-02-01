@@ -19,7 +19,7 @@ Implicit Types L : vertex -> int. (* levels *)
 Implicit Types M : vertex -> mark. (* marks *)
 Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 
-Ltac auto_tilde ::= eauto with graph maths.
+Local Ltac auto_tilde ::= eauto with graph maths.
 
 (******************************************************************************)
 

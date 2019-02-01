@@ -10,7 +10,7 @@ Require Import GraphModel Paths.
 Open Scope set_scope.
 Open Scope graph_scope.
 
-Ltac auto_tilde ::= eauto with graph maths.
+Local Ltac auto_tilde ::= eauto with graph maths.
 
 (******************************************************************************)
 

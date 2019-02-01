@@ -2,7 +2,7 @@ From TLC Require Import LibSet LibList LibRelation LibTactics LibLogic.
 Require Import TLCBuffer LibTacticsExtra LibRelationExtra.
 Require Import ssreflect.
 
-Ltac auto_tilde ::= intuition jauto.
+Local Ltac auto_tilde ::= intuition jauto.
 
 (********************************************************************)
 (* ** Representation of graphs with oriented, unlabeled edges *)
@@ -142,7 +142,7 @@ Lemma rel_incl_add_edge : forall (G : graph vertex) x y,
   rel_incl (has_edge G) (has_edge (graph_add_edge G (x, y))).
 Proof. unfolds~ rel_incl. applys~ has_edge_add_edge_old. Qed.
 
-Ltac auto_tilde ::= eauto with maths.
+Local Ltac auto_tilde ::= eauto with maths.
 
 Lemma add_edge_reachable : forall (G : graph vertex) x y z,
   x \in vertices G ->
