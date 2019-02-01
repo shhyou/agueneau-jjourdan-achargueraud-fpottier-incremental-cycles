@@ -8,22 +8,25 @@
    https://dl.acm.org/citation.cfm?id=2756553
 *)
 
+(******************************************************************************)
+(* The implementation of the algorithm only depends on an abstract graph
+   structure, here implemented by [Raw_graph].
+   (in the future, the algorithm should be provided as an OCaml functor
+   parameterized by the graph structure) *)
+
+open Raw_graph
+
 (* TODO
    - Generalize the structure for the accumulator of vertices to explore, for
    graph traversal functions. Currently this is a list (used as a stack), which
    makes the traversal a DFS, but it could be any bag-like structure (e.g. a
    Queue for a BFS). Being able to try different bag-like structures will be
-   useful to make experiments. In particular JHJ wonders if using a Queue would
-   be a good idea as graphs are likely to contain "hubs" (vertices with a lot of
-   successors).
+   useful to make experiments. In particular we wonder if using a Queue would
+   be a good idea in the context of Coq as universe graphs are likely to contain
+   "hubs" (vertices with a lot of successors).
 *)
 
 (******************************************************************************)
-
-type 'a interruptible_fold_step =
-  | Break of 'a
-  | Continue of 'a
-
 (* Interruptible fold_left.
 
    At each step, the client function decides whether it wants to continue (by
@@ -33,6 +36,11 @@ type 'a interruptible_fold_step =
    value returned by [Break], along with a boolean indicating whether it was
    interrupted prematurely.
 *)
+
+type 'a interruptible_fold_step =
+  | Break of 'a
+  | Continue of 'a
+
 let rec interruptible_fold f l acc =
   match l with
   | [] -> (acc, false)
@@ -40,69 +48,6 @@ let rec interruptible_fold f l acc =
     match f x acc with
     | Continue acc -> interruptible_fold f xs acc
     | Break acc -> (acc, true)
-
-(******************************************************************************)
-(* The implementation of the algorithm only depends on an abstract graph
-   structure, assuming it provides the following types and functions. *)
-
-type mark = int
-type graph = {
-    mutable next_mark : mark
-}
-type vertex = {
-    mutable outgoing : vertex list;
-    mutable incoming : vertex list;
-    mutable mark : mark;
-    mutable level : int
-}
-
-let new_mark (g: graph): mark =
-  let res = g.next_mark in
-  g.next_mark <- res + 1;
-  res
-
-let vertex_eq (n1: vertex) (n2: vertex): bool =
-  n1 == n2
-let is_marked (g: graph) (n: vertex) (m: mark): bool =
-  n.mark = m
-let set_mark (g: graph) (n: vertex) (m: mark): unit =
-  n.mark <- m
-let get_level (g: graph) (n: vertex): int =
-  n.level
-let set_level (g: graph) (n: vertex) (l: int): unit =
-  n.level <- l
-
-let get_incoming (g: graph) (n: vertex): vertex list =
-  n.incoming
-let clear_incoming (g: graph) (n: vertex): unit =
-  n.incoming <- []
-
-let add_incoming (g: graph) (n1: vertex) (n2: vertex): unit =
-  n1.incoming <- n2::n1.incoming
-let set_incoming_singleton (g: graph) (n1: vertex) (n2: vertex): unit =
-  n1.incoming <- [n2]
-
-let get_outgoing (g: graph) (n: vertex): vertex list =
-  n.outgoing
-
-let raw_add_edge (g: graph) (n1: vertex) (n2: vertex): unit =
-  n1.outgoing <- n2::n1.outgoing;
-  if n1.level = n2.level then n2.incoming <- n1::n2.incoming
-
-let raw_add_vertex (g: graph) (n: vertex): unit =
-  ()
-
-(* These two functions are not directly called by the algorithm, but
-   the client needs them in order to interact with it. *)
-
-let new_graph (): graph =
-  { next_mark = 0 }
-
-let new_vertex (): vertex =
-  { outgoing = [];
-    incoming = [];
-    mark = -1;
-    level = 0 }
 
 (******************************************************************************)
 (* The cycle detection algorithm, implemented as an [add_edge] function on

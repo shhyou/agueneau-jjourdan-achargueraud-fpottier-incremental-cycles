@@ -36,6 +36,7 @@ CFML_FLAGS := -credits
 # We copy these source files to $(CF), and process them with CFML there.
 
 SOURCES := \
+	raw_graph.ml \
 	simple_sparse.ml \
   # test.ml
 
