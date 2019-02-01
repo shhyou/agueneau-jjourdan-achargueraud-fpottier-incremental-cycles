@@ -42,7 +42,7 @@ let raw_add_edge (_g: graph) (n1: vertex) (n2: vertex): unit =
 let raw_add_vertex (_g: graph) (_v: vertex): unit =
   ()
 
-let new_graph (): graph =
+let init_graph (): graph =
   { next_mark = 0 }
 
 let new_vertex (): vertex =

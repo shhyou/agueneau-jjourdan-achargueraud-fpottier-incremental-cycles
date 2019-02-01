@@ -24,5 +24,5 @@ val raw_add_vertex : graph -> vertex -> unit
 (* These two functions are not directly called by the algorithm, but the client
    needs them in order to interact with it. *)
 
-val new_graph : unit -> graph
+val init_graph : unit -> graph
 val new_vertex : unit -> vertex

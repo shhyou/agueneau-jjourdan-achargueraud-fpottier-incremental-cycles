@@ -358,18 +358,16 @@ Proof.
   cleanup_cost. monotonic. dominated.
 Qed.
 
-Lemma new_graph_spec :
+Lemma init_graph_spec :
   spec1 [cost]
-    (app new_graph [tt]
+    (app init_graph [tt]
        PRE (\$ cost tt)
        POST (fun (g:graph_ml) =>
                IsRawGraph g graph_empty (const 0) (const (-1)) \{-1} (const \{}))).
 Proof.
   xspecO_refine straight_line. xcf. xpay.
   unfold IsRawGraph, Vertices. rewrite graph_empty_vertices, fold_empty.
-  xapps. hsimpl.
-  { (* FIXME : should be automatic *)
-    rewrite credits_refine_eq, credits_zero_eq. hsimpl. }
+  xapps. hsimpl. piggybank: *rhs.
   splits~; rew_set in *; auto; []. subst. math.
   cleanup_cost. monotonic. dominated.
 Qed.
@@ -381,9 +379,7 @@ Lemma new_vertex_spec :
        POST (fun (v:vertex) => IsNewVertex v)).
 Proof.
   xspecO_refine straight_line. xcf. xpay. unfold IsNewVertex.
-  xapps. hsimpl.
-  { (* FIXME : should be automatic *)
-    rewrite credits_refine_eq, credits_zero_eq. hsimpl. }
+  xapps. hsimpl. piggybank: *rhs.
   cleanup_cost. monotonic. dominated.
 Qed.
 
@@ -403,3 +399,5 @@ Hint Extern 1 (RegisterSpec raw_add_edge) =>
   Provide (provide_specO raw_add_edge_spec).
 Hint Extern 1 (RegisterSpec raw_add_vertex) =>
   Provide (provide_specO raw_add_vertex_spec).
+Hint Extern 1 (RegisterSpec init_graph) => Provide (provide_specO init_graph_spec).
+Hint Extern 1 (RegisterSpec new_vertex) => Provide (provide_specO new_vertex_spec).
