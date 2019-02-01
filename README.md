@@ -67,7 +67,7 @@ The `proofs/` directory contains the Coq proofs.
 
 - `GraphFunctionalInvariants.v`: Functional invariants of the algorithm (`Inv`)
 - `GraphCostInvariants.v`: Potential function for the amortized complexity
-  analysis (`φ`)
+  analysis (`net`, `received`, `spent`...)
 - `Graph.v`: Separation logic predicate for the whole graph structure `IsGraph`,
   including functional invariants and potential
 - `Traversal.v`: Generic invariants for a graph search, used by both the
