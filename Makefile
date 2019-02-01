@@ -1,5 +1,5 @@
 lib:
-	jbuilder build @install
+	dune build @install
 
 proofs: lib
 	@ $(MAKE) -C proofs all
