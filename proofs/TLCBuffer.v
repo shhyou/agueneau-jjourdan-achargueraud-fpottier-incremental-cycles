@@ -159,6 +159,21 @@ End List.
 Hint Resolve prefix_last_mem suffix_cons_mem.
 
 (******************************************************************************)
+(* fupdate *)
+
+Ltac fupdate_case :=
+  rewrite fupdate_eq; case_if~.
+
+Ltac fupdate_case_in H :=
+  rewrite fupdate_eq in H; case_if~.
+
+Lemma fupdate_fupdate_same : forall A B f (x:A) (y y':B),
+  fupdate (fupdate f x y) x y' = fupdate f x y'.
+Proof.
+  intros. apply fun_ext_1. intro. repeat fupdate_case.
+Qed.
+
+(******************************************************************************)
 
 Section Set_.
 
@@ -295,22 +310,14 @@ Proof.
   introv HF. rewrite~ finite_eq_in_iff_mem_to_list in HF.
 Qed.
 
-End Set_.
-
-(******************************************************************************)
-(* fupdate *)
-
-Ltac fupdate_case :=
-  rewrite fupdate_eq; case_if~.
-
-Ltac fupdate_case_in H :=
-  rewrite fupdate_eq in H; case_if~.
-
-Lemma fupdate_fupdate_same : forall A B f (x:A) (y y':B),
-  fupdate (fupdate f x y) x y' = fupdate f x y'.
+Lemma fupdate_add_fupdate : forall A B (f: A -> set B) x Y y,
+  fupdate_add (fupdate f x Y) x y = fupdate f x (Y \u \{y}).
 Proof.
-  intros. apply fun_ext_1. intro. repeat fupdate_case.
+  intros. unfold fupdate_add. fupdate_case. apply fun_ext_1;=> x'.
+  fupdate_case; subst; repeat fupdate_case.
 Qed.
+
+End Set_.
 
 (******************************************************************************)
 

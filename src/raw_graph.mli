@@ -15,8 +15,6 @@ val set_level : graph -> vertex -> int -> unit
 val get_incoming : graph -> vertex -> vertex list
 val clear_incoming : graph -> vertex -> unit
 val add_incoming : graph -> vertex -> vertex -> unit
-(* TODO: remove *)
-val set_incoming_singleton : graph -> vertex -> vertex -> unit
 
 val get_outgoing : graph -> vertex -> vertex list
 

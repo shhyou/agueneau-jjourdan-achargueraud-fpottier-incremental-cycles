@@ -243,28 +243,6 @@ Proof.
   cleanup_cost. monotonic. dominated.
 Qed.
 
-Lemma set_incoming_singleton_spec :
-  spec1 [cost]
-    (forall g G L M Ms I (x y: vertex),
-     x \in vertices G ->
-     y \in vertices G ->
-     app set_incoming_singleton [g x y]
-       PRE (\$ cost tt \* IsRawGraph g G L M Ms I)
-       POST (# IsRawGraph g G L M Ms (fupdate I x \{y}))).
-Proof.
-  xspecO_refine straight_line. introv Hx Hy. xcf. xpay. unfold IsRawGraph.
-  do 2 rewrites~ (>>Vertices_isolate x). xpull. intros m Hm ? inl (? & ? & ? & ?).
-  xapps. hsimpls~.
-  { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
-    { eauto with finite. }
-    { intros v Hv. rew_set in Hv. unfold fupdate_add. fupdate_case. } }
-  { unfold fupdate_add, to_set. fupdate_case. rew_set=>v. rew_set.
-    rewrite~ mem_one_eq. }
-  { apply~ noduplicates_one. }
-  { fupdate_case. }
-  cleanup_cost. monotonic. dominated.
-Qed.
-
 Lemma get_outgoing_spec :
   spec1 [cost]
     (forall g G L M Ms I (x: vertex),
@@ -391,8 +369,6 @@ Hint Extern 1 (RegisterSpec set_level) => Provide (provide_specO set_level_spec)
 Hint Extern 1 (RegisterSpec get_incoming) => Provide (provide_specO get_incoming_spec).
 Hint Extern 1 (RegisterSpec clear_incoming) => Provide (provide_specO clear_incoming_spec).
 Hint Extern 1 (RegisterSpec add_incoming) => Provide (provide_specO add_incoming_spec).
-Hint Extern 1 (RegisterSpec set_incoming_singleton) =>
-  Provide (provide_specO set_incoming_singleton_spec).
 Hint Extern 1 (RegisterSpec get_outgoing) => Provide (provide_specO get_outgoing_spec).
 Hint Extern 1 (RegisterSpec raw_add_edge) =>
   Provide (provide_specO raw_add_edge_spec).

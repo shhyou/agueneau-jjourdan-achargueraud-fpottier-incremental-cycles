@@ -653,14 +653,18 @@ Proof.
     assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
     xapps~. xif_guard as CC.
     { (* L' y < new_level *)
-      xapps~. xapps~. apply xret_lemma.
+      xapps~. xapps~. xapps~. { fupdate_case. intro. rew_set in *. auto. }
+      apply xret_lemma.
       set delta := deltap G L' y (L' y + 1) new_level.
       assert (0 <= delta) by apply~ deltap_nonneg.
       hsimpl (leftover + delta); hsimpl_hint_remove tt.
       rewrite (Z.mul_add_distr_l _ leftover) credits_split_eq. hsimpl.
       (* FIXME *) piggybank: *rhs.
       (* xcontinue~. *) (* FIXME *)
-      split. now apply~ invf_bump_lower_level.
+      split.
+      { rewrite fupdate_add_fupdate (_: forall x, \{} \u \{x} = \{x}).
+        { intro. rew_set;=> ?. rew_set. tauto. }
+        now apply~ invf_bump_lower_level. }
       rew_set. rew_listx. (*splits~;[|].*) splits~.
       { rewrite~ vertices_below_fupdate. rewrite~ card_diff_single'.
         { apply finite_vertices_below. }

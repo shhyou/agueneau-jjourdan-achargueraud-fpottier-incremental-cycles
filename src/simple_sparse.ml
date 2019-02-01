@@ -168,7 +168,8 @@ let rec visit_forward
         let y_level = get_level g y in
         if y_level < new_level then begin
           set_level g y new_level;
-          set_incoming_singleton g y x;
+          clear_incoming g y;
+          add_incoming g y x;
           Continue (y :: stack)
         end else if y_level = new_level then begin
           add_incoming g y x;

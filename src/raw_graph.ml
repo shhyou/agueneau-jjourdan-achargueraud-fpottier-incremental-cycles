@@ -29,11 +29,8 @@ let get_incoming (g: graph) (n: vertex): vertex list =
   n.incoming
 let clear_incoming (g: graph) (n: vertex): unit =
   n.incoming <- []
-
 let add_incoming (g: graph) (n1: vertex) (n2: vertex): unit =
   n1.incoming <- n2::n1.incoming
-let set_incoming_singleton (g: graph) (n1: vertex) (n2: vertex): unit =
-  n1.incoming <- [n2]
 
 let get_outgoing (g: graph) (n: vertex): vertex list =
   n.outgoing
