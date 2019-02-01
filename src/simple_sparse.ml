@@ -92,6 +92,18 @@ let raw_add_edge (g: graph) (n1: vertex) (n2: vertex): unit =
 let raw_add_vertex (g: graph) (n: vertex): unit =
   ()
 
+(* These two functions are not directly called by the algorithm, but
+   the client needs them in order to interact with it. *)
+
+let new_graph (): graph =
+  { next_mark = 0 }
+
+let new_vertex (): vertex =
+  { outgoing = [];
+    incoming = [];
+    mark = -1;
+    level = 0 }
+
 (******************************************************************************)
 (* The cycle detection algorithm, implemented as an [add_edge] function on
    [graph], which either successfully inserts the edge, or reports a cycle. *)
