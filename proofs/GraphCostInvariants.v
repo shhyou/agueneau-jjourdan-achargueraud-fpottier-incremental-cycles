@@ -38,34 +38,34 @@ Implicit Types I : vertex -> set vertex. (* incoming vertices *)
 (******************************************************************************)
 (* Upper bound on the number of levels *)
 
-Definition level_upper_bound (m n : Z) :=
+Definition max_level (m n : Z) :=
   Z.min
     (Z.sqrt_up (2 * m))
     (Int_part (power_two_third (3/2 * IZR n)))
   + 1.
 
-Lemma level_upper_bound_nonneg: forall m n,
-  0 <= level_upper_bound m n.
+Lemma max_level_nonneg: forall m n,
+  0 <= max_level m n.
 Proof.
-  intros. unfold level_upper_bound.
+  intros. unfold max_level.
   apply~ Z.add_nonneg_nonneg. apply Z.min_glb.
   now apply Z.sqrt_up_nonneg. apply Int_part_nonneg.
   apply power_two_third_nonneg.
 Qed.
 
-Lemma level_upper_bound_mono_l : forall m m' n,
+Lemma max_level_mono_l : forall m m' n,
   m <= m' ->
-  level_upper_bound m n <= level_upper_bound m' n.
+  max_level m n <= max_level m' n.
 Proof.
-  intros. unfold level_upper_bound.
+  intros. unfold max_level.
   forwards~: Z.sqrt_up_le_mono (2 * m) (2 * m'). math_lia.
 Qed.
 
-Lemma level_upper_bound_mono_r : forall m n n',
+Lemma max_level_mono_r : forall m n n',
   n <= n' ->
-  level_upper_bound m n <= level_upper_bound m n'.
+  max_level m n <= max_level m n'.
 Proof.
-  intros. unfold level_upper_bound.
+  intros. unfold max_level.
   apply Zplus_le_compat_r, Z.min_le_compat_l.
   apply Int_part_mono, power_two_third_mono.
   forwards~: IZR_le n n'. lra.
@@ -74,7 +74,7 @@ Qed.
 (******************************************************************************)
 
 (* If [Inv] holds, then the number of levels is indeed bounded by
-   [level_upper_bound]... *)
+   [max_level]... *)
 
 Lemma Inv_card_edges_lower_bound_rec :
   forall G L I k,
@@ -120,7 +120,7 @@ Proof.
   apply incl_prove. intros [u v]. rewrite in_set_st_eq. intuition.
 Qed.
 
-Lemma Inv_level_upper_bound_edges : forall G L I k,
+Lemma Inv_max_level_edges : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
   k <= Z.sqrt_up (2 * card (edges G)) + 1.
@@ -207,7 +207,7 @@ Proof.
   apply incl_prove. intros u. rewrite in_set_st_eq. intuition.
 Qed.
 
-Lemma Inv_level_upper_bound_vertices : forall G L I k,
+Lemma Inv_max_level_vertices : forall G L I k,
   Inv G L I ->
   (exists x, L x = k) ->
   k <= Int_part (power_two_third (3/2 * IZR (card (vertices G)))) + 1.
@@ -238,37 +238,37 @@ Proof.
     rewrite Rpower_plus Rpower_1 ?Rpower_sqrt; lra.
 Qed.
 
-Lemma Inv_level_upper_bound : forall G L I x,
+Lemma Inv_max_level : forall G L I x,
   Inv G L I ->
-  L x <= level_upper_bound (card (edges G)) (card (vertices G)).
+  L x <= max_level (card (edges G)) (card (vertices G)).
 Proof.
-  introv ?. unfold level_upper_bound. rewrite <-Z.add_min_distr_r.
-  eauto 10 using Z.min_glb, Inv_level_upper_bound_edges, Inv_level_upper_bound_vertices.
+  introv ?. unfold max_level. rewrite <-Z.add_min_distr_r.
+  eauto 10 using Z.min_glb, Inv_max_level_edges, Inv_max_level_vertices.
 Qed.
 
 (******************************************************************************)
 (* The potential detained by the graph structure, and responsible for the
    amortization argument. *)
 
-Definition potential_max (m n : Z) :=
-  m * (level_upper_bound m n + 1).
+Definition received (m n : Z) :=
+  m * (max_level m n + 1).
 
-Definition anti_potential G L : Z :=
+Definition spent G L : Z :=
   fold Zadd_monoid (fun '(u, v) => L u) (edges G).
 
-Definition graph_potential_max G : Z :=
-  potential_max (card (edges G)) (card (vertices G)).
+Definition graph_received G : Z :=
+  received (card (edges G)) (card (vertices G)).
 
-Definition potential G L : Z :=
-  graph_potential_max G - anti_potential G L.
+Definition net G L : Z :=
+  graph_received G - spent G L.
 
-(* Basic correctness property for [potential]: if [Inv] holds, then it holds
+(* Basic correctness property for [net]: if [Inv] holds, then it holds
    at least one potential per edge. *)
-Lemma Inv_potential_lowerbound : forall G L I,
+Lemma Inv_net_lowerbound : forall G L I,
   Inv G L I ->
-  card (edges G) <= potential G L.
+  card (edges G) <= net G L.
 Proof.
-  intros. unfold potential, anti_potential, graph_potential_max, potential_max.
+  intros. unfold net, spent, graph_received, received.
   rewrite Z.mul_add_distr_l Z.mul_1_r. pols.
   rewrite {1}fold_eq_fold_to_list {1}card_eq_length_to_list;
     [apply finite_graph_edges|].
@@ -282,15 +282,15 @@ Proof.
   - intros _. rewrite LibList.fold_nil LibList.length_nil. simpl. math.
   - intros Hlst. rewrite LibList.fold_cons LibList.length_cons. simpl.
     rewrite -> Z_of_nat_S, Z.mul_succ_l, Z.add_comm.
-    eauto 10 using Inv_level_upper_bound, Zplus_le_compat.
+    eauto 10 using Inv_max_level, Zplus_le_compat.
 Qed.
 
-Lemma potential_graph_empty L :
-  potential graph_empty L = 0.
+Lemma net_graph_empty L :
+  net graph_empty L = 0.
 Proof.
-  rewrite /potential /anti_potential /graph_potential_max.
+  rewrite /net /spent /graph_received.
   rewrite graph_empty_edges graph_empty_vertices !card_empty.
-  rewrite /potential_max Z.mul_0_l Z.sub_0_l.
+  rewrite /received Z.mul_0_l Z.sub_0_l.
   rewrite LibSet.fold_empty. reflexivity.
 Qed.
 
@@ -300,15 +300,15 @@ Qed.
    expect to get some credits back, or we can just bump the level of a vertex and
    not expect anything in return (hence weakening the potential).
 
-   This corresponds to the two [potential_*_level] lemmas.
+   This corresponds to the two [net_*_level] lemmas.
 *)
 
 Import LibList.
 
-Lemma anti_potential_bump_level : forall G L x,
-  anti_potential G L + card (out_edges G x) = anti_potential G (fupdate L x (L x + 1)).
+Lemma spent_bump_level : forall G L x,
+  spent G L + card (out_edges G x) = spent G (fupdate L x (L x + 1)).
 Proof.
-  intros. unfold anti_potential.
+  intros. unfold spent.
   rewrite !fold_eq_fold_to_list card_out_edges_as_list.
   generalize (to_list (edges G)). intro edges. induction edges as [|[u v] edges' IH].
   { rewrite fold_nil length_nil Z.add_0_r. reflexivity. }
@@ -318,28 +318,28 @@ Proof.
     { fupdate_case. rewrite <-IH. unfold Zadd_monoid, LibMonoid.monoid_oper. math. } }
 Qed.
 
-Lemma anti_potential_weaken_level : forall G L x l,
+Lemma spent_weaken_level : forall G L x l,
   L x <= l ->
-  anti_potential G L <= anti_potential G (fupdate L x l).
+  spent G L <= spent G (fupdate L x l).
 Proof.
-  introv Hl. unfold anti_potential.
+  introv Hl. unfold spent.
   rewrite !fold_eq_fold_to_list.
   generalize (to_list (edges G)). intro edges. induction edges as [|[u v] edges' IH].
   { rewrite !fold_nil. reflexivity. }
   { rewrite !fold_cons. simpl. fupdate_case. subst. math. }
 Qed.
 
-Lemma potential_bump_level : forall G L x,
-  potential G L = potential G (fupdate L x (L x + 1)) + card (out_edges G x).
+Lemma net_bump_level : forall G L x,
+  net G L = net G (fupdate L x (L x + 1)) + card (out_edges G x).
 Proof.
-  intros. unfold potential. rewrite~ <-anti_potential_bump_level.
+  intros. unfold net. rewrite~ <-spent_bump_level.
 Qed.
 
-Lemma potential_weaken_level : forall G L x l,
+Lemma net_weaken_level : forall G L x l,
   L x <= l ->
-  potential G (fupdate L x l) <= potential G L.
+  net G (fupdate L x l) <= net G L.
 Proof.
-  intros. unfold potential. forwards~: anti_potential_weaken_level G L.
+  intros. unfold net. forwards~: spent_weaken_level G L.
 Qed.
 
 (******************************************************************************)
@@ -349,18 +349,18 @@ Qed.
    level.
 
    This is only required for technical reasons (we need to keep track of the
-   amount of credits that would be "lost" when using [potential_weaken_level].
+   amount of credits that would be "lost" when using [net_weaken_level].
    We cannot GC them immediately, because afterwards it would be difficult to
    justify a posteriori that we didn't GC "too much credits", which could make
-   the potential negative.
+   the net negative.
 
    So we have to keep track of the explicit number of unneeded credits, as well
    as the right inequation to justify that we can eventually GC them (this
    appears in the specification and proof of visit_forward). *)
 
-(* The difference of potential when moving vertex [x] from level [l1] to [l2]. *)
+(* The difference of [net] when moving vertex [x] from level [l1] to [l2]. *)
 Definition deltap G L x l1 l2 :=
-  potential G (fupdate L x l1) - potential G (fupdate L x l2).
+  net G (fupdate L x l1) - net G (fupdate L x l2).
 
 Lemma deltap_nonneg: forall G L x l1 l2,
   l1 <= l2 ->
@@ -369,89 +369,89 @@ Proof.
   intros. unfold deltap. rewrite Z.le_0_sub.
   assert (fupdate L x l2 = fupdate (fupdate L x l1) x l2) as ->.
   { now rewrite fupdate_fupdate_same. }
-  apply potential_weaken_level. rewrite~ fupdate_same.
+  apply net_weaken_level. rewrite~ fupdate_same.
 Qed.
 
-Lemma potential_bump_levels_sub: forall G L x l,
+Lemma net_bump_levels_sub: forall G L x l,
   L x < l ->
-  potential G (fupdate L x l) = potential G L
-                                - card (out_edges G x)
-                                - deltap G L x (L x + 1) l.
+  net G (fupdate L x l) = net G L
+                          - card (out_edges G x)
+                          - deltap G L x (L x + 1) l.
 Proof.
-  intros. rewrite (potential_bump_level G L x). unfold deltap. math.
+  intros. rewrite (net_bump_level G L x). unfold deltap. math.
 Qed.
 
 (******************************************************************************)
-(* Some administrative lemmas about [potential_max] *)
+(* Some administrative lemmas about [received] *)
 
-Lemma potential_max_mono_l : forall m m' n,
+Lemma received_mono_l : forall m m' n,
   0 <= m <= m' ->
-  potential_max m n <= potential_max m' n.
+  received m n <= received m' n.
 Proof.
-  intros. unfold potential_max.
-  forwards~: level_upper_bound_nonneg m n.
-  forwards~: level_upper_bound_nonneg m' n.
-  forwards~: level_upper_bound_mono_l m m' n.
+  intros. unfold received.
+  forwards~: max_level_nonneg m n.
+  forwards~: max_level_nonneg m' n.
+  forwards~: max_level_mono_l m m' n.
   math_nia.
 Qed.
 
-Lemma potential_max_mono_r : forall m n n',
+Lemma received_mono_r : forall m n n',
   0 <= m ->
   n <= n' ->
-  potential_max m n <= potential_max m n'.
+  received m n <= received m n'.
 Proof.
-  intros. unfold potential_max.
-  forwards~: level_upper_bound_nonneg m n.
-  forwards~: level_upper_bound_nonneg m n'.
-  forwards~: level_upper_bound_mono_r m n n'.
+  intros. unfold received.
+  forwards~: max_level_nonneg m n.
+  forwards~: max_level_nonneg m n'.
+  forwards~: max_level_mono_r m n n'.
   math_nia.
 Qed.
 
-Lemma delta_potential_max_add_edge : forall m n,
+Lemma delta_received_add_edge : forall m n,
   0 <= m ->
-  level_upper_bound m n <= potential_max (m + 1) n - potential_max m n.
+  max_level m n <= received (m + 1) n - received m n.
 Proof.
-  intros. unfold potential_max. rewrite Z.mul_add_distr_r Z.mul_1_l.
-  forwards~ lub_mono: level_upper_bound_mono_l m (m+1) n. math_nia.
+  intros. unfold received. rewrite Z.mul_add_distr_r Z.mul_1_l.
+  forwards~ lub_mono: max_level_mono_l m (m+1) n. math_nia.
 Qed.
 
-Lemma potential_max_nonneg : forall m n,
+Lemma received_nonneg : forall m n,
   0 <= m ->
-  0 <= potential_max m n.
+  0 <= received m n.
 Proof.
-  intros. rewrite /potential_max -level_upper_bound_nonneg //. math_nia.
+  intros. rewrite /received -max_level_nonneg //. math_nia.
 Qed.
 
 (******************************************************************************)
-(* Variation of [potential] when adding an edge/vertex *)
+(* Variation of [net] when adding an edge/vertex *)
 
-Lemma anti_potential_add_edge : forall G L v w,
+Lemma spent_add_edge : forall G L v w,
   v \in vertices G ->
   w \in vertices G ->
   ~ has_edge G v w ->
-  anti_potential (G \+> (v, w)) L = anti_potential G L + L v.
+  spent (G \+> (v, w)) L = spent G L + L v.
 Proof.
-  intros. rewrite /anti_potential edges_add_edge //.
+  intros. rewrite /spent edges_add_edge //.
   rewrite LibSet.fold_union. apply finite_graph_edges. apply finite_single.
   { rew_set. intros [? ?]. unfold has_edge in *. rew_set. congruence. }
   simpl. rewrite LibSet.fold_single. reflexivity.
 Qed.
 
-Lemma anti_potential_add_vertex : forall G L v,
-  anti_potential (G \++ v) L = anti_potential G L.
-Proof.  intros. rewrite /anti_potential edges_add_vertex //. Qed.
+Lemma spent_add_vertex : forall G L v,
+  spent (G \++ v) L = spent G L.
+Proof.  intros. rewrite /spent edges_add_vertex //. Qed.
 
-Lemma delta_potential_add_edge : forall G L v w,
+Lemma delta_net_add_edge : forall G L v w,
   v \in vertices G ->
   w \in vertices G ->
   ~ has_edge G v w ->
-  potential (G \+> (v, w)) L - potential G L =
-  graph_potential_max (G \+> (v, w)) - graph_potential_max G - L v.
-Proof. intros. rewrite /potential anti_potential_add_edge //. math. Qed.
+  net (G \+> (v, w)) L - net G L =
+  graph_received (G \+> (v, w)) - graph_received G - L v.
+Proof. intros. rewrite /net spent_add_edge //. math. Qed.
 
-Lemma delta_potential_add_vertex : forall G L v,
-  potential (G \++ v) L - potential G L =
-  graph_potential_max (G \++ v) - graph_potential_max G.
-Proof. intros. rewrite /potential anti_potential_add_vertex. math. Qed.
+Lemma delta_net_add_vertex : forall G L v,
+  net (G \++ v) L - net G L =
+  graph_received (G \++ v) - graph_received G.
+Proof. intros. rewrite /net spent_add_vertex. math. Qed.
 
 End GraphCostInvariants.

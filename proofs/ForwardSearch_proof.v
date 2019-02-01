@@ -515,7 +515,7 @@ Proof. intros. reflexivity. Qed.
 
 Definition pot_inv G L new_level leftover_credits :=
      card (edges_unvisited G L new_level)
-     <= potential G L + leftover_credits
+     <= net G L + leftover_credits
   /\ 0 <= leftover_credits.
 
 Definition visit_forward_spec :
@@ -531,7 +531,7 @@ Definition visit_forward_spec :
     app visit_forward [g new_level m stack]
       PRE (\$ cost tt \*
            \$ (potential_cst * stack_potential G stack) \*
-           \$ (2 * potential_cst * potential G L) \*
+           \$ (2 * potential_cst * net G L) \*
            \$ (2 * potential_cst * leftover_credits) \*
            IsRawGraph g G L M Ms I)
       POST (fun (res: forward_search_result_) =>
@@ -539,7 +539,7 @@ Definition visit_forward_spec :
         (match res with
          | ForwardCyclic => \[]
          | ForwardCompleted =>
-           \$ (2 * potential_cst * potential G L')
+           \$ (2 * potential_cst * net G L')
          end) \*
         \[
           (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
@@ -597,7 +597,7 @@ Proof.
     (potential_cst + (* kept for paying the recursive call afterwards *)
      2 * potential_cst * length ys +
      potential_cst * stack_potential G stack +
-     2 * potential_cst * potential G L +
+     2 * potential_cst * net G L +
      if interrupted then 0 else stop_cost)).
 
   assert (Hcredys: forall y ys stack L interrupted,
@@ -611,7 +611,7 @@ Proof.
     potential_cst + cred_inv ys stack L' interrupted
     - 2 * potential_cst * deltap G L' y (L' y + 1) new_level).
   { intros. rewrite /cred_inv stack_potential_cons. pols.
-    rewrite potential_bump_levels_sub; math_lia. }
+    rewrite net_bump_levels_sub; math_lia. }
 
   assert (Hcredstop: forall ys stack L,
     cred_inv ys stack L false = cred_inv ys stack L true + stop_cost).
@@ -669,7 +669,7 @@ Proof.
       { rewrite~ vertices_below_fupdate. rewrite~ card_diff_single'.
         { apply finite_vertices_below. }
         { unfold vertices_below. rew_set. splits~. } }
-      { split; [| math]. rewrite~ potential_bump_levels_sub.
+      { split; [| math]. rewrite~ net_bump_levels_sub.
         apply Zplus_le_reg_r with (p := card (out_edges G y)). ring_simplify.
         rewrite~ edges_unvisited_fupdate. } }
 
@@ -783,13 +783,13 @@ Proof. rewrite /ϕ_cst -potential_cst_nonneg //. Qed.
 Hint Resolve ϕ_cst_nonneg.
 
 Definition ϕ G L :=
-  ϕ_cst * potential G L.
+  ϕ_cst * net G L.
 
 Lemma ϕ_lowerbound : forall G L I,
   Inv G L I ->
   ϕ_cst * card (edges G) <= ϕ G L.
 Proof.
-  intros. rewrite /ϕ /ϕ_cst. forwards~: Inv_potential_lowerbound.
+  intros. rewrite /ϕ /ϕ_cst. forwards~: Inv_net_lowerbound.
   lets: potential_cst_nonneg. math_nia.
 Qed.
 
@@ -889,13 +889,13 @@ Proof.
              g G L (fupdate L w new_w_level)).
   { applys~ invf_init. }
   { unfold pot_inv. split; [| apply~ deltap_nonneg].
-    rewrite potential_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
-    rewrite -Inv_potential_lowerbound //. apply card_le_of_incl'.
+    rewrite net_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
+    rewrite -Inv_net_lowerbound //. apply card_le_of_incl'.
     now apply finite_graph_edges. now apply edges_unvisited_edges. }
   { hsimpl.
     piggybank+ (cost visit_forward_specO _). piggybank: *.
     rewrite /ϕ -/potential_cst /ϕ_cst stack_potential_cons stack_potential_nil.
-    rewrite potential_bump_levels_sub //. pols. piggybank: * done. }
+    rewrite net_bump_levels_sub //. pols. piggybank: * done. }
 
   intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). piggybank: *0.
   destruct res.

@@ -109,7 +109,7 @@ Qed.
 Hint Resolve Inv_pseudotopo.
 
 Definition Δψ₁ G v w :=
-  graph_potential_max (G \+> (v, w)) - graph_potential_max G.
+  graph_received (G \+> (v, w)) - graph_received G.
 
 Lemma Δψ₁_nonneg : forall G v w,
   v \in vertices G ->
@@ -117,8 +117,8 @@ Lemma Δψ₁_nonneg : forall G v w,
   0 <= Δψ₁ G v w.
 Proof.
   intros. rewrite /Δψ₁.
-  apply Zle_minus_le_0. rewrite /graph_potential_max vertices_add_edge.
-  apply potential_max_mono_l. splits~.
+  apply Zle_minus_le_0. rewrite /graph_received vertices_add_edge.
+  apply received_mono_l. splits~.
   tests: (has_edge G v w). now rewrite add_edge_redundant //.
   now rewrite card_edges_add_edge //.
 Qed.
@@ -129,7 +129,7 @@ Lemma Δψ₁_to_ϕ L : forall G v w,
   ~ has_edge G v w ->
   ϕ_cst * Δψ₁ G v w = ϕ (G \+> (v, w)) L - ϕ G L + ϕ_cst * L v.
 Proof.
-  intros. rewrite /Δψ₁ /ϕ. polf. fequal. rewrite delta_potential_add_edge //.
+  intros. rewrite /Δψ₁ /ϕ. polf. fequal. rewrite delta_net_add_edge //.
 Qed.
 
 Lemma Δψ₁_Lv : forall G L I v w,
@@ -140,10 +140,10 @@ Lemma Δψ₁_Lv : forall G L I v w,
   L v <= Δψ₁ G v w.
 Proof.
   intros. rewrite /Δψ₁.
-  transitivity (level_upper_bound (card (edges G)) (card (vertices G))).
-  { applys~ Inv_level_upper_bound. }
-  { rewrite /graph_potential_max card_edges_add_edge // vertices_add_edge.
-    rewrite plus_nat_eq_plus_int //=. apply~ delta_potential_max_add_edge. }
+  transitivity (max_level (card (edges G)) (card (vertices G))).
+  { applys~ Inv_max_level. }
+  { rewrite /graph_received card_edges_add_edge // vertices_add_edge.
+    rewrite plus_nat_eq_plus_int //=. apply~ delta_received_add_edge. }
 Qed.
 
 Lemma cancel_factors f : forall e1 e2 a1 b1 a2 b2,
@@ -272,13 +272,13 @@ Definition add_edge_raw_spec := proj2 (proj2_sig add_edge_spec_raw).
 Hint Resolve ψ₁_cst_nonneg.
 
 Definition Δψ₂ G v :=
-  graph_potential_max (G \++ v) - graph_potential_max G.
+  graph_received (G \++ v) - graph_received G.
 
 Lemma Δψ₂_nonneg : forall G v, 0 <= Δψ₂ G v.
 Proof.
   intros. rewrite /Δψ₂. apply Zle_minus_le_0.
-  rewrite /graph_potential_max edges_add_vertex.
-  apply potential_max_mono_r. math. rewrite vertices_add_vertex.
+  rewrite /graph_received edges_add_vertex.
+  apply received_mono_r. math. rewrite vertices_add_vertex.
   tests~: (v \in vertices G).
   { apply Z.eq_le_incl. do 2 fequal. rew_set. intros. rew_set.
     split~. intros [?|?]; subst; auto. }
@@ -288,7 +288,7 @@ Qed.
 Lemma Δψ₂_ϕ L : forall G v,
   ϕ_cst * Δψ₂ G v = ϕ (G \++ v) L - ϕ G L.
 Proof.
-  intros. rewrite /Δψ₂ /ϕ. polf. fequal. rewrite delta_potential_add_vertex //.
+  intros. rewrite /Δψ₂ /ϕ. polf. fequal. rewrite delta_net_add_vertex //.
 Qed.
 
 Lemma add_vertex_spec_raw :
@@ -327,14 +327,14 @@ Proof. rewrite /ψ_cst. eauto with zarith. Qed.
 Hint Resolve ψ_cst_nonneg.
 
 Definition ψ (m n : Z) :=
-  ψ_cst * (potential_max m n + m + n).
+  ψ_cst * (received m n + m + n).
 
 Lemma ψ_nonneg : forall m n,
   0 <= m -> 0 <= n ->
   0 <= ψ m n.
 Proof.
   intros. unfold ψ, ψ_cst.
-  eauto using potential_max_nonneg with zarith.
+  eauto using received_nonneg with zarith.
 Qed.
 
 Lemma ψ_mono : forall m n m' n',
@@ -344,7 +344,7 @@ Lemma ψ_mono : forall m n m' n',
 Proof.
   intros.
   transitivity (ψ m' n); unfold ψ;
-    eauto using potential_max_mono_l, potential_max_mono_r with zarith.
+    eauto using received_mono_l, received_mono_r with zarith.
 Qed.
 
 Theorem add_edge_spec : forall g G v w,
@@ -366,16 +366,16 @@ Proof.
   intros. xapply~ add_edge_raw_spec. hsimpl_credits.
   rewrite le_zarith -/ψ₁_cst.
   assert (Hψ: ψ₁_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
-  rewrite /Δψ₁ /ψ /graph_potential_max. polf. pols.
+  rewrite /Δψ₁ /ψ /graph_received. polf. pols.
   apply Zle_minus_le_0. rewrite vertices_add_edge.
   tests: ((v, w) \in edges G).
   { rewrite add_edge_redundant //.
     apply~ Zmult_le_compat. pols. apply Zle_minus_le_0.
-    apply~ potential_max_mono_l. }
+    apply~ received_mono_l. }
   { rewrite card_edges_add_edge // plus_nat_eq_plus_int.
     rewrite (_: nat_to_Z (1%nat) = 1) //.
     apply~ Zmult_le_compat. apply~ Z.add_nonneg_nonneg.
-    apply Zle_minus_le_0. apply~ potential_max_mono_l. }
+    apply Zle_minus_le_0. apply~ received_mono_l. }
 Qed.
 
 Theorem add_vertex_spec : forall g G v,
@@ -388,14 +388,14 @@ Proof.
   intros. xapply~ add_vertex_raw_spec.
   hsimpl_credits. rewrite -/ψ₂_cst le_zarith.
   assert (Hψ: ψ₂_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
-  rewrite /Δψ₂ /ψ /graph_potential_max edges_add_vertex.
+  rewrite /Δψ₂ /ψ /graph_received edges_add_vertex.
   forwards: card_vertices_add_vertex G v.
-  forwards: potential_max_mono_r (card (edges G))
+  forwards: received_mono_r (card (edges G))
             (card (vertices (G \++ v))) (card (vertices G) + 1); [math..|].
   polf. pols. apply Zle_minus_le_0. etransitivity.
   { apply~ Zmult_le_compat_l. apply~ Zplus_le_compat_r. apply~ Zplus_le_compat_r. }
   { apply~ Zmult_le_compat. apply~ Z.add_nonneg_nonneg.
-    apply~ Zle_minus_le_0. apply~ potential_max_mono_r. }
+    apply~ Zle_minus_le_0. apply~ received_mono_r. }
 Qed.
 
 Lemma dominated_mul_1 f g :
@@ -475,13 +475,13 @@ Proof.
   intros [? ?]. auto.
 Qed.
 
-Lemma dominated_level_upper_bound :
+Lemma dominated_max_level :
   dominated
     (product_filterType Z_filterType Z_filterType)
-    (fun '(m, n) => level_upper_bound m n)
+    (fun '(m, n) => max_level m n)
     (fun '(m, n) => Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3)))).
 Proof.
-  unfold level_upper_bound.
+  unfold max_level.
   apply_nary dominated_sum_distr_nary; [| apply dominated_1_sqrt_pow23].
   apply_nary dominated_min_nary;
     [ apply filter_universe_alt; intros [? ?] .. | | ];
@@ -519,16 +519,15 @@ Proof.
                                   limit_Int_part); lra. } }
 Qed.
 
-Lemma dominated_potential_max :
+Lemma dominated_received :
   dominated
     (product_filterType Z_filterType Z_filterType)
-    (fun '(m, n) => potential_max m n)
+    (fun '(m, n) => received m n)
     (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3)))).
 Proof.
-  unfold potential_max. dominated.
+  unfold received. dominated.
   apply_nary dominated_sum_distr_nary.
-  apply dominated_level_upper_bound.
-  apply dominated_1_sqrt_pow23.
+  apply dominated_max_level. apply dominated_1_sqrt_pow23.
 Qed.
 
 Theorem dominated_ψ :
@@ -538,7 +537,7 @@ Theorem dominated_ψ :
     (fun '(m, n) => m * Z.min (Z.sqrt_up m) (Int_part (Rpower (IZR n) (2/3))) + n).
 Proof.
   unfold ψ.
-  transitivity (fun '(m, n) => ψ_cst * (potential_max m n + m) + ψ_cst * n).
+  transitivity (fun '(m, n) => ψ_cst * (received m n + m) + ψ_cst * n).
   { apply dominated_eq. intros [m n]. math_lia. }
   apply_nary dominated_sum_nary; try solve [dominated].
   { rewrite -/(product_filterType Z_filterType Z_filterType) productP.
@@ -551,7 +550,7 @@ Proof.
   { dominated.
     apply_nary dominated_sum_distr_nary;
       [| apply dominated_mul_1, dominated_1_sqrt_pow23 ].
-    apply dominated_potential_max. }
+    apply dominated_received. }
 Qed.
 
 End SimpleSparse.
