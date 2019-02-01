@@ -80,4 +80,18 @@ Proof. apply SimpleSparse_proof.add_edge_spec. Qed.
    and n vertices has amortized cost [ψ (m + k) (n + h) - ψ m n].
 *)
 
+Theorem IsGraph_acyclic : forall g G,
+  IsGraph g G ==>
+  IsGraph g G \* \[ forall x, ~ tclosure (has_edge G) x x ].
+Proof. apply Graph.IsGraph_acyclic. Qed.
+
+Theorem IsGraph_GC : forall g G,
+  IsGraph g G ==> \GC.
+Proof. apply Graph.IsGraph_GC. Qed.
+
+Theorem init_graph_spec : exists k,
+  app Raw_graph_ml.init_graph [tt]
+    PRE (\$ k) POST (fun g => IsGraph g graph_empty).
+Proof. apply Graph.init_graph_IsGraph_spec. Qed.
+
 End SimpleSparse.

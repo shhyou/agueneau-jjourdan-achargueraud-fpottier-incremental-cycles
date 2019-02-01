@@ -76,8 +76,18 @@ Proof.
 Qed.
 
 Lemma IsGraph_acyclic : forall g G,
-  IsGraph g G ==> IsGraph g G \* \[ acyclic G ].
-Proof. intros. xunfold IsGraph. hsimpl~. applys~ Inv_acyclic. Qed.
+  IsGraph g G ==>
+  IsGraph g G \* \[ forall x, ~ tclosure (has_edge G) x x ].
+Proof. intros. xunfold IsGraph. hsimpl~. intro. applys~ Inv_acyclic. Qed.
+
+Lemma init_graph_IsGraph_spec : exists k,
+  app Raw_graph_ml.init_graph [tt]
+    PRE (\$ k)
+    POST (fun g => IsGraph g graph_empty).
+Proof.
+  exists (CFMLBigO.cost init_graph_spec tt). xapp. intro.
+  hchange~ IsGraph_init. hsimpl~.
+Qed.
 
 End Graph.
 

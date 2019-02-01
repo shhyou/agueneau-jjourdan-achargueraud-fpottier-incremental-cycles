@@ -41,7 +41,7 @@ Definition IsNewVertex (v : vertex) :=
   v ~> `{ outgoing' := @nil vertex;
           incoming' := @nil vertex;
           mark' := -1;
-          level' := 0 }.
+          level' := 1 }.
 
 Definition Vertices (G : graph vertex) (L : vertex -> int) (M : vertex -> mark)
                     (I : vertex -> set vertex) (vs : set vertex) :=
@@ -72,7 +72,7 @@ Definition IsRawGraph (g : graph_ml) (G : graph vertex)
   Hexists next_mark,
    \[(forall_ m \in Ms, m < next_mark) /\
      (forall v, M v \in Ms) /\
-     (forall v, v \notin vertices G -> L v = 0) /\
+     (forall v, v \notin vertices G -> L v = 1) /\
      (forall v, v \notin vertices G -> M v = -1) /\
      (forall v, v \notin vertices G -> I v = \{}) ] \*
    g ~> `{ next_mark' := next_mark } \*
@@ -363,7 +363,7 @@ Lemma init_graph_spec :
     (app init_graph [tt]
        PRE (\$ cost tt)
        POST (fun (g:graph_ml) =>
-               IsRawGraph g graph_empty (const 0) (const (-1)) \{-1} (const \{}))).
+               IsRawGraph g graph_empty (const 1) (const (-1)) \{-1} (const \{}))).
 Proof.
   xspecO_refine straight_line. xcf. xpay.
   unfold IsRawGraph, Vertices. rewrite graph_empty_vertices, fold_empty.

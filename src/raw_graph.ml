@@ -49,4 +49,4 @@ let new_vertex (): vertex =
   { outgoing = [];
     incoming = [];
     mark = -1;
-    level = 0 }
+    level = 1 }
