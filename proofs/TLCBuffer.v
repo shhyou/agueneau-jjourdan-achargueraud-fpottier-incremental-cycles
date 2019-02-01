@@ -12,10 +12,6 @@ Section List_Set.
 
 Import TLC.LibSet TLC.LibList.
 
-Lemma Forall_eq_foreach_to_set : forall A (L: list A) (P: A -> Prop),
-  foreach P (to_set L) = (Forall P L).
-Proof. intros. extens. rewrite Forall_eq_forall_mem. splits~. Qed.
-
 Lemma mem_to_set : forall A (L: list A) x,
   mem x L = x \in to_set L.
 Proof. intros. extens. unfold to_set. rew_set. tauto. Qed.
@@ -41,6 +37,7 @@ End List_Set.
 
 Hint Rewrite LibList.mem_rev_eq : rew_listx.
 
+(*
 Section ListZ.
 Import LibListZ.
 
@@ -61,6 +58,7 @@ Lemma mem_take : forall A (l: list A) x n,
 Proof. introv H. applys (>> mem_take_nat H). Qed.
 
 End ListZ.
+*)
 
 (******************************************************************************)
 
@@ -83,6 +81,7 @@ Lemma noduplicates_cons_nomem : forall A (l: list A) x,
   ~ mem x l.
 Proof. intros. forwards*: noduplicates_cons_inv. Qed.
 
+(*
 Lemma noduplicates_last : forall A (l: list A) (x: A),
   noduplicates l ->
   ~ mem x l ->
@@ -112,6 +111,7 @@ Proof.
   { forwards [? ?]: noduplicates_cons_inv H.
     applys~ noduplicates_last. rewrite~ IHl. rew_listx~. }
 Qed.
+*)
 
 Lemma prefix_last_mem : forall A (x:A) xs xs',
   prefix (xs' & x) xs ->
@@ -130,6 +130,7 @@ Proof.
   introv H. destruct H. subst xs. rew_listx~.
 Qed.
 
+(*
 Lemma suffix_mem : forall A x (xs xs': list A),
   suffix xs' xs ->
   mem x xs' ->
@@ -137,6 +138,7 @@ Lemma suffix_mem : forall A x (xs xs': list A),
 Proof.
   introv H1 H2. destruct H1. subst xs. rew_listx~.
 Qed.
+*)
 
 Lemma Forall_map : forall A B (P: B -> Prop) (f: A -> B) (l: list A),
   Forall (fun a => P (f a)) l ->
@@ -186,6 +188,7 @@ Proof.
   intros. rew_set. intro. rew_set. tauto.
 Qed.
 
+(*
 Lemma incl_split : forall A (s1 s2: set A),
   s1 \c s2 ->
   s2 = s1 \u (s2 \- s1).
@@ -219,6 +222,7 @@ Proof.
   enough (card s2 <= card s1) by math_lia.
   apply~ card_le_of_incl.
 Qed.
+*)
 
 Lemma card_le_of_incl' : forall A (X Y: set A),
   LibSet.finite Y ->
@@ -239,6 +243,7 @@ Proof.
   rew_set. intro. rew_set. intros ->. auto.
 Qed.
 
+(*
 Lemma disj_union_singl : forall A (E1 E2: set A) (x: A),
   ~ x \in E1 ->
   E1 \# E2 ->
@@ -248,6 +253,7 @@ Proof.
   intros z ? ?. rew_set in *. specializes HD z.
   branches~. subst z. false.
 Qed.
+*)
 
 Definition prod {A B} (a : set A) (b : set B) : set (A * B) :=
   fun '(u, v) => a u /\ b v.
@@ -300,15 +306,15 @@ Proof.
     unfold prod. now auto.
 Qed.
 
-Definition fupdate_add A B (f: A -> set B) a b :=
-  fupdate f a (f a \u \{b}).
-
 Lemma finite_in_iff_mem_to_list : forall A (E: set A) (x: A),
   LibSet.finite E ->
   (x \in E <-> LibList.mem x (to_list E)).
 Proof.
   introv HF. rewrite~ finite_eq_in_iff_mem_to_list in HF.
 Qed.
+
+Definition fupdate_add A B (f: A -> set B) a b :=
+  fupdate f a (f a \u \{b}).
 
 Lemma fupdate_add_fupdate : forall A B (f: A -> set B) x Y y,
   fupdate_add (fupdate f x Y) x y = fupdate f x (Y \u \{y}).
@@ -370,6 +376,7 @@ Section Fun.
 Import TLC.LibSet TLC.LibFun TLC.LibList.
 Import TLC.LibInt.
 
+(*
 Lemma image_card : forall A B (E: set A) (f: A -> B),
   finite E ->
   card (image f E) <= card E.
@@ -384,6 +391,7 @@ Proof.
     apply mem_map. rewrite~ H2. }
   rewrite length_map. math.
 Qed.
+*)
 
 Lemma mem_map_injective : forall A B (f: A -> B) (L: list A) x,
   LibOperation.injective f ->
