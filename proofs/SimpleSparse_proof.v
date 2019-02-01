@@ -196,7 +196,7 @@ Proof.
       \[ res = EdgeAdded ])
   ).
   { weaken (cost raw_add_edge_spec tt + 1). xpay. xapp~.
-    xret~. 2:unfold mark_; math.
+    xret~. 2: unfold Raw_graph_ml.mark_; math. (* XXX *)
     rewrite (Δψ₁_to_ϕ L') //.
     (* XXX xchange~ IsGraph_close. *)
     xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. autos.

@@ -4,7 +4,7 @@ Require Import CFML.CFLib.
 (* Import CF specifications for Pervasives *)
 Require Import CFML.Stdlib.Pervasives_proof.
 (* Load the CF definitions. *)
-Require Import Simple_sparse_ml.
+Require Import Raw_graph_ml.
 Require Import BigO.CFMLBigO.
 
 From TLC Require Import LibFun.
@@ -13,9 +13,9 @@ Require Import GraphModel.
 
 Open Scope graph_scope.
 
-Notation graph_ml := Simple_sparse_ml.graph_.
-Notation vertex := Simple_sparse_ml.vertex_.
-Notation mark := Simple_sparse_ml.mark_.
+Notation graph_ml := Raw_graph_ml.graph_.
+Notation vertex := Raw_graph_ml.vertex_.
+Notation mark := Raw_graph_ml.mark_.
 
 Section RawGraph.
 
@@ -189,7 +189,7 @@ Lemma get_incoming_spec :
   spec1 [cost]
     (forall g G L M Ms I (x: vertex),
      x \in vertices G ->
-     app Simple_sparse_ml.get_incoming [g x]
+     app Raw_graph_ml.get_incoming [g x]
        PRE (\$ cost tt \* IsRawGraph g G L M Ms I)
        POST (fun (xs: list vertex) => IsRawGraph g G L M Ms I \*
          \[ noduplicates xs /\ to_set xs = I x ])).
@@ -269,7 +269,7 @@ Lemma get_outgoing_spec :
   spec1 [cost]
     (forall g G L M Ms I (x: vertex),
      x \in vertices G ->
-     app Simple_sparse_ml.get_outgoing [g x]
+     app Raw_graph_ml.get_outgoing [g x]
        PRE (\$ cost tt \* IsRawGraph g G L M Ms I)
        POST (fun (xs: list vertex) => IsRawGraph g G L M Ms I \*
           \[ noduplicates xs /\ to_set xs = out_edges G x ])).
