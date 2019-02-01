@@ -1,6 +1,6 @@
-# Formalization of Incremental Cycle Detection algorithms
+# Formalisation of Incremental Cycle Detection algorithms
 
-This is a formalization of the incremental cycle detection algorithms described
+This is a formalisation of incremental cycle detection algorithms described
 in the paper [*A New Approach to Incremental Cycle Detection and Related
 Problems*](https://dl.acm.org/citation.cfm?id=2756553) by Bender, M. A.,
 Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
@@ -32,4 +32,61 @@ You need to have [opam](https://opam.ocaml.org) >= 2.0 installed.
 make proofs
 ```
 
-Then, the toplevel theorems and specifications are in `proofs/IncrementalCycleDetection.v`.
+## Organisation of the development
+
+### OCaml implementation
+
+The `src/` directory contains the OCaml implementations that we verify.
+
+- `simple_sparse.ml` implements the cycle detection algorithm for sparse graphs,
+  without strong components (Section 2 of the paper)
+- `raw_graph.ml` provides an implementation for the graph structure assumed by
+  `Simple_sparse`
+
+### Coq proofs
+
+The `proofs/` directory contains the Coq proofs.
+
+- `IncrementalCycleDetection.v`: Exports the toplevel theorems and
+  specifications
+
+#### Proofs directly relating OCaml functions to their specification
+
+- `BackwardSearch_proof.v`: Proof of the backward search: functions
+  `visit_backward` and `backward_search`
+- `ForwardSearch_proof.v`: Proof of the forward search: functions
+  `visit_forward` and `forward_search`
+- `SimpleSparse_proof.v`: Proof of the toplevel functions:
+  `add_edge_or_detect_cycle` and `add_vertex`
+- `IFold_proof.v`: Proof of `interruptible_fold`
+- `RawGraph.v`: Gives specifications for the `Raw_graph` interface. Proves them
+   and implements the `IsRawGraph` predicate for the implementation in
+   `raw_graph.ml`.
+
+#### Logical definitions, invariants and lemmas related to the algorithm
+
+- `GraphFunctionalInvariants.v`: Functional invariants of the algorithm (`Inv`)
+- `GraphCostInvariants.v`: Potential function for the amortized complexity
+  analysis (`φ`)
+- `Graph.v`: Separation logic predicate for the whole graph structure `IsGraph`,
+  including functional invariants and potential
+- `Traversal.v`: Generic invariants for a graph search, used by both the
+  backward and forward search
+- `Paths.v`: Auxiliary definitions for the different notions of reachability in
+  a graph (with levels and marks) used at the specification level
+
+#### Generic auxiliary definitions, lemmas and tactics
+
+- `GraphModel.v`: Interface for a standard model of a directed graph, at the
+  logical level. The development is parameterized by any specific logical graph
+  satisfying this interface.
+- `GraphModelInst.v`: Provides one possible instantiation for `GraphModel.v`,
+  just to ensure that the interface can be implemented.
+- `PowerTwoThird.v`: Lemmas about the function x -> x^2/3
+- `SqrtAsymptotics.v`: Asymptotic properties of square root
+- `LibRelationExtra.v`: Lemmas about relations
+- `TLCBuffer.v`: Auxiliary lemmas about lists, sets that should ultimately be
+  integrated in TLC
+- `LibTacticsExtra.v`: auxiliary generic tactics
+- `HeapTacticsExtra.v`: auxiliary tactics to handle time credits
+- `elia.v`: hackish and toy solver for existentially quantified arithmetic goals
