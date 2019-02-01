@@ -56,7 +56,7 @@ type vertex = {
     mutable level : int
 }
 
-let gen_fresh_mark (g: graph): mark =
+let new_mark (g: graph): mark =
   let res = g.next_mark in
   g.next_mark <- res + 1;
   res
@@ -166,7 +166,7 @@ let backward_search
     (g: graph) (v: vertex) (w: vertex):
   backward_search_result
   =
-  let mark = gen_fresh_mark g in
+  let mark = new_mark g in
   let v_level = get_level g v in
   set_mark g v mark;
   match visit_backward g w mark fuel [v] with

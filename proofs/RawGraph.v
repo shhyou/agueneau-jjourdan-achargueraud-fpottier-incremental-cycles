@@ -89,10 +89,10 @@ Proof.
     { simpl. affine=>outl. affine=>inl. affine. apply affine_record_repr. } }
 Qed.
 
-Lemma gen_fresh_mark_spec :
+Lemma new_mark_spec :
   spec1 [cost]
     (forall g G L M Ms I,
-     app gen_fresh_mark [g]
+     app new_mark [g]
        PRE (\$ cost tt \* IsRawGraph g G L M Ms I)
        POST (fun (m:mark) => IsRawGraph g G L M (Ms \u \{m}) I \*
                                        \[ forall n, M n <> m ])).
@@ -382,7 +382,7 @@ Qed.
 
 End RawGraph.
 
-Hint Extern 1 (RegisterSpec gen_fresh_mark) => Provide (provide_specO gen_fresh_mark_spec).
+Hint Extern 1 (RegisterSpec new_mark) => Provide (provide_specO new_mark_spec).
 Hint Extern 1 (RegisterSpec vertex_eq) => Provide (provide_specO vertex_eq_spec).
 Hint Extern 1 (RegisterSpec is_marked) => Provide (provide_specO is_marked_spec).
 Hint Extern 1 (RegisterSpec set_mark) => Provide (provide_specO set_mark_spec).
