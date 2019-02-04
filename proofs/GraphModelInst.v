@@ -74,8 +74,4 @@ Proof.
   - apply MyGraph.finite_graph.
   - apply MyGraph.finite_graph_edges.
   - intros. unfold graph_add_edge. simpl. case_if~.
-  - introv HN HE.
-    destruct g1 as [vertices1 edges1 ein1 f1]; simpl in *.
-    destruct g2 as [vertices2 edges2 ein2 f2]; simpl in *.
-    destruct HN, HE. f_equal; apply proof_irrelevance.
 Qed.

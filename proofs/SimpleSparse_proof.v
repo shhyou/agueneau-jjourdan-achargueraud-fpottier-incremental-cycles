@@ -114,12 +114,12 @@ Definition Δψ₁ G v w :=
 Lemma Δψ₁_nonneg : forall G v w,
   v \in vertices G ->
   w \in vertices G ->
+  ~ has_edge G v w ->
   0 <= Δψ₁ G v w.
 Proof.
   intros. rewrite /Δψ₁.
   apply Zle_minus_le_0. rewrite /graph_received vertices_add_edge.
   apply received_mono_l. splits~.
-  tests: (has_edge G v w). now rewrite add_edge_redundant //.
   now rewrite card_edges_add_edge //.
 Qed.
 
@@ -368,14 +368,10 @@ Proof.
   assert (Hψ: ψ₁_cst <= ψ_cst). { unfold ψ_cst. math_lia. }
   rewrite /Δψ₁ /ψ /graph_received. polf. pols.
   apply Zle_minus_le_0. rewrite vertices_add_edge.
-  tests: ((v, w) \in edges G).
-  { rewrite add_edge_redundant //.
-    apply~ Zmult_le_compat. pols. apply Zle_minus_le_0.
-    apply~ received_mono_l. }
-  { rewrite card_edges_add_edge // plus_nat_eq_plus_int.
-    rewrite (_: nat_to_Z (1%nat) = 1) //.
-    apply~ Zmult_le_compat. apply~ Z.add_nonneg_nonneg.
-    apply Zle_minus_le_0. apply~ received_mono_l. }
+  rewrite card_edges_add_edge // plus_nat_eq_plus_int.
+  rewrite (_: nat_to_Z (1%nat) = 1) //.
+  apply~ Zmult_le_compat. apply~ Z.add_nonneg_nonneg.
+  apply Zle_minus_le_0. apply~ received_mono_l.
 Qed.
 
 Theorem add_vertex_spec : forall g G v,

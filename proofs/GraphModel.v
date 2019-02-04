@@ -39,12 +39,7 @@ Class GraphModel (vertex: Type) := MkGraphModel {
   edges_add_edge g x y :
     x \in vertices g ->
     y \in vertices g ->
-    edges (graph_add_edge g (x, y)) = edges g \u \{(x, y)};
-
-  prove_graph_eq g1 g2 :
-    vertices g1 = vertices g2 ->
-    edges g1 = edges g2 ->
-    g1 = g2;
+    edges (graph_add_edge g (x, y)) = edges g \u \{(x, y)}
 }.
 
 Arguments graph vertex {GraphModel}.
@@ -95,29 +90,6 @@ Lemma has_edge_add_edge : forall (G: graph vertex) x y x' y',
 Proof using.
   introv Hx Hy. unfold has_edge. rewrite~ edges_add_edge.
   rew_logic. rew_set. splits~. invp; substs~. substs~.
-Qed.
-
-(* Lemma prove_graph_eq : forall (G1 G2: graph), *)
-(*   vertices G1 = vertices G2 -> *)
-(*   edges G1 = edges G2 -> *)
-(*   G1 = G2. *)
-(* Proof. *)
-(*   introv HN HE. *)
-(*   destruct G1 as [vertices1 edges1 ein1 f1]; simpl in *. *)
-(*   destruct G2 as [vertices2 edges2 ein2 f2]; simpl in *. *)
-(*   destruct HN, HE. f_equal; apply proof_irrelevance. *)
-(* Qed. *)
-
-Lemma add_edge_redundant : forall (G: graph vertex) x y,
-  x \in vertices G ->
-  y \in vertices G ->
-  has_edge G x y ->
-  graph_add_edge G (x, y) = G.
-Proof.
-  introv Hx Hy HE. apply prove_graph_eq.
-  now rewrite~ vertices_add_edge. rewrite~ edges_add_edge.
-  unfold has_edge in HE. rew_set. intros [? ?]. rew_set.
-  splits~. invp; substs~.
 Qed.
 
 Lemma has_edge_add_edge_old : forall (G : graph vertex) x y x' y',
