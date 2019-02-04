@@ -9,9 +9,10 @@ From TLC Require Import LibSet LibRelation.
 From BigO Require Import Dominated.
 From CFML Require Import CFLib.
 
-Section SimpleSparse.
-
-Context `{GM: GraphModel vertex}.
+(* It is up to the user to use this specific logical graph model, or provide one
+implementing the GraphModel interface. *)
+Require Import GraphModelInst.
+(* alternatively (in a section): Context `{GM: GraphModel} *)
 
 (* External "potential" cost function that describes the cost of cumulated edge
    and vertex insertions. Its definition is not exposed. *)
@@ -93,5 +94,3 @@ Theorem init_graph_spec : exists k,
   app Raw_graph_ml.init_graph [tt]
     PRE (\$ k) POST (fun g => IsGraph g graph_empty).
 Proof. apply Graph.init_graph_IsGraph_spec. Qed.
-
-End SimpleSparse.
