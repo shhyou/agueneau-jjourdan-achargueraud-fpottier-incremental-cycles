@@ -11,8 +11,8 @@ license: "LGPL"
 depends: [
   "dune"
   "coq" {= "8.8.0"}
-  "coq-tlc" {= "20180316"}
-  "coq-cfml" {= "20180525"}
+  "coq-tlc" {= "20181116"}
+  "coq-cfml" {= "20181201"}
   "coq-template-coq" {= "2.1~beta3"}
   "coq-poltac"
   "coq-cfml-bigO"
