@@ -15,8 +15,8 @@ dev-repo: "git+https://gitlab.inria.fr/agueneau/incremental-cycles"
 depends: [
   "dune"
   "coq" {>= "8.8"}
-  "coq-tlc" {>= "20180316"}
-  "coq-cfml" {>= "20180525"}
+  "coq-tlc" {>= "20181116"}
+  "coq-cfml" {>= "20181201"}
   "coq-template-coq"
   "coq-poltac"
   "coq-cfml-bigO"
