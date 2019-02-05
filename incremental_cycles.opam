@@ -9,7 +9,6 @@ authors: [
 homepage: ""
 license: "LGPL"
 depends: [
-  "dune"
   "coq" {>= "8.8" & < "8.9~"}
   "coq-tlc" {= "20181116"}
   "coq-cfml" {= "20181201"}

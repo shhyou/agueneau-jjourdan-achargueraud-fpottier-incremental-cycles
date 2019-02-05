@@ -1,3 +1,0 @@
-(library
- (name incremental_cycles)
- (public_name incremental_cycles))

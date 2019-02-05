@@ -1,11 +1,7 @@
-lib:
-	dune build @install
-
-proofs: lib
+proofs:
 	@ $(MAKE) -C proofs all
 
 clean:
-	rm -rf _build
 	@ $(MAKE) -C proofs $@
 
-.PHONY: lib proofs clean
+.PHONY: proofs clean
