@@ -3,9 +3,7 @@ synopsis: "Formal proof of an incremental cycle detection algorithm"
 opam-version: "2.0"
 maintainer: "anonymous"
 bug-reports: "anonymous"
-authors: [
-  "Anonymous"
-]
+authors: ["Anonymous"]
 homepage: ""
 license: "LGPL"
 depends: [
@@ -17,6 +15,7 @@ depends: [
   "coq-cfml-bigO"
 ]
 pin-depends: [
+  [ "coq-cfml.20181201" "git+https://gitlab.inria.fr/charguer/cfml.git#eadc1a98" ]
   [ "coq-poltac.dev" "git+https://github.com/thery/PolTac.git#f12462e6" ]
   [ "coq-cfml-bigO.dev" "git+https://gitlab.inria.fr/agueneau/coq-bigO.git#efdb5ce4" ]
 ]
