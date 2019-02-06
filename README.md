@@ -12,19 +12,26 @@ Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
 
 You need to have [opam](https://opam.ocaml.org) >= 2.0 installed.
 
-- If you already have an opam switch with Coq >= 8.8 and the
-  [coq-released](https://github.com/coq/opam-coq-archive) opam repository:
+- **Option A:** If you already have an opam switch **with Coq >= 8.8 and the
+  [coq-released](https://github.com/coq/opam-coq-archive) opam repository**:
 
   ```
   opam install -y --deps-only .
   ```
 
-- Otherwise, create a fresh *local* opam switch with everything needed:
+- **Option B:** create a fresh *local* opam switch with everything needed:
 
   ```
   opam switch create -y --deps-only --repositories=default,coq-released=https://coq.inria.fr/opam/released .
   eval $(opam env)
   ```
+
+##### Troubleshooting
+
+For Option B, if the invocation fails at some point, either remove the `_opam`
+directory and re-run the command (this will redo everything), or do `eval $(opam
+env)` and then `opam install -y --deps-only .` (this will continue from where it
+failed).
 
 ### Building
 
