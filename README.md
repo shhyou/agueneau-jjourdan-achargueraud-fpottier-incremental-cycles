@@ -1,7 +1,8 @@
-# Formalisation of Incremental Cycle Detection algorithms
+# Formalisation of an Incremental Cycle Detection algorithm
 
-This is a formalisation of incremental cycle detection algorithms described
-in the paper [*A New Approach to Incremental Cycle Detection and Related
+This is a formalisation of an incremental cycle detection algorithm, which is a
+minor variant of the algorithm described in Section 2 of [*A New Approach to
+Incremental Cycle Detection and Related
 Problems*](https://dl.acm.org/citation.cfm?id=2756553) by Bender, M. A.,
 Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
 
