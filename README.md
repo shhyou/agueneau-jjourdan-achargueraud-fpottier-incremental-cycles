@@ -6,6 +6,11 @@ Incremental Cycle Detection and Related
 Problems*](https://dl.acm.org/citation.cfm?id=2756553) by Bender, M. A.,
 Fineman, J. T., Gilbert, S., & Tarjan, R. E. (2015).
 
+NB: the aforementioned paper can alternatively be found on sci-hub. Note also
+that this is not the version that can be found on arXiv. The arXiv version is
+quite older and has not been updated with the latest improvements from the
+authors.
+
 
 ## Building the proofs
 
