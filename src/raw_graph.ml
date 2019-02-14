@@ -42,6 +42,9 @@ let raw_add_edge (_g: graph) (n1: vertex) (n2: vertex): unit =
 let raw_add_vertex (_g: graph) (_v: vertex): unit =
   ()
 
+(* These two functions are not directly called by the algorithm, but the client
+   needs them in order to interact with it. *)
+
 let init_graph (): graph =
   { next_mark = 0 }
 

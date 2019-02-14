@@ -11,8 +11,11 @@
 (******************************************************************************)
 (* The implementation of the algorithm only depends on an abstract graph
    structure, here implemented by [Raw_graph].
-   (in the future, the algorithm should be provided as an OCaml functor
-   parameterized by the graph structure) *)
+
+   Here, [raw_graph.ml] provides a concrete implementation, but the proof
+   only relies on the abstract interface it implements. In the final exported
+   code (see the export/ directory), [Raw_graph] becomes a functor parameter.
+*)
 
 open Raw_graph
 

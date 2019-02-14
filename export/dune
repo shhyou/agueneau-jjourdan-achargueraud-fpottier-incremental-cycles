@@ -1,0 +1,8 @@
+(library
+ (name incremental_cycles)
+ (public_name incremental_cycles))
+
+(rule
+  (targets incremental_cycles.ml)
+  (deps "../src/simple_sparse.ml")
+  (action (with-stdout-to %{targets} (run "../tools/export.exe" %{deps}))))
