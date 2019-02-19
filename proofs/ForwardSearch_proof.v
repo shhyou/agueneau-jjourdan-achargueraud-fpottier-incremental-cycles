@@ -909,8 +909,7 @@ Proof.
     constructors~.
     { applys~ Inv_acyclic. }
     { (* levels can only increase so they are still bigger than 1 *)
-      intro x. specializes HL x. forwards~: Inv_levels x. branches~. }
-    { intros x Hx. rewrites ~ <-(>>Inv_levels_outside_graph HInv x). } }
+      intro x. specializes HL x. forwards~: Inv_levels x. branches~. } }
 
   cleanup_cost. monotonic. dominated.
 Qed.

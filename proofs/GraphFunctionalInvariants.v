@@ -44,8 +44,6 @@ Record InvExcept E G L I := {
     levels_pseudotopo G L;
   Inv_levels :
     forall x, 1 <= L x;
-  Inv_levels_outside_graph :
-    forall x, x \notin vertices G -> L x = 1;
   Inv_incoming :
     I = incoming_level G L;
   Inv_edges_below_except :
@@ -250,7 +248,6 @@ Proof.
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite~ has_edge_add_edge in Hx'y'. branches; [now apply~ HInv|].
     unpack; substs~. }
-  { intros z Hz. rewrite vertices_add_edge in Hz. applys~ HInv. }
   { rewrite (Inv_incoming HInv) !incoming_level_as_sets.
     apply fun_ext_1. intro x'. rew_set. intro y'.
     unfold I_add_edge; case_if; rew_set; rewrite~ has_edge_add_edge.
@@ -266,8 +263,6 @@ Proof.
   { applys~ acyclic_add_vertex. apply HInv. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite /has_edge edges_add_vertex in Hx'y'. apply~ HInv. }
-  { intros z Hz. rewrite vertices_add_vertex in Hz. unfolds in Hz. rew_set in Hz.
-    apply HInv. tauto. }
   { rewrite (Inv_incoming HInv) !incoming_level_as_sets.
     apply fun_ext_1. intro x'. rew_set. intro y'. rew_set.
     rewrite /has_edge edges_add_vertex //. }
