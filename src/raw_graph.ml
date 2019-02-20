@@ -6,7 +6,8 @@ type vertex = {
     mutable outgoing : vertex list;
     mutable incoming : vertex list;
     mutable mark : mark;
-    mutable level : int
+    mutable level : int;
+    mutable parent : vertex;
 }
 
 let new_mark (g: graph): mark =
@@ -35,6 +36,9 @@ let add_incoming (_g: graph) (n1: vertex) (n2: vertex): unit =
 let get_outgoing (_g: graph) (n: vertex): vertex list =
   n.outgoing
 
+let set_parent (_g: graph) (n: vertex) (p: vertex) =
+  n.parent <- p
+
 let raw_add_edge (_g: graph) (n1: vertex) (n2: vertex): unit =
   n1.outgoing <- n2::n1.outgoing;
   if n1.level = n2.level then n2.incoming <- n1::n2.incoming
@@ -49,7 +53,10 @@ let init_graph (): graph =
   { next_mark = 0 }
 
 let new_vertex (): vertex =
-  { outgoing = [];
-    incoming = [];
-    mark = -1;
-    level = 1 }
+  let rec v =
+    { outgoing = [];
+      incoming = [];
+      mark = -1;
+      level = 1;
+      parent = v; } in
+  v

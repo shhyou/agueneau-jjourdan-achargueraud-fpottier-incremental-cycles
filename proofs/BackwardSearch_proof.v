@@ -185,7 +185,7 @@ Lemma visit_backward_spec_raw :
   sig (fun c =>
   0 <= a /\
   0 <= b /\
-  (forall g G L M Ms I,
+  (forall g G L M Ms I P,
    forall (source target: vertex) (m: mark) (fuel: int) visited_edge (stack: list vertex),
    let cost := (fun '(x, y) => a * x + b * y + c) in
      m \in Ms ->
@@ -193,9 +193,9 @@ Lemma visit_backward_spec_raw :
      Inv G L I ->
      invb G L M m source target visited_edge stack nil ->
      app visit_backward [g target m fuel stack]
-       PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M Ms I)
+       PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M Ms I P)
        POST (fun (res: visit_backward_result_) =>
-         Hexists M', IsRawGraph g G L M' Ms I \*
+         Hexists M', IsRawGraph g G L M' Ms I P \*
          \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
             M' target <> m /\
             M' source = m /\
@@ -244,7 +244,7 @@ Proof.
   xlet as ifold_res.
   xapp_spec (spec interruptible_fold_remaining_spec) (* FIXME *)
     (fun (ys': list vertex) last_step =>
-      Hexists M' visited_edge', IsRawGraph g G L M' Ms I \*
+      Hexists M' visited_edge', IsRawGraph g G L M' Ms I P \*
       match last_step with
       | Break timeout => \[ exists processing stack'',
         invb G L M' m source target visited_edge' stack'' processing /\
@@ -269,9 +269,6 @@ Proof.
     weaken. xapp. xpay. xmatch. xrets~. xif_guard.
     { subst fuel'. xbreak~. }
     { assert (0 < fuel') by math. clear C.
-      xapps~. xif.
-      { (* y = target *)
-        subst y. xbreak~. do 2 eexists. splits~. }
       xapps~. intros. xif.
       { (* M y = m *)
         xcontinue~.
@@ -279,6 +276,9 @@ Proof.
         split. split. applys~ invb_skip_marked x. 2: splits~.
         { applys~ finite_union. applys~ finite_single. }
         { rewrite <-Hmeasure. rewrite~ card_disjoint_union_single. } }
+      xapps~. xif.
+      { (* y = target *)
+        subst y. xbreak~. do 2 eexists. splits~. }
       { (* Mark y and add it to the stack *)
         xapps~. xcontinue~.
         rewrite mkedges_cons in Hinvb'.
@@ -293,9 +293,9 @@ Proof.
       { repeat case_max; pols.
         - rewrite Hcred_step // -Hcred_nonneg //. pols. defer in _g.
         - rewrite (Hcred_step fuel') //. pols. defer in _g.
-        - rewrite (Hcred_step fuel') //. pols. defer in _g.
         - rewrite /cred_inv -(_: 0 <= step_cost) //. 2: by deferred in _g.
-          pols. defer in _g. } } }
+          pols. defer in _g.
+        - rewrite (Hcred_step fuel') //. pols. defer in _g. } } }
 
   (* entering the loop *)
   { split. now applys~ invb_stack_pop. splits~. }
@@ -364,7 +364,7 @@ Lemma backward_search_spec_raw :
   sigT (fun a =>
   sig (fun b =>
   0 <= a /\
-  (forall fuel g G L M Ms I (v w: vertex),
+  (forall fuel g G L M Ms I P (v w: vertex),
    let cost := (fun n => a * n + b) in
    0 <= fuel ->
    v <> w ->
@@ -373,10 +373,10 @@ Lemma backward_search_spec_raw :
    L w <= L v ->
    Inv G L I ->
    app backward_search [fuel g v w]
-     PRE (\$ cost fuel \* IsRawGraph g G L M Ms I)
+     PRE (\$ cost fuel \* IsRawGraph g G L M Ms I P)
      POST (fun (res: backward_search_result_) =>
        Hexists M' Ms',
-         IsRawGraph g G L M' Ms' I \*
+         IsRawGraph g G L M' Ms' I P \*
          \[ Inv G L I /\
             match res with
             | BackwardCyclic => reachable (has_edge G) w v
@@ -412,7 +412,7 @@ Proof.
 
   intros M' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VisitBackwardCyclic *)
-    xrets. splits~;[].
+    xrets. splits~; [].
     apply use_path_reverse. eapply covariant_rtclosure; [| apply Hres].
     rel_crush. }
   { (* visit_res = VisitBackwardInterrupted *)

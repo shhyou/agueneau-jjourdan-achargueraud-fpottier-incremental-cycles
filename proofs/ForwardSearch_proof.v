@@ -523,7 +523,7 @@ Definition visit_forward_spec :
   (0 <= potential_cst) *
   spec1 [cost] (
     forall (leftover_credits: int),
-    forall g G L0 L M Ms I0 I,
+    forall g G L0 L M Ms I0 I P,
     forall (new_level: int) (source: vertex)
            (m: mark) (stack: list vertex) (visited: set vertex) (visited_edge: set (vertex * vertex)),
     invf G L0 L M I0 I new_level source (marked M m) visited visited_edge stack nil ->
@@ -533,9 +533,9 @@ Definition visit_forward_spec :
            \$ (potential_cst * stack_potential G stack) \*
            \$ (2 * potential_cst * net G L) \*
            \$ (2 * potential_cst * leftover_credits) \*
-           IsRawGraph g G L M Ms I)
+           IsRawGraph g G L M Ms I P)
       POST (fun (res: forward_search_result_) =>
-        Hexists L' I', IsRawGraph g G L' M Ms I' \*
+        Hexists L' I', IsRawGraph g G L' M Ms I' P \*
         (match res with
          | ForwardCyclic => \[]
          | ForwardCompleted =>
@@ -620,7 +620,7 @@ Proof.
   xapply (>> (spec interruptible_fold_remaining_spec)
     (fun (ys': list vertex) last_step =>
       Hexists L' I' visited visited_edge, Hexists leftover,
-      IsRawGraph g G L' M Ms I' \*
+      IsRawGraph g G L' M Ms I' P \*
       \$ (2 * potential_cst * leftover) \*
       \[ pot_inv G L' new_level leftover ] \*
       match last_step with
@@ -850,17 +850,17 @@ Qed.
 
 Definition forward_search_spec :
   spec1 [cost] (
-    forall g G L M Ms I (w: vertex) (new_w_level: int) (visited_backward: mark),
+    forall g G L M Ms I P (w: vertex) (new_w_level: int) (visited_backward: mark),
     w \in vertices G ->
     L w < new_w_level ->
     M w <> visited_backward ->
     app forward_search [g w new_w_level visited_backward]
       PRE (\$ cost tt \*
            \$ ϕ G L \*
-           IsRawGraph g G L M Ms I \*
+           IsRawGraph g G L M Ms I P \*
            \[ Inv G L I ])
       POST (fun (res: forward_search_result_) =>
-        Hexists L' I', IsRawGraph g G L' M Ms I' \*
+        Hexists L' I', IsRawGraph g G L' M Ms I' P \*
         \[ L' w = new_w_level /\
            (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
          match res with
