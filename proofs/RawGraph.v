@@ -49,23 +49,23 @@ Definition Vertices (G : graph vertex) (L : vertex -> int) (M : vertex -> mark)
                     (I : vertex -> set vertex) (P : vertex -> option vertex)
                     (vs : set vertex) :=
   fold sep_monoid (fun v =>
-    Hexists outl inl,
+    Hexists outl inl parent,
       \[to_set outl = out_edges G v /\ noduplicates outl /\
         to_set inl = I v /\ noduplicates inl] \*
        v ~> `{ outgoing' := outl; incoming' := inl;
                mark' := M v; level' := L v;
-               parent' := unsome_default v (P v) }) vs.
+               parent' := unsome_default parent (P v) }) vs.
 
 Lemma Vertices_isolate: forall G L M I P v,
   v \in vertices G ->
   Vertices G L M I P (vertices G) =
   Vertices G L M I P (vertices G \-- v) \*
-  Hexists outl inl,
+  Hexists outl inl parent,
     \[to_set outl = out_edges G v /\ noduplicates outl /\
       to_set inl = I v /\ noduplicates inl] \*
      v ~> `{ outgoing' := outl; incoming' := inl;
              mark' := M v; level' := L v;
-             parent' := unsome_default v (P v) }.
+             parent' := unsome_default parent (P v) }.
 Proof.
   introv Hv. unfold Vertices.
   rewrites~ (>>fold_isolate v Comm_monoid_sep). rewrite~ star_comm.
@@ -92,7 +92,7 @@ Proof.
   { apply affine_record_repr. }
   { applys~ (>> fold_induction Comm_monoid_sep).
     { simpl. affine. }
-    { simpl. affine=>outl. affine=>inl. affine. apply affine_record_repr. } }
+    { simpl. affine=>outl. affine=>inl. affine=>parent. affine. apply affine_record_repr. } }
 Qed.
 
 Lemma new_mark_spec :
@@ -135,7 +135,7 @@ Lemma is_marked_spec :
                                   \[if b then M x = m else M x <> m])).
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
-  rewrites~ (>>Vertices_isolate x). xpull=>m' [Hm' ?] ???. xapps. xret.
+  rewrites~ (>>Vertices_isolate x). xpull=>m' [Hm' ?] ????. xapps. xret.
   hsimpl~. case_if~.
   cleanup_cost. monotonic. dominated.
 Qed.
@@ -150,7 +150,7 @@ Lemma set_mark_spec :
        POST (fun (_:unit) => IsRawGraph g G L (fupdate M x m) Ms I P)).
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
-  do 2 rewrites~ (>>Vertices_isolate x). xpull=>m' Hm' ???. xapp. hsimpl~.
+  do 2 rewrites~ (>>Vertices_isolate x). xpull=>m' Hm' ????. xapp. hsimpl~.
   { fupdate_case. }
   { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
     { eauto with finite. }
@@ -169,7 +169,7 @@ Lemma get_level_spec :
        POST (fun l => IsRawGraph g G L M Ms I P \* \[l = L x])).
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
-  rewrites~ (>>Vertices_isolate x). xpull=>m Hm ???. xapp. hsimpl~.
+  rewrites~ (>>Vertices_isolate x). xpull=>m Hm ????. xapp. hsimpl~.
   cleanup_cost. monotonic. dominated.
 Qed.
 
@@ -182,7 +182,7 @@ Lemma set_level_spec :
        POST (fun (_:unit) => IsRawGraph g G (fupdate L x l) M Ms I P)).
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
-  do 2 rewrites~ (>>Vertices_isolate x). xpull=>m' Hm' ???. xapp. hsimpl~.
+  do 2 rewrites~ (>>Vertices_isolate x). xpull=>m' Hm' ????. xapp. hsimpl~.
   { fupdate_case. }
   { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
     { eauto with finite. }
@@ -202,7 +202,7 @@ Lemma get_incoming_spec :
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
   rewrites~ (>>Vertices_isolate x). xpull.
-  intros m Hm ? inl (? & ? & ? & ?). xapp. hsimpls~.
+  intros m Hm ? inl ? (? & ? & ? & ?). xapp. hsimpls~.
   cleanup_cost. monotonic. dominated.
 Qed.
 
@@ -216,7 +216,7 @@ Lemma clear_incoming_spec :
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
   do 2 rewrites~ (>>Vertices_isolate x). xpull.
-  intros m Hm ? inl ?. xapp. hsimpls~.
+  intros m Hm ? inl ? ?. xapp. hsimpls~.
   { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
     { eauto with finite. }
     { intros v Hv. simpl. rew_set in Hv. fupdate_case. } }
@@ -237,7 +237,7 @@ Lemma add_incoming_spec :
        POST (# IsRawGraph g G L M Ms (fupdate_add I x y) P)).
 Proof.
   xspecO_refine straight_line. introv Hx Hy Hxy. xcf. xpay. unfold IsRawGraph.
-  do 2 rewrites~ (>>Vertices_isolate x). xpull. intros m Hm ? inl (? & ? & Hinl & ?).
+  do 2 rewrites~ (>>Vertices_isolate x). xpull. intros m Hm ? inl ? (? & ? & Hinl & ?).
   xapps. xapp. hsimpls~.
   { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
     { eauto with finite. }
@@ -260,7 +260,7 @@ Lemma get_outgoing_spec :
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
   rewrites~ (>>Vertices_isolate x). xpull.
-  intros m Hm outl ? (? & ? & ? & ?). xapps. hsimpls~.
+  intros m Hm outl ? ? (? & ? & ? & ?). xapps. hsimpls~.
   cleanup_cost. monotonic. dominated.
 Qed.
 
@@ -274,8 +274,8 @@ Lemma set_parent_spec :
 Proof.
   xspecO_refine straight_line. introv Hx. xcf. xpay. unfold IsRawGraph.
   xpull. intros nm (? & ? & ? & ? & ? & ?).
-  do 2 rewrites~ (>>Vertices_isolate x). xpull. intros outl inl (? & ? & ? & ?).
-  xapps. hsimpls~. now fupdate_case.
+  do 2 rewrites~ (>>Vertices_isolate x). xpull. intros outl inl p_def (? & ? & ? & ?).
+  xapps. hsimpls~ p_def. now fupdate_case.
   { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
     { eauto with finite. }
     { intros v Hv. rew_set in Hv. apply fun_ext_1. intro. fupdate_case. } }
@@ -297,7 +297,7 @@ Lemma raw_add_edge_spec :
 Proof.
   xspecO_refine straight_line. introv Hx Hy Hxy HxyI. xcf. xpay. unfold IsRawGraph.
   rewrites~ (>>Vertices_isolate x). xpull.
-  intros m (Hm & HMs & HL & HM & HI) outl inl (Houtl & ? & ? & ?). xapps. xapp.
+  intros m (Hm & HMs & HL & HM & HI) outl inl p_def (Houtl & ? & ? & ?). xapps. xapp.
   assert (Vertices G L M I P (vertices G \-- x) =
           Vertices (G \+> (x, y)) L M I P (vertices G \-- x)) as ->.
   { unfold Vertices. applys (>>fold_congruence Comm_monoid_sep).
@@ -321,11 +321,11 @@ Proof.
   rewrites <- (>>vertices_add_edge x y) in HL.
   rewrites <- (>>vertices_add_edge x y) in HM.
   rewrites~ <- (>>vertices_add_edge x y) in HI.
-  rewrites~ (>>Vertices_isolate y). xpull. intros ???. xapps.
+  rewrites~ (>>Vertices_isolate y). xpull. intros ????. xapps.
   xchange~ <- (>>Vertices_isolate y).
-  rewrites~ (>>Vertices_isolate x). xpull. intros ???. xapps.
+  rewrites~ (>>Vertices_isolate x). xpull. intros ????. xapps.
   xchange~ <- (>>Vertices_isolate x). xrets. xif.
-  { do 2 rewrites~ (>>Vertices_isolate y). xpull. intros ? inl (? & ? & Hinl & ?).
+  { do 2 rewrites~ (>>Vertices_isolate y). xpull. intros ? inl ? (? & ? & Hinl & ?).
     xapps. xapps. hsimpl~.
     { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
       { auto with finite. }
@@ -365,7 +365,7 @@ Proof.
   rewrites~ (>>fold_union Comm_monoid_sep).
   { auto with finite. }
   { rew_set=>v. rew_set. intros ? ->. tauto. }
-  { rewrites~ (>>fold_single Monoid_sep). simpl. hsimpl.
+  { rewrites~ (>>fold_single Monoid_sep). simpl. hsimpl x.
     { rewrite HL, HM, HP; auto. }
     { rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
       { auto with finite. }
