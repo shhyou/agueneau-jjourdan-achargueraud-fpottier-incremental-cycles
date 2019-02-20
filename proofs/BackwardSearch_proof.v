@@ -44,9 +44,6 @@ Local Ltac done ::= solve [autos~].
 Definition visited M m : set vertex :=
   \set{ x | M x = m }.
 
-Definition rel_pfun (A: Type) (f: A -> option A): binary A :=
-  fun (x y: A) => f x = Some y.
-
 Record invb
        G L M P (m: mark) (source target: vertex)
        (visited_edge: set (vertex * vertex))
@@ -55,18 +52,12 @@ Record invb
 {
   invb_trav:
     Traversal.Inv
-      G (incoming_level G L) source \{target}
+      G P (incoming_level G L) source \{target}
       (visited M m) visited_edge
       stack processing;
 
   invb_visited_edge_finite:
     finite visited_edge;
-
-  invb_parent: forall x,
-    M x = m -> reachable (rel_pfun P) x source;
-
-  invb_parent_visited: forall x y,
-    M x = m -> P x = Some y -> M y = m;
 }.
 
 Hint Resolve invb_visited_edge_finite.
@@ -127,22 +118,6 @@ Proof.
   { equates 4. applys~ Traversal.Inv_visit_edge_continue (visited M m).
     unfold visited. rew_set. intro z. rew_set. fupdate_case; subst; tauto. }
   { apply finite_union; [ apply HI | apply finite_single ]. }
-  { intros z Hz.
-    lets Hparent: invb_parent_visited HI.
-    assert (HH: forall x z zzz, reachable (rel_pfun P) x z -> M x = m ->
-                                reachable (rel_pfun (fupdate P y (Some zzz))) x z).
-    { pose ltac_mark; induction 1 using rtclosure_ind_l; gen_until_mark.
-      { intros. apply rtclosure_refl. }
-      { intros zzz u v w Hvu Huw Huw' HMv. unfold rel_pfun in Hvu.
-        forwards~ HMu: Hparent Hvu. specializes~ Huw'. unpack.
-        apply rtclosure_l with u; auto. unfold rel_pfun. fupdate_case. } }
-    fupdate_case_in Hz; subst.
-    { apply rtclosure_l with x. now unfold rel_pfun; fupdate_case.
-      apply~ HH. apply~ HI. }
-    { apply~ HH. apply~ HI. } }
-  { intros u v HMu Huv. fupdate_case_in Huv.
-    { subst u. inversion Huv; subst v. fupdate_case. }
-    { fupdate_case_in HMu. fupdate_case. forwards~: invb_parent_visited HI Huv. } }
 Qed.
 
 Lemma invb_init : forall G L M P m source target,
@@ -158,9 +133,6 @@ Proof.
     { intros. splits~. }
     { unfold visited. rew_set. tauto. } }
   { apply finite_empty. }
-  { intros x Hx. rewrite~ (proj1 (HM x)). apply rtclosure_refl. }
-  { intros x y Hx Hxy. rewrite (proj1 (HM x)) in Hxy; auto.
-    rewrite HP in Hxy. injection Hxy;=> <-. firstorder. }
 Qed.
 
 Lemma invb_complete : forall G L M P m source target visited_edge,
@@ -215,17 +187,8 @@ Lemma invb_set_parent : forall G L M P m source target visited_edge stack proces
   invb G L M (fupdate P target (Some x)) m source target visited_edge stack processing.
 Proof.
   introv HI; intros*. constructor; try apply HI.
-  { intros z Hz.
-    lets Hparent: invb_parent_visited HI.
-    assert (HH: forall x z zzz, reachable (rel_pfun P) x z -> M x = m ->
-                                reachable (rel_pfun (fupdate P target (Some zzz))) x z).
-    { pose ltac_mark; induction 1 using rtclosure_ind_l; gen_until_mark.
-      { intros. apply rtclosure_refl. }
-      { intros zzz u v w Hvu Huw Huw' HMv. unfold rel_pfun in Hvu.
-        forwards~ HMu: Hparent Hvu. specializes~ Huw'. unpack.
-        apply rtclosure_l with u; auto. unfold rel_pfun. fupdate_case. } }
-    apply~ HH. apply~ HI. }
-  { introv ? HP. fupdate_case_in HP. forwards~: invb_parent_visited HP. }
+  apply~ Traversal.Inv_replace_parent. intro.
+  lets~: Traversal.Inv_parent_reachable_visited __ x target (invb_trav HI).
 Qed.
 
 (******************************************************************************)

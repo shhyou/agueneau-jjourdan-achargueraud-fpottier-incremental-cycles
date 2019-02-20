@@ -1,5 +1,8 @@
 Require Import TLC.LibRelation TLC.LibTactics TLC.LibEqual.
 
+Definition rel_pfun {A} (f: A -> option A): binary A :=
+  fun (x y: A) => f x = Some y.
+
 Definition reverse {A} (R: binary A): binary A :=
   fun x y => R y x.
 
