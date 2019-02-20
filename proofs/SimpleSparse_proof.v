@@ -146,18 +146,6 @@ Proof.
     rewrite plus_nat_eq_plus_int //=. apply~ delta_received_add_edge. }
 Qed.
 
-Lemma cancel_factors f : forall e1 e2 a1 b1 a2 b2,
-  FactorBy f e1 a1 b1 ->
-  FactorBy f e2 a2 b2 ->
-  a1 <= a2 ->
-  0 <= f ->
-  b1 <= b2 ->
-  e1 <= e2.
-Proof. intros * -> -> ? ? ?. math_nia. Qed.
-
-Ltac cancel_factors f :=
-  eapply (@cancel_factors f); [ once (typeclasses eauto) .. | | |].
-
 Lemma add_edge_spec_raw :
   sig (fun ψ₁_cst =>
   0 <= ψ₁_cst /\

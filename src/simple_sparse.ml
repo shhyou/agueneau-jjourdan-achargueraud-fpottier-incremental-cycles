@@ -94,6 +94,7 @@ let rec visit_backward
             Break false
           else begin
             set_mark g y mark;
+            set_parent g y vertex;
             Continue (y :: stack, fuel - 1)
           end
         end
@@ -103,7 +104,7 @@ let rec visit_backward
     match res with
     | Break timeout ->
       if timeout then VisitBackwardInterrupted
-      else VisitBackwardCyclic
+      else (set_parent g target vertex; VisitBackwardCyclic)
     | Continue (stack, fuel) ->
       visit_backward g target mark fuel stack
 
@@ -133,6 +134,7 @@ let backward_search
   =
   let mark = new_mark g in
   let v_level = get_level g v in
+  set_parent g v v;
   set_mark g v mark;
   match visit_backward g w mark fuel [v] with
   | VisitBackwardCyclic -> BackwardCyclic
