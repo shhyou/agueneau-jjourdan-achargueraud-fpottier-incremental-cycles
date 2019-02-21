@@ -63,8 +63,8 @@ Record Inv
   Inv_parent_reachable: forall x,
     x \in visited -> reachable (rel_pfun P) x source;
 
-  Inv_parent_visited: forall x y,
-    x \in visited -> P x = Some y -> y \in visited;
+  Inv_parent_edge: forall x y,
+    y \in visited -> P y = Some x -> edge x y /\ x \in visited;
 }.
 
 (******************************************************************************)
@@ -138,6 +138,16 @@ Qed.
 
 Hint Resolve Inv_visited_in_processing_notin_visited_edges.
 
+Lemma Inv_parent_visited:
+  forall (G: graph vertex) P edge source target visited visited_edges stack processing x y,
+  Inv G P edge source target visited visited_edges stack processing ->
+  x \in visited ->
+  P x = Some y ->
+  y \in visited.
+Proof.
+  introv HI Hx Hxy. forwards~ [? ?]: Inv_parent_edge Hxy.
+Qed.
+
 Lemma Inv_parent_reachable_visited:
   forall (G: graph vertex) P edge source target visited visited_edges stack processing x y,
   Inv G P edge source target visited visited_edges stack processing ->
@@ -148,6 +158,22 @@ Proof.
   introv ? ?.
   pose ltac_mark; induction 1 using rtclosure_ind_l; gen_until_mark. auto.
   introv R. intros. unfold rel_pfun in R. forwards~: Inv_parent_visited.
+Qed.
+
+Lemma Inv_parent_edge_reachable:
+  forall (G: graph vertex) P edge source target visited visited_edges stack processing x y,
+  Inv G P edge source target visited visited_edges stack processing ->
+  x \in visited ->
+  reachable (rel_pfun P) x y ->
+  reachable edge y x.
+Proof.
+  introv HI.
+  pose ltac_mark; induction 2 using rtclosure_ind_l; gen_until_mark.
+  now intros; apply rtclosure_refl.
+  intros u Hu v w Huv Hvw Hwv. unfold rel_pfun in Huv.
+  apply rtclosure_r with v.
+  { apply Hwv. apply~ Inv_parent_visited. }
+  forwards~ [? ?]: Inv_parent_edge HI v u.
 Qed.
 
 Lemma Inv_stack_pop :
@@ -212,7 +238,7 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_aux :
-  forall (drop_edge: bool) (G: graph vertex) P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
+  forall (drop_edge: bool) (G: graph vertex) P P' (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   (if drop_edge then
     y \notin visited -> forall y',
@@ -222,15 +248,15 @@ Lemma Inv_visit_edge_aux :
            (mem (y, y') ys)
   else
     y \notin visited) ->
+  P' = (If y \in visited then P else fupdate P y (Some x)) ->
   Inv G P edge source target visited visited_edges stack ((x, y) :: ys) ->
-  let P' := If y \in visited then P else fupdate P y (Some x) in
   Inv G P' edge source target
       (visited \u \{y})
       (visited_edges \u \{(x,y)})
       (if drop_edge then stack else y :: stack)
       ys.
 Proof.
-  introv Hy Hystep HI.
+  introv Hy Hystep HP' HI.
   constructor~; try now apply HI.
   { rew_set. forwards~: Inv_source. }
   { rew_set. intro z. rew_set. forwards~ HH: Inv_target.
@@ -273,7 +299,8 @@ Proof.
       { intros ?. forwards~ [? ?]: Inv_visited_edges_visited HI y y'. }
       { forwards~ [? ?]: noduplicates_cons_inv (Inv_processing_nodup HI).
         tests~: (x = y). congruence. } } } }
-  { intros z Hz. rew_set in Hz. case_if. { apply~ HI. branches~. substs~. }
+  { intros z Hz. rew_set in Hz. case_if; subst P'.
+    { apply~ HI. branches~. substs~. }
     assert (forall z, z \in visited ->
       reachable (rel_pfun (fupdate P y (Some x))) z source).
     { intros. apply~ LLL; try apply~ HI. intro Rxy.
@@ -281,25 +308,79 @@ Proof.
     branches~. subst z. apply rtclosure_l with x. unfolds. fupdate_case.
     autos~. }
   { intros u v HVuv HPuv. rew_set. rew_set in HVuv.
-    case_if.
-    { left. applys~ (>>Inv_parent_visited HI u). branches~; substs~. }
-    { fupdate_case_in HPuv. inversion HPuv; substs~. left.
-      applys~ (>>Inv_parent_visited HI u). branches~; substs~; false~. } }
+    case_if; subst P'.
+    { forwards~ [? ?]: (>>Inv_parent_edge HI u v). branches~; substs~. }
+    { fupdate_case_in HPuv.
+      { inversion HPuv; substs~. branches~; substs~; try now false~.
+        splits~. apply~ Inv_in_processing_is_edge. }
+      { forwards~ [? ?]: (>>Inv_parent_edge HI u v). branches~; substs~; false~. } } }
 Qed.
 
 Lemma Inv_replace_parent :
   forall G P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack processing x y,
   x \in visited ->
+  edge x y ->
   ~ reachable (rel_pfun P) x y ->
   Inv G P edge source target visited visited_edges stack processing ->
   Inv G (fupdate P y (Some x)) edge source target visited visited_edges stack processing.
 Proof.
-  introv Hx nRxy HI.
+  introv Hx Hxy nRxy HI.
   constructor; try solve [apply HI].
   { intros z Hz. rew_set in Hz. apply~ LLL; apply~ HI. }
-  { intros u v Hu HPuv. fupdate_case_in HPuv. inversion HPuv; substs~.
-    apply~ Inv_parent_visited. }
+  { intros u v Hu HPuv. fupdate_case_in HPuv. now inversion HPuv; substs~.
+    forwards~[? ?]: Inv_parent_edge. }
 Qed.
+
+(*Lemma Inv_visit_edge_aux_drop :
+  forall (G: graph vertex) P P' (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
+  y \notin target ->
+  (y \notin visited -> forall y',
+      edge y y' ->
+      xor3 ((y, y') \in visited_edges)
+           (mem y stack)
+           (mem (y, y') ys)) ->
+  P' = (If y \in visited then P else fupdate P y (Some x)) ->
+  Inv G P edge source target visited visited_edges stack ((x, y) :: ys) ->
+  Inv G P' edge source target
+      (visited \u \{y})
+      (visited_edges \u \{(x,y)})
+      stack ys.
+Proof. intros. forwards~: Inv_visit_edge_aux true. Qed.*)
+
+Lemma Inv_visit_edge_aux_drop' :
+  forall (G: graph vertex) P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
+  x \in visited ->
+  edge x y ->
+  ~ reachable (rel_pfun P) x y ->
+  y \notin target ->
+  (y \notin visited -> forall y',
+      edge y y' ->
+      xor3 ((y, y') \in visited_edges)
+           (mem y stack)
+           (mem (y, y') ys)) ->
+  Inv G P edge source target visited visited_edges stack ((x, y) :: ys) ->
+  Inv G (fupdate P y (Some x)) edge source target
+      (visited \u \{y})
+      (visited_edges \u \{(x,y)})
+      stack ys.
+Proof.
+  introv ? ? ? ? ? HI.
+  tests: (y \in visited).
+  { apply~ Inv_replace_parent. rew_set; tauto.
+    forwards~: Inv_visit_edge_aux true. case_if~. }
+  { forwards~: Inv_visit_edge_aux true HI. case_if~. }
+Qed.
+
+Lemma Inv_visit_edge_aux_nodrop :
+  forall (G: graph vertex) P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
+  y \notin target ->
+  y \notin visited ->
+  Inv G P edge source target visited visited_edges stack ((x, y) :: ys) ->
+  Inv G (fupdate P y (Some x)) edge source target
+      (visited \u \{y})
+      (visited_edges \u \{(x,y)})
+      (y :: stack) ys.
+Proof. introv ? ? HI. forwards~: Inv_visit_edge_aux false HI. case_if~. Qed.
 
 Lemma Inv_visit_edge_stop_visited :
   forall G P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
@@ -320,17 +401,17 @@ Proof.
 Qed.
 
 Lemma Inv_visit_edge_stop_noedge :
-  forall G P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
+  forall G P P' (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   y \notin target ->
   (forall y', ~ edge y y') ->
+  P' = (If y \in visited then P else fupdate P y (Some x)) ->
   Inv G P edge source target visited visited_edges stack ((x, y) :: ys) ->
-  let P' := If y \in visited then P else fupdate P y (Some x) in
   Inv G P' edge source target
       (visited \u \{y})
       (visited_edges \u \{(x,y)})
       stack ys.
 Proof.
-  introv HT Hy HI.
+  introv HT Hy HP' HI.
   forwards~: Inv_visit_edge_aux true HI.
   intros. false. specializes~ Hy.
 Qed.
@@ -353,7 +434,7 @@ Lemma Inv_init :
   source \notin target ->
   source \in vertices G ->
   (forall x y, edge x y -> x \in vertices G /\ y \in vertices G) ->
-  P source = Some source ->
+  P source = None ->
   Inv G P edge source target \{source} \{} (source :: nil) nil.
 Proof.
   introv HT.
@@ -366,7 +447,7 @@ Proof.
   { intros z Hz. rew_set in Hz. subst. apply rtclosure_refl. }
   { intros x y Hx Hxy. rew_set in Hx. subst x. applys~ xor3_middle. rew_listx~. }
   { intros z Hz. rew_set in Hz. subst. apply~ rtclosure_refl. }
-  { intros x y Hx Hxy. rew_set in Hx. subst x. rew_set. congruence. }
+  { intros x y Hx Hxy. rew_set in Hx. congruence. }
 Qed.
 
 Lemma Inv_complete :

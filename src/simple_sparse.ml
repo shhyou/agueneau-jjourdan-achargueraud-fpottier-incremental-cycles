@@ -134,7 +134,6 @@ let backward_search
   =
   let mark = new_mark g in
   let v_level = get_level g v in
-  set_parent g v v;
   set_mark g v mark;
   match visit_backward g w mark fuel [v] with
   | VisitBackwardCyclic -> BackwardCyclic
@@ -176,6 +175,7 @@ let rec visit_forward
         Break ()
       else begin
         let y_level = get_level g y in
+        set_parent g y x;
         if y_level < new_level then begin
           set_level g y new_level;
           clear_incoming g y;

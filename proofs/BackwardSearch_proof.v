@@ -125,7 +125,7 @@ Lemma invb_init : forall G L M P m source target,
   target \in vertices G ->
   source <> target ->
   (forall x, M x = m <-> x = source) ->
-  P source = Some source ->
+  P source = None ->
   invb G L M P m source target \{} (source :: nil) nil.
 Proof.
   introv Hsource Htarget Hrt HM HP. constructors.
@@ -425,8 +425,9 @@ Proof.
   defer Ha: (0 <= a). splits~.
   introv Hfuel Hvw Hv Hw Hlevels HInv. xcf.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
-  xapps~. xapps~. xapps~.
+  xapps~. xapps~.
   { rew_set. auto. }
+  xchange (>> IsRawGraph_forget_parent g0 v). auto. apply pred_incl_refl. (* XXX *)
   xapp~ as visit_res.
   { rew_set. auto. }
   { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~. fupdate_case. }

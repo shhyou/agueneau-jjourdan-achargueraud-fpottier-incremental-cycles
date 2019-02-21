@@ -95,6 +95,19 @@ Proof.
     { simpl. affine=>outl. affine=>inl. affine=>parent. affine. apply affine_record_repr. } }
 Qed.
 
+Lemma IsRawGraph_forget_parent : forall g G L M Ms I P x,
+  x \in vertices G ->
+  IsRawGraph g G L M Ms I P ==> IsRawGraph g G L M Ms I (fupdate P x None).
+Proof.
+  intros. unfold IsRawGraph. hpull. intros m ?. unpack. hsimpl~. 2: fupdate_case.
+  do 2 rewrites~ (>>Vertices_isolate x). hpull;=> inl outl par_def ?. unpack.
+  hsimpl (P x). now fupdate_case.
+  { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
+    { eauto with finite. }
+    { intros v Hv. simpl. rew_set in Hv. fupdate_case. } }
+  autos.
+Qed.
+
 Lemma new_mark_spec :
   spec1 [cost]
     (forall g G L M Ms I P,
