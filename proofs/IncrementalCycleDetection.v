@@ -71,7 +71,7 @@ Theorem add_edge_spec : forall g G v w,
       | Simple_sparse_ml.EdgeAdded =>
         IsGraph g (G \+> (v, w))
       | Simple_sparse_ml.EdgeCreatesCycle =>
-        Hexists M' Ms' L' I', IsRawGraph g G M' Ms' L' I' \*
+        Hexists M' Ms' L' I' P', IsRawGraph g G M' Ms' L' I' P' \*
         \[ rtclosure (has_edge G) w v ]
       end).
 Proof. apply SimpleSparse_proof.add_edge_spec. Qed.
