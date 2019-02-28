@@ -84,20 +84,16 @@ let rec visit_backward
       if fuel = 0 then
         (* There is no fuel left *)
         Break true
+      else if is_marked g y mark then
+        (* This vertex has already been visited, skip it *)
+        Continue (stack, fuel - 1)
+      else if vertex_eq y target then
+        (* A path to [target] has been found *)
+        Break false
       else begin
-        if is_marked g y mark then
-          (* This vertex has already been visited, skip it *)
-          Continue (stack, fuel - 1)
-        else begin
-          if vertex_eq y target then
-            (* A path to [target] has been found *)
-            Break false
-          else begin
-            set_mark g y mark;
-            set_parent g y vertex;
-            Continue (y :: stack, fuel - 1)
-          end
-        end
+        set_mark g y mark;
+        set_parent g y vertex;
+        Continue (y :: stack, fuel - 1)
       end
     ) (get_incoming g vertex) (stack, fuel)
     in
