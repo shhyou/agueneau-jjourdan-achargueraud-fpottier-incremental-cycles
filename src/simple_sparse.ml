@@ -149,7 +149,7 @@ let backward_search
       BackwardForward (v_level, mark)
 
 type forward_search_result =
-  | ForwardCyclic
+  | ForwardCyclic of vertex * vertex
   | ForwardCompleted
 
 (* Traverse the graph forwards. [stack] contains the current working set of
@@ -172,7 +172,7 @@ let rec visit_forward
     let res = interruptible_fold (fun y stack ->
       if is_marked g y visited then
         (* We found a path to a marked vertex *)
-        Break ()
+        Break y
       else begin
         let y_level = get_level g y in
         set_parent g y x;
@@ -190,7 +190,7 @@ let rec visit_forward
     ) (get_outgoing g x) stack
     in
     match res with
-    | Break () -> ForwardCyclic
+    | Break y -> ForwardCyclic (x, y)
     | Continue stack -> visit_forward g new_level visited stack
 
 (* The whole forward search phase (Step 3 of the algorithm). Explores the
@@ -230,7 +230,7 @@ let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
     | BackwardAcyclic -> succeed ()
     | BackwardForward (new_level, visited) ->
       match forward_search g w new_level visited with
-      | ForwardCyclic -> EdgeCreatesCycle
+      | ForwardCyclic (_, _) -> EdgeCreatesCycle
       | ForwardCompleted -> succeed ()
 
 let add_vertex (g: graph) (v: vertex) =

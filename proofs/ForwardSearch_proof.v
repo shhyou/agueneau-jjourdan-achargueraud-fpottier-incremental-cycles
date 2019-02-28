@@ -560,18 +560,19 @@ Definition visit_forward_spec :
       POST (fun (res: forward_search_result_) =>
         Hexists L' I' P', IsRawGraph g G L' M Ms I' P' \*
         (match res with
-         | ForwardCyclic => \[]
-         | ForwardCompleted =>
-           \$ (2 * potential_cst * net G L')
+         | ForwardCyclic _ _ => \[]
+         | ForwardCompleted => \$ (2 * potential_cst * net G L')
          end) \*
         \[
           (forall x, L' x = L0 x \/ (L0 x < L' x /\ L' x = new_level)) /\
           (L' source = new_level) /\
           (forall x, L' x = L0 x \/ reachable (has_edge G) source x) /\
           match res with
-           | ForwardCyclic =>
-             exists t, M t = m /\
-                       reachable (edge_to_upd G L0 new_level) source t
+           | ForwardCyclic z t =>
+             M t = m /\
+             reachable (edge_to_upd G L0 new_level) source z /\
+             edge_to_upd G L0 new_level z t /\
+             reachable (rel_pfun P') z source
            | ForwardCompleted =>
              levels_pseudotopo G L' /\
              I' = incoming_level G L' /\
@@ -647,10 +648,10 @@ Proof.
       \$ (2 * potential_cst * leftover) \*
       \[ pot_inv G L' new_level leftover ] \*
       match last_step with
-      | Break tt => Hexists ys'' stack'',
+      | Break t => Hexists ys'' stack'',
         \$ cred_stop ys'' stack'' L' \* \[
         invf G L0 L' M I0 I' P' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'') /\
-        (exists t, M t = m /\ reachable (edge_to_upd G L0 new_level) source t)
+        mem t ys'' /\ M t = m
         ]
       | Continue stack'' =>
         \$ cred_continue ys' stack'' L' \* \[
@@ -666,9 +667,7 @@ Proof.
     (* TODO: uconstr *) weaken (cred_continue (y::ys') stack'' L'). xapp. xpay.
     xapp~. intros Hismarked. xif.
     { (* we found a cycle; stop the search *)
-      apply xret_lemma. hsimpl leftover. piggybank: *rhs. splits~;[].
-      { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv. unfolds~. }
-      { splits~. } }
+      apply xret_lemma. hsimpl leftover. piggybank: *rhs. now splits~. splits~. }
 
     forwards~: Traversal.Inv_in_processing_source_visited (invf_trav Hinv).
     assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
@@ -733,9 +732,9 @@ Proof.
 
   (* the rest of the program. *)
   xpull. intros ys' L' I' P' visited' visited_edge' leftover (Hpot & Hleft) Hres.
-  xmatch_no_intros. intros ->.
+  xmatch_no_intros. intros t ->.
   { (* ForwardCyclic *)
-    xpull. intros ys'' stack'' (Hinv' & ?).
+    xpull. intros ys'' stack'' (Hinv' & Ht & HMt).
     rewrite (star_assoc (\$ _) (\$ _)) -credits_split_eq.
     xrets~.
     { rewrite le_zarith. unfold cred_stop. polf. apply Z.mul_nonneg_nonneg.
@@ -747,7 +746,10 @@ Proof.
     { intros x'. forwards~ [?|[? ?]]: invf_level_increases Hinv' x'.
       tests~: (x' \in visited'); [| now forwards~: invf_notvisited_level].
       right. forwards~: Traversal.Inv_visited_reachable.
-      applys~ covariant_rtclosure. rel_crush. (* TODO: lemma *)} }
+      applys~ covariant_rtclosure. rel_crush. (* TODO: lemma *)}
+    { forwards~: Traversal.Inv_visited_reachable (invf_trav Hinv') x. }
+    { applys~ (>> Traversal.Inv_in_processing_is_edge (invf_trav Hinv')). }
+    { forwards~: Traversal.Inv_parent_reachable (invf_trav Hinv') x. } }
 
   intros stack'' ->. subst ys'.
   xpull. intros (Hinv' & ?).
@@ -820,15 +822,16 @@ Proof. intros. forwards~: ϕ_lowerbound. lets: ϕ_cst_nonneg. math_nia. Qed.
 
 (******************************************************************************)
 
-Lemma invf_init : forall G L M I w new_w_level m,
+Lemma invf_init : forall G L M I P w new_w_level m,
   w \in vertices G ->
   M w <> m ->
   L w < new_w_level ->
+  P w = None ->
   Inv G L I ->
-  invf G L (fupdate L w new_w_level) M I (fupdate I w \{})
+  invf G L (fupdate L w new_w_level) M I (fupdate I w \{}) P
        new_w_level w (marked M m) \{w} \{} (w :: nil) nil.
 Proof.
-  introv Nw Tw Hw HI.
+  introv Nw Tw Hw HP HI.
   constructor.
   { apply~ Traversal.Inv_init. intros x' y' [? ?]. splits~. }
   { intros. rew_set in *. subst x. fupdate_case. }
@@ -853,6 +856,7 @@ Proof.
     apply or_classic_r. rew_logic. intros [HR|HLx].
     { applys~ enough_edges_below_bump_level_notreachable. apply rtclosure_refl. }
     { applys~ enough_edges_below_bump_level_abovelevel. fupdate_case_in HLx. } }
+  { apply HI. }
 Qed.
 
 Lemma reachable_edge_to_upd_below : forall G L new_level x y,
@@ -883,12 +887,14 @@ Definition forward_search_spec :
            IsRawGraph g G L M Ms I P \*
            \[ Inv G L I ])
       POST (fun (res: forward_search_result_) =>
-        Hexists L' I', IsRawGraph g G L' M Ms I' P \*
+        Hexists L' I' P', IsRawGraph g G L' M Ms I' P' \*
         \[ L' w = new_w_level /\
            (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
          match res with
-         | ForwardCyclic =>
-           \[ exists t, M t = visited_backward /\ reachable (has_edge G) w t ]
+         | ForwardCyclic z t =>
+           \[ M t = visited_backward /\
+              reachable (has_edge G) w z /\ has_edge G z t /\
+              reachable (rel_pfun P') z w ]
          | ForwardCompleted =>
            \$ ϕ G L' \*
            \[ (forall t1 t2,
@@ -904,9 +910,10 @@ Proof.
   xspecO_refine straight_line.
   intros. xcf. intro HInv.
   xpay. xapp~. xapp~.
+  xchange (>> IsRawGraph_forget_parent g w). auto. apply pred_incl_refl. (* XXX *)
   xapply (>> spec visit_forward_specO (deltap G L w (L w + 1) new_w_level)
-             g G L (fupdate L w new_w_level)).
-  { applys~ invf_init. }
+             g G L (fupdate L w new_w_level) (fupdate P w None)).
+  { applys~ invf_init. fupdate_case. }
   { unfold pot_inv. split; [| apply~ deltap_nonneg].
     rewrite net_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
     rewrite -Inv_net_lowerbound //. apply card_le_of_incl'.
@@ -916,11 +923,11 @@ Proof.
     rewrite /ϕ -/potential_cst /ϕ_cst stack_potential_cons stack_potential_nil.
     rewrite net_bump_levels_sub //. pols. piggybank: * done. }
 
-  intros res. hpull as L' I'. intros (HL & HLw & HLM & Hres). piggybank: *0.
-  destruct res.
-  { hsimpl; try splits~.
-    { destruct Hres as (t&Ht1&Ht2). exists t. splits~.
-      applys~ covariant_rtclosure. rel_crush. } }
+  intros res. hpull as L' I' P'. intros (HL & HLw & HLM & Hres). piggybank: *0.
+  destruct res as [ z t |].
+  { destruct Hres as (Ht&Hwz&Hzt&Hzw). hsimpl; try splits~.
+    { applys~ covariant_rtclosure. rel_crush. }
+    { apply Hzt. } }
   { destruct Hres as (?&?&?&?&HR). hsimpl~. splits~;[|].
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
       now apply HInv. unfolds~. }
