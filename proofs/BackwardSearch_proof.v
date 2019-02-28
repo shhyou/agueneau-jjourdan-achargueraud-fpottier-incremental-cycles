@@ -59,6 +59,8 @@ Record invb
     finite visited_edge;
 }.
 
+Hint Resolve invb_visited_edge_finite.
+
 (******************************************************************************)
 (* Hints *)
 
@@ -228,112 +230,97 @@ Proof.
   rewrites~ (>> Inv_incoming) in Hincoming.
   xfun as ifoldf. hide Sifoldf.
 
-  pose cred_inv fuel (interrupted: bool) :=
-    (Z.max 0 fuel * step_cost + if interrupted then 0 else stop_cost).
+  pose cred_inv fuel := (fuel * step_cost + stop_cost).
 
-  assert (Hcred_step: forall fuel interrupted, fuel > 0 ->
-    cred_inv fuel interrupted = cred_inv (fuel - 1) interrupted + step_cost).
-  { intros. unfold cred_inv. rewrite !Z.max_r //. by pols. }
+  assert (Hcred_step: forall fuel, 0 < fuel ->
+    cred_inv fuel = cred_inv (fuel - 1) + step_cost).
+  { intros. unfold cred_inv. by pols. }
 
-  assert (Hcred_stop: forall fuel, fuel > 0 ->
-    cred_inv fuel false = cred_inv fuel true + stop_cost).
-  { intros. unfold cred_inv. rewrite !Z.max_r //. }
-
-  assert (Hcred_nonneg: forall fuel interrupted,
-    0 <= cred_inv fuel interrupted).
-  { intros. unfold cred_inv.
-    defer?: (0 <= step_cost) in _g. defer?: (0 <= stop_cost) in _g.
-    case_if; math_nia. }
+  assert (Hcred_nonneg: forall fuel, 0 <= fuel -> 0 <= cred_inv fuel).
+  { intros. unfold cred_inv. defer?: (0 <= step_cost) in _g.
+    defer?: (0 <= stop_cost) in _g. math_nia. }
 
   (* Loop invariant for ifold *)
-  pose invfuel := (fun (interrupted: bool) fuel =>
-    if interrupted then (mem target ys /\ 0 <= fuel) \/ fuel = -1
-    else 0 <= fuel
-  ).
-
-  xlet as [[stack'' fuel'] interrupted].
+  xlet as ifold_res.
   xapp_spec (spec interruptible_fold_remaining_spec) (* FIXME *)
-    (fun (ys': list vertex) '(stack'', fuel') (interrupted: bool) =>
-      Hexists M' visited_edge' ys'', IsRawGraph g G L M' Ms I \*
-      \$ cred_inv fuel' interrupted \*
-      \[ invb G L M' m source target visited_edge' stack'' (mkedges x ys'') /\
-         (if interrupted then True else ys'' = ys') /\
-         fuel' <= fuel /\
-         invfuel interrupted fuel' /\
-         fuel' + length stack'' <= fuel + length stack' /\
-         finite visited_edge' /\
-         (If fuel' = -1 then
-            (nat_to_Z(card visited_edge') = card visited_edge + fuel)
-          else
-            (card visited_edge' + fuel' = card visited_edge + fuel)) /\
-         M' x = m
-       ]).
+    (fun (ys': list vertex) last_step =>
+      Hexists M' visited_edge', IsRawGraph g G L M' Ms I \*
+      match last_step with
+      | Break timeout => \[ exists processing stack'',
+        invb G L M' m source target visited_edge' stack'' processing /\
+        if (timeout: bool) then
+          nat_to_Z(card visited_edge') = card visited_edge + fuel
+        else
+          M' x = m /\ mem target ys ]
+      | Continue (stack'', fuel') =>
+        \$ cred_inv fuel' \* \[
+        invb G L M' m source target visited_edge' stack'' (mkedges x ys') /\
+        0 <= fuel' <= fuel /\
+        fuel' + length stack'' <= fuel + length stack' /\
+        card visited_edge' + fuel' = card visited_edge + fuel ]
+      end
+    ).
 
   (* body of the loop *)
   { intros y ys' [stack'' fuel'] Hys.
-    xpull. intros M' visited_edge' ys''.
-    intros (Hinvb' & -> & ? & Hfuel' & Hmeasure & Hf & Hvis & Hx).
+    xpull. intros M' visited_edge'.
+    intros (Hinvb' & Hfuel'le & Hfuel' & Hmeasure).
 
     weaken. xapp. xpay. xmatch. xrets~. xif_guard.
-    { subst fuel'. xbreak~. subst invfuel. splits~. case_if~. case_if~. }
+    { subst fuel'. xbreak~. }
     { assert (0 < fuel') by math. clear C.
       xapps~. xif.
       { (* y = target *)
-        subst y. xbreak~. subst invfuel. splits~. }
+        subst y. xbreak~. do 2 eexists. splits~. }
       xapps~. intros. xif.
       { (* M y = m *)
         xcontinue~.
-        subst invfuel. rewrite mkedges_cons in Hinvb'.
-        split. applys~ invb_skip_marked x. splits~.
-        { apply~ finite_union. apply~ finite_single. }
-        { case_if~. case_if~. rewrite <-Hvis.
-          rewrite~ card_disjoint_union_single. } }
+        rewrite mkedges_cons in Hinvb'.
+        split. split. applys~ invb_skip_marked x. 2: splits~.
+        { applys~ finite_union. applys~ finite_single. }
+        { rewrite <-Hmeasure. rewrite~ card_disjoint_union_single. } }
       { (* Mark y and add it to the stack *)
         xapps~. xcontinue~.
         rewrite mkedges_cons in Hinvb'.
-        subst invfuel. split. applys~ invb_mark. splits~.
+        split. split. applys~ invb_mark. 2: splits~.
+        { applys~ finite_union. applys~ finite_single. }
         { rew_listx. math. }
-        { apply~ finite_union. apply~ finite_single. }
-        { case_if~. case_if~. rewrite <-Hvis.
-          rewrite~ card_disjoint_union_single. }
-        { fupdate_case. } } }
+        { rewrite <-Hmeasure. rewrite~ card_disjoint_union_single. } } }
 
     { case_if.
-      { subst fuel'.
-        unfold cred_inv.
-        rewrite !(Z.max_l 0) //. ring_simplify. defer in _g. }
+      { subst fuel'. rewrite Z.max_l; pols.
+        now rewrite -cost_nonneg //. rewrite /cred_inv. pols. defer in _g. }
       { repeat case_max; pols.
-        - rewrite Hcred_step // -Hcred_nonneg. pols. defer in _g.
+        - rewrite Hcred_step // -Hcred_nonneg //. pols. defer in _g.
         - rewrite (Hcred_step fuel') //. pols. defer in _g.
         - rewrite (Hcred_step fuel') //. pols. defer in _g.
-        - rewrite (Hcred_stop fuel') //. pols. defer in _g. } } }
+        - rewrite /cred_inv -(_: 0 <= step_cost) //. 2: by deferred in _g.
+          pols. defer in _g. } } }
 
   (* entering the loop *)
-  { split. now applys~ invb_stack_pop. splits~. apply~ Hinvb. case_if~. }
+  { split. now applys~ invb_stack_pop. splits~. }
 
   (* the rest of the program *)
-  subst invfuel. xpull. intros ys' M' visited_edge' ys''.
-  intros (Hinvb' & Hys'' & Hfuel'le & Hfuel' & Hmeasure & Hf & Hvis & Hx) Hys'.
-  xmatch. xif. xrets. xif.
+  xpull. intros ys' M' visited_edge' Hres.
+  xmatch_no_intros. intros timeout ->.
+  xpull. intros [p [stack'' (Hinvb' & Hfuel')]]. xif.
   { (* VisitBackwardInterrupted *)
-    xrets. apply Hcred_nonneg.
-    case_if~;[]. splits~; try now apply Hinvb'.
-    rewrite <-Hvis. rewrites~ <-(>> edges_rev_card visited_edge').
+    xrets. splits~; try now apply Hinvb'.
+    rewrite <-Hfuel'. rewrites~ <-(>> edges_rev_card visited_edge').
     rewrite <-to_nat_le_nat_le, !to_nat_nat by math.
     applys~ card_le_of_incl. applys~ invb_visited_edge_at_level.
   }
   { (* VisitBackwardCyclic *)
-    xrets. apply Hcred_nonneg.
-    case_if~;[].
+    xrets. unpack.
     splits; try solve [apply Hinvb']. applys~ invb_target_notmarked.
-    branches Hfuel'; [| false; math ]; unpack.
     applys~ rtclosure_r x. applys~ Hinvb'. }
 
-  case_if~; [now false~|]. subst ys'.
+  intros stack'' fuel' ->. subst ys'.
+  xpull. intros (Hinvb' & Hfuel'le & Hfuel' & Hmeasure).
   (* Tail-recursive call *)
   (* weaken. FIXME *) xapp~. now rew_list~.
   { piggybank: *. rewrite <-Z.le_sub_le_add_l.
-    unfold cred_inv. rewrite (Z.max_r _ fuel') //.
+    unfold cred_inv.
     transitivity ((a - step_cost) * fuel' + b * (fuel' + length stack'') + c - stop_cost). math_nia.
     defer?: (0 <= a - step_cost).
     transitivity ((a - step_cost) * fuel + b * (fuel + length stack') + c - stop_cost). math_nia.
@@ -347,7 +334,7 @@ Proof.
   assert (Hfs: 0 <= fuel + length stack) by rew_list~.
   generalize fuel (fuel + length stack) Hfuel Hfs.
   intros x y Hx Hy. clears Hfuel Hfs.
-  { rewrite (Z.max_r 0 0) // Z.add_0_l (Z.max_r 0 x) //. rewrite Z.max_r. math_lia.
+  { rewrite (Z.max_r 0 0) //. rewrite Z.max_r. math_lia.
     repeat case_max; pols.
     - deferred; intros. defer: (1 <= c). math_nia.
     - rewrite <-Hy. pols.

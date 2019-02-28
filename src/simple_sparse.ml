@@ -40,17 +40,18 @@ open Raw_graph
    interrupted prematurely.
 *)
 
-type 'a interruptible_fold_step =
-  | Break of 'a
+type ('a, 'b) interruptible_fold_step =
   | Continue of 'a
+  | Break of 'b
 
 let rec interruptible_fold f l acc =
   match l with
-  | [] -> (acc, false)
+  | [] -> Continue acc
   | x :: xs ->
-    match f x acc with
+    let res = f x acc in
+    match res with
     | Continue acc -> interruptible_fold f xs acc
-    | Break acc -> (acc, true)
+    | Break _ -> res
 
 (******************************************************************************)
 (* The cycle detection algorithm, implemented as an [add_edge] function on
@@ -79,14 +80,14 @@ let rec visit_backward
   match stack with
   | [] -> VisitBackwardCompleted
   | vertex :: stack ->
-    let (stack, fuel), interrupted = interruptible_fold (fun y (stack, fuel) ->
+    let res = interruptible_fold (fun y (stack, fuel) ->
       if fuel = 0 then
         (* There is no fuel left *)
-        Break (stack, -1)
+        Break true
       else begin
         if vertex_eq y target then
           (* A path to [target] has been found *)
-          Break (stack, fuel)
+          Break false
         else if is_marked g y mark then
           (* This vertex has already been visited, skip it *)
           Continue (stack, fuel - 1)
@@ -97,9 +98,11 @@ let rec visit_backward
       end
     ) (get_incoming g vertex) (stack, fuel)
     in
-    if interrupted then
-      if fuel = -1 then VisitBackwardInterrupted else VisitBackwardCyclic
-    else
+    match res with
+    | Break timeout ->
+      if timeout then VisitBackwardInterrupted
+      else VisitBackwardCyclic
+    | Continue (stack, fuel) ->
       visit_backward g target mark fuel stack
 
 type backward_search_result =
@@ -163,10 +166,10 @@ let rec visit_forward
   match stack with
   | [] -> ForwardCompleted
   | x :: stack ->
-    let stack, interrupted = interruptible_fold (fun y stack ->
+    let res = interruptible_fold (fun y stack ->
       if is_marked g y visited then
         (* We found a path to a marked vertex *)
-        Break stack
+        Break ()
       else begin
         let y_level = get_level g y in
         if y_level < new_level then begin
@@ -182,8 +185,9 @@ let rec visit_forward
       end
     ) (get_outgoing g x) stack
     in
-    if interrupted then ForwardCyclic
-    else visit_forward g new_level visited stack
+    match res with
+    | Break () -> ForwardCyclic
+    | Continue stack -> visit_forward g new_level visited stack
 
 (* The whole forward search phase (Step 3 of the algorithm). Explores the
    graph forwards starting from [w], updating the levels and incoming edges

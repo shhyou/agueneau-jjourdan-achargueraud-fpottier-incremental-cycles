@@ -593,63 +593,61 @@ Proof.
   assert (L0 x < new_level).
   { forwards~: invf_stack __. rew_listx~ in *. }
 
-  pose (cred_inv := fun (ys stack: list vertex) L interrupted =>
+  pose cred_stop (ys stack: list vertex) L :=
     (potential_cst + (* kept for paying the recursive call afterwards *)
      2 * potential_cst * length ys +
      potential_cst * stack_potential G stack +
-     2 * potential_cst * net G L +
-     if interrupted then 0 else stop_cost)).
+     2 * potential_cst * net G L).
+  pose cred_continue ys stack L :=
+    (cred_stop ys stack L + stop_cost).
 
-  assert (Hcredys: forall y ys stack L interrupted,
-    cred_inv (y :: ys) stack L interrupted =
-    2 * potential_cst + cred_inv ys stack L interrupted).
-  { intros. rewrite /cred_inv length_cons. by pols. }
+  assert (Hcredys: forall y ys stack L,
+    cred_continue (y :: ys) stack L =
+    2 * potential_cst + cred_continue ys stack L).
+  { intros. rewrite /cred_continue /cred_stop length_cons. by pols. }
 
-  assert (Hcredbump: forall y ys stack L' interrupted,
+  assert (Hcredbump: forall y ys stack L',
     L' y < new_level ->
-    cred_inv ys (y :: stack) (fupdate L' y new_level) interrupted =
-    potential_cst + cred_inv ys stack L' interrupted
+    cred_continue ys (y :: stack) (fupdate L' y new_level) =
+    potential_cst + cred_continue ys stack L'
     - 2 * potential_cst * deltap G L' y (L' y + 1) new_level).
-  { intros. rewrite /cred_inv stack_potential_cons. pols.
+  { intros. rewrite /cred_continue /cred_stop stack_potential_cons. pols.
     rewrite net_bump_levels_sub; math_lia. }
 
-  assert (Hcredstop: forall ys stack L,
-    cred_inv ys stack L false = cred_inv ys stack L true + stop_cost).
-  { intros. rewrite /cred_inv. by pols. }
-
   (* Loop invariant for fold *)
-  xlet as [stack'' interrupted].
-
+  xlet as ifold_res.
   (* erewrite credits_split_eq. (* FIXME *) *)
-  (* xapp_spec~ (spec ifold_remaining_spec) (* FIXME *) *)
   xapply (>> (spec interruptible_fold_remaining_spec)
-    (fun (ys': list vertex) (stack'': list vertex) (interrupted: bool) =>
-      Hexists L' I' visited visited_edge ys'', Hexists leftover,
+    (fun (ys': list vertex) last_step =>
+      Hexists L' I' visited visited_edge, Hexists leftover,
       IsRawGraph g G L' M Ms I' \*
-      \$ cred_inv ys'' stack'' L' interrupted \*
       \$ (2 * potential_cst * leftover) \*
-      \[ invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'')
-         /\ (if interrupted then True else ys'' = ys')
-         /\ x \in visited
-         /\ (if interrupted then
-               exists t, M t = m /\
-               reachable (edge_to_upd G L0 new_level) source t
-             else True)
-         /\ (card (vertices_below G L' new_level) + length stack'' <=
-             card (vertices_below G L new_level) + length stack')
-         /\ pot_inv G L' new_level leftover
-    ])).
+      \[ pot_inv G L' new_level leftover ] \*
+      match last_step with
+      | Break tt => Hexists ys'' stack'',
+        \$ cred_stop ys'' stack'' L' \* \[
+        invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'') /\
+        (exists t, M t = m /\ reachable (edge_to_upd G L0 new_level) source t)
+        ]
+      | Continue stack'' =>
+        \$ cred_continue ys' stack'' L' \* \[
+        invf G L0 L' M I0 I' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys') /\
+        (card (vertices_below G L' new_level) + length stack'' <=
+         card (vertices_below G L new_level) + length stack') ]
+       end
+    )).
 
   (* body of the loop *)
   { intros y ys' stack'' Hys'. xpull.
-    intros L' I' visited' visited_edge' ys'' leftover (Hinv&->&Hxv&Hstop&Hcard&Hpot&Hleft).
-    (* TODO: uconstr *) weaken (cred_inv (y::ys') stack'' L' false). xapp. xpay.
+    intros L' I' visited' visited_edge' leftover (Hpot&Hleft) (Hinv&Hcard).
+    (* TODO: uconstr *) weaken (cred_continue (y::ys') stack'' L'). xapp. xpay.
     xapp~. intros Hismarked. xif.
     { (* we found a cycle; stop the search *)
-      apply xret_lemma. hsimpl leftover. piggybank: *rhs. splits~;[|].
+      apply xret_lemma. hsimpl leftover. piggybank: *rhs. splits~;[].
       { exists y. splits~. apply rtclosure_r with x. now applys~ Hinv. unfolds~. }
-      { split~. } }
+      { splits~. } }
 
+    forwards~: Traversal.Inv_in_processing_source_visited (invf_trav Hinv).
     assert (~ y \in (marked M m)). { unfold marked. rew_set. autos. }
     xapps~. xif_guard as CC.
     { (* L' y < new_level *)
@@ -664,9 +662,8 @@ Proof.
       split.
       { rewrite fupdate_add_fupdate (_: forall x, \{} \u \{x} = \{x}).
         { intro. rew_set;=> ?. rew_set. tauto. }
-        now apply~ invf_bump_lower_level. }
-      rew_set. rew_listx. (*splits~;[|].*) splits~.
-      { rewrite~ vertices_below_fupdate. rewrite~ card_diff_single'.
+        apply~ invf_bump_lower_level. }
+      { rew_listx. rewrite~ vertices_below_fupdate. rewrite~ card_diff_single'.
         { apply finite_vertices_below. }
         { unfold vertices_below. rew_set. splits~. } }
       { split; [| math]. rewrite~ net_bump_levels_sub.
@@ -683,46 +680,43 @@ Proof.
       piggybank: *rhs.
       (*xcontinue~. *)
       split. now apply~ invf_already_at_level.
-      rew_set. (*tauto.*) splits~. split; math.
-    }
+      rew_set. math. splits~. }
     { (* L' y > new_level *)
       asserts~: (L' y > new_level).
       apply xret_lemma.
       hsimpl leftover; hsimpl_hint_remove tt. hsimpl.
       piggybank: *rhs.
       (*xcontinue~. *)split. now apply~ invf_skip_higher_level.
-      rew_set. (*tauto.*) splits~. split; math.
-    }
+      math. splits~. }
 
     repeat case_if; repeat case_max.
     { rewrite Hcredys Hcredbump //. pols. defer in _g. }
-    { rewrite Hcredstop. pols. defer in _g. }
+    { rewrite /cred_continue. pols. defer in _g. }
     { rewrite Hcredys. pols. defer in _g. }
-    { rewrite Hcredstop. pols. deferred in _g; by auto. }
+    { rewrite /cred_continue. pols. deferred in _g; by auto. }
     { rewrite Hcredys. pols. defer in _g. }
-    { rewrite Hcredstop. pols. deferred in _g; by auto. } }
+    { rewrite /cred_continue. pols. deferred in _g; by auto. } }
 
   (* ifold pourrait couter 0, ou plutôt le stop pourrait couter 0 *)
   (* est-ce que le set est vraiment nécessaire, ou est-ce que l'identité opaque suffit pour éviter d'être instancié par rewrite *)
   { hsimpl leftover_credits. piggybank+ (cost interruptible_fold_remaining_spec _). piggybank: *.
     rewrite <-Z.le_sub_le_add_l.
-    rewrite /cred_inv stack_potential_cons. pols.
+    rewrite /cred_continue /cred_stop stack_potential_cons. pols.
     rewrite length_eq. erewrite -> (@length_to_set_noduplicates _ ys) by eassumption.
     pols. piggybank: * done. (*}*)
 
   (* entering the loop *)
-  (*{*) split. now applys~ invf_stack_pop. splits~.
-  }
+  (*{*) split. now applys~ invf_stack_pop. math. assumption. }
 
   (* the rest of the program. *)
-  xpull. intros ys' L' I' visited' visited_edge' ys'' leftover (Hinv'&?&?&?&?&Hpot&Hleft) Hcontinue.
-  xmatch;[]. xif.
+  xpull. intros ys' L' I' visited' visited_edge' leftover (Hpot & Hleft) Hres.
+  xmatch_no_intros. intros ->.
   { (* ForwardCyclic *)
+    xpull. intros ys'' stack'' (Hinv' & ?).
     rewrite (star_assoc (\$ _) (\$ _)) -credits_split_eq.
     xrets~.
-    { rewrite le_zarith. unfold cred_inv.
-      rewrite Z.add_0_r. polf. apply Z.mul_nonneg_nonneg. now deferred.
-      forwards~: stack_potential_nonneg G stack''. }
+    { rewrite le_zarith. unfold cred_stop. polf. apply Z.mul_nonneg_nonneg.
+      now deferred. forwards~: stack_potential_nonneg G stack''. }
 
     splits~.
     now apply~ invf_level_increases.
@@ -732,12 +726,14 @@ Proof.
       right. forwards~: Traversal.Inv_visited_reachable.
       applys~ covariant_rtclosure. rel_crush. (* TODO: lemma *)} }
 
-  subst ys'' ys'.
+  intros stack'' ->. subst ys'.
+  xpull. intros (Hinv' & ?).
   (* Tail-recursive call. *)
   xapp~ Hinv'. (* FIXME?: super slow *)
   now rew_list~.
-  split~.
-  { piggybank: *0. rewrite /cred_inv length_nil. pols. defer in gcost. }
+  unfold pot_inv. split~.
+  { piggybank: *0. rewrite /cred_continue /cred_stop length_nil. pols.
+    defer in gcost. }
   hsimpl~; piggybank: *0.
 
   { repeat case_max; pols. (*hmm*)
