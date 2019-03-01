@@ -188,7 +188,7 @@ Lemma invb_set_parent : forall G L M P m source target visited_edge stack proces
 Proof.
   introv HI; intros*. constructor; try apply HI.
   apply~ Traversal.Inv_replace_parent. intro.
-  lets~: Traversal.Inv_parent_reachable_visited __ x target (invb_trav HI).
+  lets~: Traversal.Inv_parent_reachable_visited __ target x (invb_trav HI).
 Qed.
 
 (******************************************************************************)
@@ -211,14 +211,12 @@ Lemma visit_backward_spec_raw :
        PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M Ms I P)
        POST (fun (res: visit_backward_result_) =>
          Hexists M' P', IsRawGraph g G L M' Ms I P' \*
-         \[ (forall x, M' x = m -> reachable (incoming_level G L) source x) /\
-            (forall x, M' x = m -> reachable (rel_pfun P') x source) /\
+         \[ (forall x, M' x = m -> reachable (with_parents P' (incoming_level G L)) source x) /\
             M' target <> m /\
             M' source = m /\
             match res with
             | VisitBackwardCyclic =>
-              reachable (incoming_level G L) source target /\
-              reachable (rel_pfun P') target source
+              reachable (with_parents P' (incoming_level G L)) source target
             | VisitBackwardCompleted =>
               forall x, reachable (incoming_level G L) source x -> M' x = m
             | VisitBackwardInterrupted =>
@@ -330,8 +328,7 @@ Proof.
     forwards~ Hinvb'': invb_set_parent Hinvb'. (* FIXME *)
     splits; try solve [apply Hinvb''].
     now applys~ invb_target_notmarked.
-    now applys~ rtclosure_r x; applys~ Hinvb''.
-  applys~ rtclosure_l x; [| applys~ Hinvb'']. unfolds. now fupdate_case. }
+    { applys~ rtclosure_r x. now applys~ Hinvb''. splits~; fupdate_case. } }
 
   intros stack'' fuel' ->. subst ys'.
   xpull. intros (Hinvb' & Hfuel'le & Hfuel' & Hmeasure).
@@ -345,7 +342,7 @@ Proof.
     assert (length stack' = length (x :: stack') - 1) as -> by rew_list~. rewrite Z.add_sub_assoc.
     piggybank: * done. }
 
-  intros res. hpull; intros M'' P'' (? & ? & ? & ? & ?). hsimpl.
+  intros res. hpull; intros M'' P'' (? & ? & ? & ?). hsimpl.
   splits~. now destruct~ res.
 
   simpl.
@@ -399,15 +396,14 @@ Lemma backward_search_spec_raw :
          IsRawGraph g G L M' Ms' I P' \*
          \[ Inv G L I /\
             match res with
-            | BackwardCyclic =>
-              reachable (has_edge G) w v /\ reachable (rel_pfun P') w v
+            | BackwardCyclic => reachable (with_rev_parents P' (has_edge G)) w v
             | BackwardAcyclic => L v = L w /\ ~ reachable (has_edge G) w v
             | BackwardForward new_w_level visited_mark =>
               M' v = visited_mark
               /\ M' w <> visited_mark
               /\ (forall x,
                      M' x = visited_mark ->
-                     L x = L v /\ reachable (has_edge G) x v /\ reachable (rel_pfun P') x v)
+                     L x = L v /\ reachable (with_rev_parents P' (has_edge G)) x v)
               /\ ((L w < L v /\
                    new_w_level = L v /\
                    (forall x,
@@ -432,13 +428,13 @@ Proof.
   { rew_set. auto. }
   { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~. fupdate_case. }
 
-  intros M' P' (Hmarked & Hpar & Hw_nomark & Hv_mark & Hres). xmatch.
+  intros M' P' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VisitBackwardCyclic *)
-    xrets. unpack. splits~;[].
-    apply use_path_reverse. applys~ covariant_rtclosure. rel_crush. }
+    xrets. unpack. splits~. }
   { (* visit_res = VisitBackwardInterrupted *)
     xcleanpat. xrets. splits~.
-    intros. splits~; applys~ exploit_reachable_incoming_level. }
+    intros. splits~. forwards~ [? ?]: exploit_reachable_incoming_level G L.
+    applys~ (>> covariant_rtclosure Hmarked). rel_crush. }
   { (* visit_res = VisitBackwardCompleted *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
@@ -447,7 +443,8 @@ Proof.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
       xrets. splits~.
-      { intros. splits~; applys~ exploit_reachable_incoming_level. }
+      { intros. splits~. forwards~ [? ?]: exploit_reachable_incoming_level G L.
+        applys~ (>> covariant_rtclosure Hmarked). rel_crush. }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 
   set Lv := L v. rew_list.

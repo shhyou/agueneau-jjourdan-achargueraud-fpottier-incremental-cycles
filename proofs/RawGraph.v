@@ -296,6 +296,22 @@ Proof.
   cleanup_cost. monotonic. dominated.
 Qed.
 
+Lemma get_parent_spec :
+  spec1 [cost]
+    (forall g G L M Ms I P (x p: vertex),
+      x \in vertices G ->
+      P x = Some p ->
+      app get_parent [g x]
+        PRE (\$ cost tt \* IsRawGraph g G L M Ms I P)
+        POST (fun r => IsRawGraph g G L M Ms I P \* \[ r = p ])).
+Proof.
+  xspecO_refine straight_line. introv Hx HPx. xcf. xpay. unfold IsRawGraph.
+  xpull. intros nm (? & ? & ? & ? & ? & ?).
+  rewrites~ (>>Vertices_isolate x). xpull. intros outl inl p_def (? & ? & ? & ?).
+  xapps. hsimpls~ p_def. rewrite HPx. reflexivity.
+  cleanup_cost. monotonic. dominated.
+Qed.
+
 Lemma raw_add_edge_spec :
   spec1 [cost]
     (forall g G L M Ms I P (x y: vertex),

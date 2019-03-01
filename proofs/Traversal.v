@@ -61,7 +61,7 @@ Record Inv
     edge x y -> x \in vertices G /\ y \in vertices G;
 
   Inv_parent_reachable: forall x,
-    x \in visited -> reachable (rel_pfun P) x source;
+    x \in visited -> reachable (with_parents P edge) source x;
 
   Inv_parent_edge: forall x y,
     y \in visited -> P y = Some x -> edge x y /\ x \in visited;
@@ -151,21 +151,22 @@ Qed.
 Lemma Inv_parent_reachable_visited:
   forall (G: graph vertex) P edge source target visited visited_edges stack processing x y,
   Inv G P edge source target visited visited_edges stack processing ->
-  x \in visited ->
-  reachable (rel_pfun P) x y ->
-  y \in visited.
+  y \in visited ->
+  reachable (with_parents P edge) x y ->
+  x \in visited.
 Proof.
   introv ? ?.
-  pose ltac_mark; induction 1 using rtclosure_ind_l; gen_until_mark. auto.
-  introv R. intros. unfold rel_pfun in R. forwards~: Inv_parent_visited.
+  pose ltac_mark; induction 1 using rtclosure_ind_r; gen_until_mark. auto.
+  introv [? ?]. intros. forwards~: Inv_parent_visited.
 Qed.
 
+(*
 Lemma Inv_parent_edge_reachable:
   forall (G: graph vertex) P edge source target visited visited_edges stack processing x y,
   Inv G P edge source target visited visited_edges stack processing ->
-  x \in visited ->
-  reachable (rel_pfun P) x y ->
-  reachable edge y x.
+  y \in visited ->
+  reachable (with_parents P edge) x y ->
+  reachable edge x y.
 Proof.
   introv HI.
   pose ltac_mark; induction 2 using rtclosure_ind_l; gen_until_mark.
@@ -175,6 +176,7 @@ Proof.
   { apply Hwv. apply~ Inv_parent_visited. }
   forwards~ [? ?]: Inv_parent_edge HI v u.
 Qed.
+*)
 
 Lemma Inv_stack_pop :
   forall (G: graph vertex) P edge source target visited visited_edges stack x ys,
@@ -200,42 +202,42 @@ Proof.
     { xor3. false. } }
 Qed.
 
-Lemma L: forall (P: vertex -> option vertex) x y t w,
-  reachable (rel_pfun P) t w ->
-  ~ reachable (rel_pfun P) t y ->
-  reachable (rel_pfun (fupdate P y (Some x))) t w.
+Lemma L: forall (P: vertex -> option vertex) edge x y t w,
+  reachable (with_parents P edge) w t ->
+  ~ reachable (with_parents P edge) y t ->
+  reachable (with_parents (fupdate P y (Some x)) edge) w t.
 Proof.
   introv.
   pose ltac_mark; induction 1 using rtclosure_ind_l; gen_until_mark.
   { intros. apply rtclosure_refl. }
-  intros u v w Hvu Huw Huw' nHvy. unfold rel_pfun in Hvu.
+  intros u v w Hvu Huw Huw' nHvy.
   apply rtclosure_l with u.
-  { unfolds. fupdate_case. subst. false. apply nHvy, rtclosure_refl. }
-  { apply Huw'. intro. apply nHvy. apply rtclosure_l with u; auto. }
+  { unfolds. destruct Hvu. splits~. fupdate_case. }
+  { apply Huw'. intro. apply nHvy; auto. }
 Qed.
 
-Lemma LL: forall (P: vertex -> option vertex) x y t w,
-  reachable (rel_pfun P) t w ->
-  reachable (rel_pfun (fupdate P y (Some x))) x w ->
-  reachable (rel_pfun (fupdate P y (Some x))) t w.
+Lemma LL: forall (P: vertex -> option vertex) (edge: binary vertex) x y t w,
+  edge x y ->
+  reachable (with_parents P edge) w t ->
+  reachable (with_parents (fupdate P y (Some x)) edge) w x ->
+  reachable (with_parents (fupdate P y (Some x)) edge) w t.
 Proof.
-  introv.
-  pose ltac_mark; induction 1 using rtclosure_ind_l; gen_until_mark.
+  introv Hxy.
+  pose ltac_mark; induction 1 using rtclosure_ind_r; gen_until_mark.
   { intros. apply rtclosure_refl. }
-  intros u v w Hvu Huw Huw' nHvy. unfold rel_pfun in Hvu.
-  tests: (v = y).
-  { apply rtclosure_l with x; auto. unfolds. fupdate_case. }
-  { apply rtclosure_l with u; auto. unfolds. fupdate_case. }
+  intros u v w Hvu Huw Huw' nHvy. destruct Huw.
+  tests: (w = y).
+  { apply rtclosure_r with x; auto. splits~. fupdate_case. }
+  { apply rtclosure_r with u; auto. splits~. fupdate_case. }
 Qed.
 
-Lemma LLL: forall (P: vertex -> option vertex) x y t w,
-  reachable (rel_pfun P) t w ->
-  reachable (rel_pfun P) x w ->
-  ~ reachable (rel_pfun P) x y ->
-  reachable (rel_pfun (fupdate P y (Some x))) t w.
-Proof.
-  intros. apply~ LL. apply~ L.
-Qed.
+Lemma LLL: forall (P: vertex -> option vertex) (edge: binary vertex) x y t w,
+  edge x y ->
+  reachable (with_parents P edge) w t ->
+  reachable (with_parents P edge) w x ->
+  ~ reachable (with_parents P edge) y x ->
+  reachable (with_parents (fupdate P y (Some x)) edge) w t.
+Proof. intros. apply~ LL. apply~ L. Qed.
 
 Lemma Inv_visit_edge_aux :
   forall (drop_edge: bool) (G: graph vertex) P P' (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
@@ -302,11 +304,12 @@ Proof.
   { intros z Hz. rew_set in Hz. case_if; subst P'.
     { apply~ HI. branches~. substs~. }
     assert (forall z, z \in visited ->
-      reachable (rel_pfun (fupdate P y (Some x))) z source).
-    { intros. apply~ LLL; try apply~ HI. intro Rxy.
-      forwards~: Inv_parent_reachable_visited HI Rxy. }
-    branches~. subst z. apply rtclosure_l with x. unfolds. fupdate_case.
-    autos~. }
+      reachable (with_parents (fupdate P y (Some x)) edge) source z).
+    { intros. apply~ LLL; [|try apply~ HI..].
+      now applys~ Inv_in_processing_is_edge.
+      intro Rxy. forwards~: Inv_parent_reachable_visited HI Rxy. }
+    branches~. subst z. applys~ (>> rtclosure_r x). splits~.
+    applys~ Inv_in_processing_is_edge. fupdate_case. }
   { intros u v HVuv HPuv. rew_set. rew_set in HVuv.
     case_if; subst P'.
     { forwards~ [? ?]: (>>Inv_parent_edge HI u v). branches~; substs~. }
@@ -320,7 +323,7 @@ Lemma Inv_replace_parent :
   forall G P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack processing x y,
   x \in visited ->
   edge x y ->
-  ~ reachable (rel_pfun P) x y ->
+  ~ reachable (with_parents P edge) y x ->
   Inv G P edge source target visited visited_edges stack processing ->
   Inv G (fupdate P y (Some x)) edge source target visited visited_edges stack processing.
 Proof.
@@ -351,7 +354,7 @@ Lemma Inv_visit_edge_aux_drop' :
   forall (G: graph vertex) P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   x \in visited ->
   edge x y ->
-  ~ reachable (rel_pfun P) x y ->
+  ~ reachable (with_parents P edge) y x ->
   y \notin target ->
   (y \notin visited -> forall y',
       edge y y' ->

@@ -242,10 +242,28 @@ Proof.
   intros. applys~ finite_inter.
 Qed.
 
+(******************************************************************************)
+
+Definition with_parents {A} P (R: binary A) :=
+  fun (x y: A) => R x y /\ P y = Some x.
+
+Definition with_rev_parents {A} P (R: binary A) :=
+  fun (x y: A) => R x y /\ P x = Some y.
+
+Lemma incoming_with_parents_rev : forall G L P x y,
+  reachable (with_parents P (incoming_level G L)) y x ->
+  reachable (with_rev_parents P (has_edge G)) x y.
+Proof.
+  intros. apply use_path_reverse. applys~ covariant_rtclosure.
+  autounfold with rel_crush. unfold with_parents, with_rev_parents.
+  tauto.
+Qed.
+
 End Paths.
 
 Hint Unfold incoming_level outgoing_level : rel_crush.
 Hint Unfold src_marked marked : rel_crush.
+Hint Unfold with_parents with_rev_parents : rel_crush.
 
 Hint Resolve incoming_level_of_mem_incoming_level.
 Hint Resolve has_edge_of_incoming_level.
@@ -258,3 +276,4 @@ Hint Resolve mem_mkedges.
 Hint Resolve mem_to_set_incoming.
 Hint Resolve edges_at_level_finite.
 Hint Resolve coacc_edges_at_level_finite.
+Hint Resolve incoming_with_parents_rev.

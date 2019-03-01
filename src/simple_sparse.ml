@@ -206,7 +206,27 @@ let forward_search
 
 type add_edge_result =
   | EdgeAdded
-  | EdgeCreatesCycle
+  | EdgeCreatesCycle of (unit -> vertex list)
+
+let rec list_of_parents
+  (g: graph) (x: vertex) (y: vertex) (acc: vertex list):
+  vertex list
+  =
+  let p = get_parent g x in
+  if vertex_eq p y then acc
+  else list_of_parents g p y (p :: acc)
+
+(* (z, t) is an edge of the graph such that:
+   - z has been visited by the forward traversal
+   - t has been visited by the backward traversal
+
+   So the path from w to v is of the form:
+   w -> ... -> z -> t -> ... -> v
+
+   [compute_cycle] returns the list of nodes in that path (except for v and w).
+*)
+let compute_cycle (g: graph) (v: vertex) (w: vertex) (z: vertex) (t: vertex) =
+  list_of_parents g z w (z :: t :: list_of_parents g t v [])
 
 (* The core of the algorithm, wrapping up the previous phases.
 
@@ -215,18 +235,19 @@ type add_edge_result =
 let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
   let succeed () = (raw_add_edge g v w; EdgeAdded) in
   if vertex_eq v w then
-    EdgeCreatesCycle
+    EdgeCreatesCycle (fun () -> [])
   else if get_level g w > get_level g v then
     (* There cannot be a path from [w] to [v], as levels form a
        pseudo-lexicographic ordering: edges always go to equal or increasing
        levels. *)
     succeed ()
   else match backward_search (get_level g v) g v w with
-    | BackwardCyclic -> EdgeCreatesCycle
+    | BackwardCyclic ->
+      EdgeCreatesCycle (fun () -> list_of_parents g w v [])
     | BackwardAcyclic -> succeed ()
     | BackwardForward (new_level, visited) ->
       match forward_search g w new_level visited with
-      | ForwardCyclic (_, _) -> EdgeCreatesCycle
+      | ForwardCyclic (z, t) -> EdgeCreatesCycle (fun () -> compute_cycle g v w z t)
       | ForwardCompleted -> succeed ()
 
 let add_vertex (g: graph) (v: vertex) =

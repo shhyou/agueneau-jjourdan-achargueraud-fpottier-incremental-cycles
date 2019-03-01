@@ -158,7 +158,7 @@ Lemma add_edge_spec_raw :
     POST (fun (res: add_edge_result_) =>
       match res with
       | EdgeAdded => IsGraph g (G \+> (v, w))
-      | EdgeCreatesCycle =>
+      | EdgeCreatesCycle _ =>
         Hexists M' Ms' L' I' P', IsRawGraph g G M' Ms' L' I' P' \*
         \[ reachable (has_edge G) w v ]
       end)).

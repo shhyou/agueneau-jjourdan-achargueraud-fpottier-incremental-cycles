@@ -38,6 +38,8 @@ let get_outgoing (_g: graph) (n: vertex): vertex list =
 
 let set_parent (_g: graph) (n: vertex) (p: vertex) =
   n.parent <- p
+let get_parent (_g: graph) (n: vertex) =
+  n.parent
 
 let raw_add_edge (_g: graph) (n1: vertex) (n2: vertex): unit =
   n1.outgoing <- n2::n1.outgoing;

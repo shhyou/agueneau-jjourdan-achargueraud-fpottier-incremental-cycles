@@ -283,10 +283,9 @@ Lemma invf_acyclic_parent_noreach :
   x \in visited ->
   has_edge G x y ->
   acyclic G ->
-  ~ reachable (rel_pfun P) x y.
+  ~ reachable (with_parents P (has_edge G)) y x.
 Proof.
   introv HI ? ? HG. intro HR.
-  forwards~: Traversal.Inv_parent_edge_reachable HI HR.
   assert (tclosure (has_edge G) y y).
   { apply tclosure_of_rtclosure_l with x; autos~.
     applys~ covariant_rtclosure. rel_crush. }
@@ -309,9 +308,9 @@ Lemma invf_already_at_level :
 Proof.
   introv Hx HTy HL0x Hxy Hy HG HI.
   constructor; try now apply HI.
-  { applys~ Traversal.Inv_visit_edge_aux_drop'.
-    applys~ invf_acyclic_parent_noreach.
-    { intros ? y' [? ?]. forwards~: invf_notvisited_level HI y. math. } }
+  { applys~ Traversal.Inv_visit_edge_aux_drop'. intro HR.
+    applys~ invf_acyclic_parent_noreach. now applys~ covariant_rtclosure; rel_crush.
+    intros ? y' [? ?]. forwards~: invf_notvisited_level HI y. math. }
   { intros z Hz. rew_set in Hz. branches; [ now applys~ HI | subst z ].
     math. }
   { intros z Hz. rew_set in Hz. rew_logic in Hz. unpack.
@@ -420,8 +419,8 @@ Lemma invf_skip_higher_level :
 Proof.
   introv Hx HTy HL0x HG Hxy Hy HI.
   constructor; try now apply HI.
-  { applys~ Traversal.Inv_visit_edge_aux_drop'.
-    applys~ invf_acyclic_parent_noreach.
+  { applys~ Traversal.Inv_visit_edge_aux_drop'. intro HR.
+    applys~ invf_acyclic_parent_noreach. now applys~ covariant_rtclosure; rel_crush.
     { intros ? y' [? ?]. forwards~: invf_notvisited_level HI y. math. } }
   { intros z Hz. rew_set in Hz. branches; [now applys~ HI | subst z].
     math. }
@@ -570,9 +569,8 @@ Definition visit_forward_spec :
           match res with
            | ForwardCyclic z t =>
              M t = m /\
-             reachable (edge_to_upd G L0 new_level) source z /\
-             edge_to_upd G L0 new_level z t /\
-             reachable (rel_pfun P') z source
+             reachable (with_parents P' (edge_to_upd G L0 new_level)) source z /\
+             edge_to_upd G L0 new_level z t
            | ForwardCompleted =>
              levels_pseudotopo G L' /\
              I' = incoming_level G L' /\
@@ -747,9 +745,8 @@ Proof.
       tests~: (x' \in visited'); [| now forwards~: invf_notvisited_level].
       right. forwards~: Traversal.Inv_visited_reachable.
       applys~ covariant_rtclosure. rel_crush. (* TODO: lemma *)}
-    { forwards~: Traversal.Inv_visited_reachable (invf_trav Hinv') x. }
-    { applys~ (>> Traversal.Inv_in_processing_is_edge (invf_trav Hinv')). }
-    { forwards~: Traversal.Inv_parent_reachable (invf_trav Hinv') x. } }
+    { forwards~: Traversal.Inv_parent_reachable (invf_trav Hinv') x. }
+    { applys~ (>> Traversal.Inv_in_processing_is_edge (invf_trav Hinv')). } }
 
   intros stack'' ->. subst ys'.
   xpull. intros (Hinv' & ?).
@@ -893,8 +890,7 @@ Definition forward_search_spec :
          match res with
          | ForwardCyclic z t =>
            \[ M t = visited_backward /\
-              reachable (has_edge G) w z /\ has_edge G z t /\
-              reachable (rel_pfun P') z w ]
+              reachable (with_parents P' (has_edge G)) w z /\ has_edge G z t ]
          | ForwardCompleted =>
            \$ ϕ G L' \*
            \[ (forall t1 t2,
@@ -926,8 +922,7 @@ Proof.
   intros res. hpull as L' I' P'. intros (HL & HLw & HLM & Hres). piggybank: *0.
   destruct res as [ z t |].
   { destruct Hres as (Ht&Hwz&Hzt&Hzw). hsimpl; try splits~.
-    { applys~ covariant_rtclosure. rel_crush. }
-    { apply Hzt. } }
+    applys~ covariant_rtclosure. rel_crush. }
   { destruct Hres as (?&?&?&?&HR). hsimpl~. splits~;[|].
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
       now apply HInv. unfolds~. }
