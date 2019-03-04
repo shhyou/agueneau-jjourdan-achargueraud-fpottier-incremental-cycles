@@ -450,6 +450,7 @@ Hint Extern 1 (RegisterSpec clear_incoming) => Provide (provide_specO clear_inco
 Hint Extern 1 (RegisterSpec add_incoming) => Provide (provide_specO add_incoming_spec).
 Hint Extern 1 (RegisterSpec get_outgoing) => Provide (provide_specO get_outgoing_spec).
 Hint Extern 1 (RegisterSpec set_parent) => Provide (provide_specO set_parent_spec).
+Hint Extern 1 (RegisterSpec get_parent) => Provide (provide_specO get_parent_spec).
 Hint Extern 1 (RegisterSpec raw_add_edge) =>
   Provide (provide_specO raw_add_edge_spec).
 Hint Extern 1 (RegisterSpec raw_add_vertex) =>

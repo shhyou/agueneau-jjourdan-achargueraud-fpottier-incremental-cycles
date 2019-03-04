@@ -259,6 +259,14 @@ Proof.
   tauto.
 Qed.
 
+Lemma reachable_with_rev_parents_rev: forall G L P x y,
+  reachable (with_rev_parents P (has_edge G)) x y ->
+  reachable (with_parents P (reverse (has_edge G))) y x.
+Proof.
+  intros. apply use_path_reverse. applys~ covariant_rtclosure.
+  rel_crush.
+Qed.
+
 End Paths.
 
 Hint Unfold incoming_level outgoing_level : rel_crush.

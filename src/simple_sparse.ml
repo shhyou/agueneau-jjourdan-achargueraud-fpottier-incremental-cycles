@@ -243,7 +243,7 @@ let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
     succeed ()
   else match backward_search (get_level g v) g v w with
     | BackwardCyclic ->
-      EdgeCreatesCycle (fun () -> list_of_parents g w v [])
+      EdgeCreatesCycle (fun () -> List.rev (list_of_parents g w v []))
     | BackwardAcyclic -> succeed ()
     | BackwardForward (new_level, visited) ->
       match forward_search g w new_level visited with

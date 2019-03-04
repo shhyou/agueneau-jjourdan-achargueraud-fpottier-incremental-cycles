@@ -27,6 +27,7 @@ Require Import PowerTwoThird SqrtAsymptotics.
 
 Require Import BackwardSearch_proof.
 Require Import ForwardSearch_proof.
+Require Import ComputeCycle_proof.
 
 Open Scope set_scope.
 Open Scope graph_scope.
@@ -132,11 +133,11 @@ Proof.
   intros. rewrite /Δψ₁ /ϕ. polf. fequal. rewrite delta_net_add_edge //.
 Qed.
 
-Lemma Δψ₁_Lv : forall G L I v w,
+Lemma Δψ₁_Lv : forall G L I P v w,
   v \in vertices G ->
   w \in vertices G ->
   ~ has_edge G v w ->
-  Inv G L I ->
+  Inv G L I P ->
   L v <= Δψ₁ G v w.
 Proof.
   intros. rewrite /Δψ₁.
@@ -147,6 +148,10 @@ Proof.
 Qed.
 
 Lemma add_edge_spec_raw :
+  sigT (fun (compute_cycle_cost:Z_filterType -> int) =>
+  (forall n, 0 <= compute_cycle_cost n) *
+  monotonic Z.le Z.le compute_cycle_cost *
+  dominated Z_filterType compute_cycle_cost (fun n => n) *
   sig (fun ψ₁_cst =>
   0 <= ψ₁_cst /\
   forall g G v w,
@@ -158,12 +163,21 @@ Lemma add_edge_spec_raw :
     POST (fun (res: add_edge_result_) =>
       match res with
       | EdgeAdded => IsGraph g (G \+> (v, w))
-      | EdgeCreatesCycle _ =>
+      | EdgeCreatesCycle compute_cycle =>
         Hexists M' Ms' L' I' P', IsRawGraph g G M' Ms' L' I' P' \*
-        \[ reachable (has_edge G) w v ]
-      end)).
+        \[ reachable (has_edge G) w v /\
+           app compute_cycle [tt]
+             PRE (IsRawGraph g G M' Ms' L' I' P')
+             POST (fun l =>
+               \$ (- compute_cycle_cost (length l)) \*
+               IsRawGraph g G M' Ms' L' I' P' \*
+               \[ w = v \/ is_path (has_edge G) l w v ])
+         ]
+      end)))%type.
 Proof.
-  begin defer assuming ψ₁_cst in _g. exists ψ₁_cst. split; [defer|].
+  begin defer assuming compute_cycle_cost ψ₁_cst in _g.
+  exists compute_cycle_cost. split. repeat split; defer.
+  exists ψ₁_cst. split; [defer|].
   introv Hv Hw Hvw. xcf.
   xchange IsGraph_open. xpull; => L M Ms I P HInv.
   weaken (ψ₁_cst * Δψ₁ G v w + ψ₁_cst). (* TODO: uconstr *)
@@ -172,7 +186,7 @@ Proof.
   (* FIXME?: explicit cost *)
   xfun (fun success => forall M' Ms' L' I' P',
     ~ has_edge G v w ->
-    Inv (G \+> (v, w)) L' (I_add_edge L' I' v w) ->
+    Inv (G \+> (v, w)) L' (I_add_edge L' I' v w) P' ->
     v \notin I' w ->
     app success [tt]
     PRE (\$ (cost raw_add_edge_spec tt + 1) \*
@@ -197,8 +211,11 @@ Proof.
     lets: ϕ_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
   xapps~. xif.
   { (* v = w *)
-    subst w. eapply xret_lemma. hsimpl~.
-    piggybank: *rhs. applys~ ϕ_nonneg. apply rtclosure_refl. }
+    subst w.
+    xfun. eapply xret_lemma. hsimpl~.
+    piggybank: *rhs. applys~ ϕ_nonneg. split. apply rtclosure_refl.
+    { xapp. xpay. credr2l. hsimpl. xret. hsimpl. 2: now auto.
+      rew_listx. hsimpl_credits. rewrite le_zarith. defer. } }
   xapps~. xapps~. xif as CC.
   { (* L w > L v *)
     xapp~.
@@ -206,18 +223,28 @@ Proof.
       { intro. forwards~: Inv_pseudotopo_reachable w v. math. }
       { intro z. forwards~: Inv_edges_below z. } }
     { rewrites (>> Inv_incoming HInv). intros [??]. math. }
-    { hpull;=> ->. hsimpl. } }
+    { hpull;=> ->. piggybank:*0. (*FIXME?*) hsimpl. } }
   asserts~: (L w <= L v). clear CC.
   xapps~. xapp~ L as bres. now forwards~: Inv_levels L v.
   intros M' Ms' P' (HI & Hres). xmatch.
   { (* BackwardCyclic *)
-    unpack. xrets~. applys~ ϕ_nonneg. }
+    xfun. xrets~. applys~ ϕ_nonneg. split.
+    { applys~ covariant_rtclosure. rel_crush. }
+    { xapp. xpay. credr2l. hsimpl.
+      forwards~: reachable_with_rev_parents_rev. xapp~ as ll.
+      now forwards~: Inv_parents_in_graph HI.
+      { intros z Hzz. rewrite -tclosure_reverse /reverse in Hzz.
+        applys~ Inv_acyclic. }
+      intros lcycle. rew_list. intros [-> Hispath].
+      xret. rew_list. hsimpl_credits. rewrite le_zarith.
+      asserts~ Hlength: (0 <= length lcycle). generalize (length lcycle) Hlength. defer.
+      right. forwards: is_path_reverse Hispath. applys~ covariant_is_path. rel_crush. } }
   { (* BackwardAcyclic *)
     unpack. xapp.
     { intro. now forwards~: rtclosure_once. }
     { apply~ Inv_add_edge. intro z. forwards~: Inv_edges_below z. }
     { rewrites (>> Inv_incoming HInv). intros [? _]. tauto. }
-    { hpull;=> ->. hsimpl~. } }
+    { hpull;=> ->. piggybank:*0. (*FIXME?*) hsimpl~. } }
   { (* BackwardForward *)
     destruct Hres as (Hres1 & Hres2 & Hres3 & Hres4).
     xlet as fres. xapp_no_simpl; try hsimpl; autos~.
@@ -225,8 +252,12 @@ Proof.
     { piggybank: *rhs. }
     xpull. intros L' I' P'' (HL'w & HL'). xmatch_no_intros.
     { (* ForwardCyclic *)
-      intros z t ->. xpull. intros (Ht&Hwz&Hzt&Hzw). xrets.
-      applys~ (>>rtclosure_trans z). applys~ (>>rtclosure_l t). applys~ Hres3. }
+      intros z t ->. xfun. xpull. intros (Ht&Hwz&Hzt&HDI). xrets. split.
+      { applys~ (>>rtclosure_trans z).
+        applys~ covariant_rtclosure. rel_crush.
+        applys~ (>>rtclosure_l t).
+        applys covariant_rtclosure; cycle 1. applys~ Hres3. rel_crush. }
+      { xapp. xpay. credr2l. hsimpl. admit. (* TODO *) } }
     { (* ForwardCompleted *)
       intros ->. xpull. intros (Rnomark & HI'). xapp. now auto.
       { destruct Hres4 as [(Lwv & Lv & RLv) | (Lv & HEv)].
@@ -243,7 +274,7 @@ Proof.
           { forwards~ [?|?]: HL' v. false. }
           apply~ Inv_add_edge. intro. applys~ enough_edges_below2. apply HI'. } }
       { rewrites (>> Inv_incoming HI'). intros [? _]. tauto. }
-      { hpull;=> ->; hsimpl. } } }
+      { hpull;=> ->; hsimpl. piggybank:*rhs. (* FIXME?*)} } }
 
   rewrite -/backward_search_cost_a -/backward_search_cost_b.
   deferred?: (0 <= ψ₁_cst). forwards~: Δψ₁_nonneg v w.
@@ -251,8 +282,8 @@ Proof.
     try rewrite (Δψ₁_Lv v w) //; cancel_factors (Δψ₁ G v w); auto; defer.
   end defer.
   (* fixme: elia stack overflows here *)
-  exists_big c Z. repeat split; big. close.
-Qed.
+  (* exists_big c Z. repeat split; big. close. *)
+Admitted.
 
 Definition ψ₁_cst : Z := proj1_sig add_edge_spec_raw.
 Definition ψ₁_cst_nonneg : 0 <= ψ₁_cst := proj1 (proj2_sig add_edge_spec_raw).

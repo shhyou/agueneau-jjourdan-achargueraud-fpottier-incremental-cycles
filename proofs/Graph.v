@@ -19,20 +19,32 @@ Definition IsGraph g G : hprop :=
   Hexists L M Ms I P,
   IsRawGraph g G L M Ms I P
   \* \$ ϕ G L
-  \* \[ Inv G L I ].
+  \* \[ Inv G L I P ].
 
 Definition IsDegradedGraph g G : hprop :=
-  Hexists L M Ms I P, IsRawGraph g G L M Ms I P.
+  Hexists L M Ms I P,
+  IsRawGraph g G L M Ms I P
+  \* \[ DegradedInv G L P ].
 
 Lemma IsGraph_open : forall g G,
   IsGraph g G ==>
-  Hexists L M Ms I P, IsRawGraph g G L M Ms I P \* \$ ϕ G L \* \[ Inv G L I ].
+  Hexists L M Ms I P, IsRawGraph g G L M Ms I P \* \$ ϕ G L \* \[ Inv G L I P ].
 Proof. intros. xunfolds~ IsGraph. Qed.
 
 Lemma IsGraph_close : forall g G L M Ms I P,
-  Inv G L I ->
+  Inv G L I P ->
   IsRawGraph g G L M Ms I P \* \$ ϕ G L ==> IsGraph g G.
 Proof. intros. xunfolds~ IsGraph. Qed.
+
+Lemma IsDegradedGraph_open : forall g G,
+  IsDegradedGraph g G ==>
+  Hexists L M Ms I P, IsRawGraph g G L M Ms I P \* \[ DegradedInv G L P ].
+Proof. intros. xunfolds~ IsDegradedGraph. Qed.
+
+Lemma IsDegradedGraph_close : forall g G L M Ms I P,
+  DegradedInv G L P ->
+  IsRawGraph g G L M Ms I P ==> IsDegradedGraph g G.
+Proof. intros. xunfolds~ IsDegradedGraph. Qed.
 
 (* [Graph] and [DegradedGraph] are affine: they can be GCd (since the underlying
    graph is, and the amount of credits stored in Graph is nonnegative) *)
@@ -65,8 +77,8 @@ Lemma IsDegradedGraph_affine : forall g G,
   affine (IsDegradedGraph g G).
 Proof. intros. unfold IsDegradedGraph. affine. Qed.
 
-Lemma IsGraph_init : forall g M Ms P,
-  IsRawGraph g graph_empty (const 1) M Ms (const \{}) P ==>
+Lemma IsGraph_init : forall g M Ms,
+  IsRawGraph g graph_empty (const 1) M Ms (const \{}) (const None) ==>
   IsGraph g graph_empty.
 Proof.
   intros. hchange IsGraph_close.

@@ -58,6 +58,9 @@ Record invb
 
   invb_visited_edge_finite:
     finite visited_edge;
+
+  invb_parents:
+    parents_in_graph G P;
 }.
 
 Hint Resolve invb_visited_edge_finite.
@@ -118,6 +121,9 @@ Proof.
   { equates 4. applys~ Traversal.Inv_visit_edge_continue (visited M m).
     unfold visited. rew_set. intro z. rew_set. fupdate_case; subst; tauto. }
   { apply finite_union; [ apply HI | apply finite_single ]. }
+  { intros y' x' H1 H2. fupdate_case_in H2.
+    { subst x'. inversion H2; subst. autos~. }
+    { applys~ invb_parents. } }
 Qed.
 
 Lemma invb_init : forall G L M P m source target,
@@ -126,9 +132,10 @@ Lemma invb_init : forall G L M P m source target,
   source <> target ->
   (forall x, M x = m <-> x = source) ->
   P source = None ->
+  parents_in_graph G P ->
   invb G L M P m source target \{} (source :: nil) nil.
 Proof.
-  introv Hsource Htarget Hrt HM HP. constructors.
+  introv Hsource Htarget Hrt HM HP HP'. constructors~.
   { equates 4. applys~ Traversal.Inv_init.
     { intros. splits~. }
     { unfold visited. rew_set. tauto. } }
@@ -187,9 +194,22 @@ Lemma invb_set_parent : forall G L M P m source target visited_edge stack proces
   invb G L M (fupdate P target (Some x)) m source target visited_edge stack processing.
 Proof.
   introv HI; intros*. constructor; try apply HI.
-  apply~ Traversal.Inv_replace_parent. intro.
-  lets~: Traversal.Inv_parent_reachable_visited __ target x (invb_trav HI).
+  { apply~ Traversal.Inv_replace_parent. intro.
+    lets~: Traversal.Inv_parent_reachable_visited __ target x (invb_trav HI). }
+  { intros y z Hy Hyz. fupdate_case_in Hyz.
+    { subst z. inversion Hyz; subst y. autos~. }
+    { apply~ invb_parents. } }
 Qed.
+
+Lemma Inv_update_parent : forall G L M I P P' m source target visited_edge stack processing,
+  Inv G L I P ->
+  invb G L M P' m source target visited_edge stack processing ->
+  Inv G L I P'.
+Proof.
+  introv HI Hi. constructor; try now apply HI. apply Hi.
+Qed.
+
+Hint Resolve Inv_update_parent.
 
 (******************************************************************************)
 
@@ -205,13 +225,14 @@ Lemma visit_backward_spec_raw :
      m \in Ms ->
      target \in vertices G -> (* FIXME? *)
      0 <= fuel ->
-     Inv G L I ->
+     Inv G L I P ->
      invb G L M P m source target visited_edge stack nil ->
      app visit_backward [g target m fuel stack]
        PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M Ms I P)
        POST (fun (res: visit_backward_result_) =>
          Hexists M' P', IsRawGraph g G L M' Ms I P' \*
-         \[ (forall x, M' x = m -> reachable (with_parents P' (incoming_level G L)) source x) /\
+         \[ Inv G L I P' /\
+            (forall x, M' x = m -> reachable (with_parents P' (incoming_level G L)) source x) /\
             M' target <> m /\
             M' source = m /\
             match res with
@@ -326,8 +347,7 @@ Proof.
   { (* VisitBackwardCyclic *)
     xapps~. xrets. unpack.
     forwards~ Hinvb'': invb_set_parent Hinvb'. (* FIXME *)
-    splits; try solve [apply Hinvb''].
-    now applys~ invb_target_notmarked.
+    splits~; try solve [apply Hinvb''].
     { applys~ rtclosure_r x. now applys~ Hinvb''. splits~; fupdate_case. } }
 
   intros stack'' fuel' ->. subst ys'.
@@ -342,7 +362,7 @@ Proof.
     assert (length stack' = length (x :: stack') - 1) as -> by rew_list~. rewrite Z.add_sub_assoc.
     piggybank: * done. }
 
-  intros res. hpull; intros M'' P'' (? & ? & ? & ?). hsimpl.
+  intros res. hpull; intros M'' P'' ?. unpack. hsimpl.
   splits~. now destruct~ res.
 
   simpl.
@@ -388,13 +408,13 @@ Lemma backward_search_spec_raw :
    v \in vertices G ->
    w \in vertices G ->
    L w <= L v ->
-   Inv G L I ->
+   Inv G L I P ->
    app backward_search [fuel g v w]
      PRE (\$ cost fuel \* IsRawGraph g G L M Ms I P)
      POST (fun (res: backward_search_result_) =>
        Hexists M' Ms' P',
          IsRawGraph g G L M' Ms' I P' \*
-         \[ Inv G L I /\
+         \[ Inv G L I P' /\
             match res with
             | BackwardCyclic => reachable (with_rev_parents P' (has_edge G)) w v
             | BackwardAcyclic => L v = L w /\ ~ reachable (has_edge G) w v
@@ -426,9 +446,10 @@ Proof.
   xchange (>> IsRawGraph_forget_parent g0 v). auto. apply pred_incl_refl. (* XXX *)
   xapp~ as visit_res.
   { rew_set. auto. }
-  { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~. fupdate_case. }
+  { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~.
+    fupdate_case. apply parents_in_graph_forget, HInv. }
 
-  intros M' P' (Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
+  intros M' P' (HI' & Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VisitBackwardCyclic *)
     xrets. unpack. splits~. }
   { (* visit_res = VisitBackwardInterrupted *)
