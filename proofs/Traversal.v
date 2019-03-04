@@ -160,24 +160,6 @@ Proof.
   introv [? ?]. intros. forwards~: Inv_parent_visited.
 Qed.
 
-(*
-Lemma Inv_parent_edge_reachable:
-  forall (G: graph vertex) P edge source target visited visited_edges stack processing x y,
-  Inv G P edge source target visited visited_edges stack processing ->
-  y \in visited ->
-  reachable (with_parents P edge) x y ->
-  reachable edge x y.
-Proof.
-  introv HI.
-  pose ltac_mark; induction 2 using rtclosure_ind_l; gen_until_mark.
-  now intros; apply rtclosure_refl.
-  intros u Hu v w Huv Hvw Hwv. unfold rel_pfun in Huv.
-  apply rtclosure_r with v.
-  { apply Hwv. apply~ Inv_parent_visited. }
-  forwards~ [? ?]: Inv_parent_edge HI v u.
-Qed.
-*)
-
 Lemma Inv_stack_pop :
   forall (G: graph vertex) P edge source target visited visited_edges stack x ys,
   to_set ys = edge x -> (* XX *)

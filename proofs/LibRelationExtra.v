@@ -1,57 +1,7 @@
 Require Import TLC.LibRelation TLC.LibTactics TLC.LibEqual.
-Require Import List.
-Import ListNotations.
+Require Import List TLC.LibListZ.
 
-Definition rel_pfun {A} (f: A -> option A): binary A :=
-  fun (x y: A) => f x = Some y.
-
-Lemma functional_rel_pfun: forall A (f: A -> option A),
-  functional (rel_pfun f).
-Proof.
-  intros. intros x y z H1 H2. unfold rel_pfun in *. congruence.
-Qed.
-
-(*****)
-
-Inductive list_as_path {A} R : list A -> binary A :=
-  | list_as_path_nil : forall (x: A),
-    list_as_path R nil x x
-  | list_as_path_cons : forall (x y z: A) (l: list A),
-    R x y ->
-    list_as_path R l y z ->
-    list_as_path R (y :: l) x z.
-
-Lemma list_as_path_rtclosure A (R: binary A) : forall l (x y: A),
-  list_as_path R l x y ->
-  rtclosure R x y.
-Proof.
-  induction l; intros x y H.
-  { inversion H; subst. apply rtclosure_refl. }
-  { inversion H; subst. eapply rtclosure_l; eauto. }
-Qed.
-
-Lemma rtclosure_list_as_path A (R: binary A) : forall (x y: A),
-  rtclosure R x y ->
-  exists l, list_as_path R l x y.
-Proof.
-  induction 1 using rtclosure_ind_l.
-  { exists (@nil A). apply list_as_path_nil. }
-  { destruct IHrtclosure as [l Hl]. exists (y :: l).
-    eapply list_as_path_cons; eauto. }
-Qed.
-
-(* Lemma functional_rtclosure_list_as_path A (R: binary A) : forall (x y: A), *)
-(*   functional R -> *)
-(*   rtclosure R x y -> *)
-(*   exists! l, list_as_path R l x y. *)
-(* Proof. *)
-(*   intros * FR. induction 1 using rtclosure_ind_l. *)
-(*   { exists (@nil A). split. apply list_as_path_nil. } *)
-(*   { destruct IHrtclosure as [l Hl]. exists (y :: l). *)
-(*     eapply list_as_path_cons; eauto. } *)
-(* Qed. *)
-
-(*****)
+Local Ltac auto_tilde ::= eauto.
 
 Definition reverse {A} (R: binary A): binary A :=
   fun x y => R y x.
@@ -121,6 +71,76 @@ Proof.
   introv H. forwards [?|[z [? ?]]]: tclosure_inv_l H.
   { exists y; splits~. applys rtclosure_refl. }
   { exists z. splits~. applys~ rtclosure_of_tclosure. }
+Qed.
+
+(*****)
+
+Inductive is_path {A} R : list A -> binary A :=
+  | is_path_nil : forall x y,
+    R x y ->
+    is_path R nil x y
+  | is_path_cons : forall x y z l,
+    R x y ->
+    is_path R l y z ->
+    is_path R (y :: l) x z.
+
+Lemma tclosure_is_path A (R: binary A) : forall (x y: A),
+  tclosure R x y ->
+  exists l, is_path R l x y.
+Proof.
+  induction 1 using tclosure_ind_l.
+  { exists (@nil A). auto using is_path_nil. }
+  { destruct IHtclosure as [l Hl]. exists (y::l).
+    auto using is_path_cons. }
+Qed.
+
+Lemma is_path_tclosure A (R: binary A) : forall (x y: A) l,
+  is_path R l x y ->
+  tclosure R x y.
+Proof.
+  induction 1; try now constructor~. eauto using tclosure_l.
+Qed.
+
+Lemma is_path_nil_inv A (R: binary A): forall (x y:A),
+  is_path R nil x y ->
+  R x y.
+Proof. introv H; inversion H; eauto. Qed.
+
+Lemma is_path_last_inv A (R: binary A): forall (x y z:A) l,
+  is_path R (l & y) x z ->
+  is_path R l x y /\ R y z.
+Proof.
+  introv. revert x y z. induction l.
+  { intros. rew_listx in H. inversion H; subst.
+    inversion H5; subst. split~. constructor~. }
+  { intros. rew_listx in H. inversion H; subst.
+    forwards~ [? ?]: IHl. split~. constructor~. }
+Qed.
+
+Lemma is_path_last A (R: binary A): forall (x y z: A) l,
+  is_path R l x y ->
+  R y z ->
+  is_path R (l & y) x z.
+Proof.
+  introv. revert x y z.
+  induction l; introv Hp ?; inversion Hp; subst; repeat constructor~.
+Qed.
+
+Lemma covariant_is_path A (R1 R2: binary A) (x y: A) l :
+  is_path R1 l x y ->
+  rel_incl R1 R2 ->
+  is_path R2 l x y.
+Proof.
+  introv HP HI. induction HP; unfold rel_incl in *; constructor~.
+Qed.
+
+Lemma is_path_reverse A (R: binary A) (x y: A) l :
+  is_path R l x y ->
+  is_path (reverse R) (rev l) y x.
+Proof.
+  revert x y. induction l using list_ind_last; intros.
+  { intros. constructor~. forwards~: is_path_nil_inv. }
+  { rew_list. forwards~ [? ?]: is_path_last_inv. constructor~. }
 Qed.
 
 (***)
