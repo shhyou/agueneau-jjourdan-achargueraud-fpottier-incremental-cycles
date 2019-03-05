@@ -53,14 +53,14 @@ Definition incoming_partial G L (stack: list vertex) (processing : list (vertex 
   I y = \set{x | incoming_level G L y x /\ ~ mem x stack /\ ~ mem (x, y) processing }.
 
 Record invf
-       G L0 L M I0 I P (new_level: int) (source: vertex) (target: set vertex)
+       G L0 L M I0 I P0 P (new_level: int) (source: vertex) (target: set vertex)
        (visited: set vertex) (visited_edge: set (vertex * vertex))
        (stack: list vertex) (processing: list (vertex * vertex))
   :=
 {
   invf_trav:
     Traversal.Inv
-      G P (edge_to_upd G L0 new_level)
+      G P0 P (edge_to_upd G L0 new_level)
       source target
       visited visited_edge
       stack processing;
@@ -109,8 +109,8 @@ Record invf
   invf_acyclic :
     acyclic G;
 
-  invf_parents :
-    parents_in_graph G P;
+  invf_parents0 :
+    parents_in_graph G P0;
 }.
 
 Hint Resolve invf_trav.
@@ -277,12 +277,23 @@ Proof.
   intros u Huz Hu. fupdate_case. substs~.
 Qed.
 
+Lemma invf_parents: forall G L0 L M I0 I P0 P new_level source target visited visited_edge stack processing,
+  parents_in_graph G P0 ->
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge stack processing ->
+  parents_in_graph G P.
+Proof.
+  introv HP Hinv. unfolds. intros x y Hy Hyx.
+  forwards [?|?]: Traversal.Inv_parents_modified Hinv y.
+  { applys~ HP. congruence. }
+  { forwards~ [? ?]: Traversal.Inv_parent_edge Hinv. }
+Qed.
+
 (* XX ? *)
 (* Hint Resolve incl_refl. *)
 
 Lemma invf_acyclic_parent_noreach :
-  forall G L0 L M I0 I P new_level source target visited visited_edge stack processing x y,
-  invf G L0 L M I0 I P new_level source target visited visited_edge stack processing ->
+  forall G L0 L M I0 I P0 P new_level source target visited visited_edge stack processing x y,
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge stack processing ->
   x \in visited ->
   has_edge G x y ->
   acyclic G ->
@@ -296,16 +307,16 @@ Proof.
 Qed.
 
 Lemma invf_already_at_level :
-  forall G L0 L M I0 I P new_level source target visited visited_edge stack x y ys,
+  forall G L0 L M I0 I P0 P new_level source target visited visited_edge stack x y ys,
   x \in visited ->
   ~ y \in target ->
   L0 x < new_level ->
   has_edge G x y ->
   L y = new_level ->
   acyclic G ->
-  invf G L0 L M I0 I P new_level source target visited visited_edge
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge
        stack (mkedges x (y::ys)) ->
-  invf G L0 L M I0 (fupdate_add I y x) (fupdate P y (Some x))
+  invf G L0 L M I0 (fupdate_add I y x) P0 (fupdate P y (Some x))
     new_level source target
     (visited \u \{y}) (visited_edge \u \{(x,y)}) stack (mkedges x ys).
 Proof.
@@ -329,20 +340,17 @@ Proof.
     { applys~ incoming_partial_unrelated_ve incoming_partial_unrelated_I. } }
   { intros y' Hy'. unfold fupdate_add. fupdate_case; [|apply~ HI]. subst y'.
     forwards~ : invf_level_increases HI y. by intuition. }
-  { intros y' x' Hx' Hy'x'. fupdate_case_in Hy'x'.
-    { subst x'. inversion Hy'x'; subst y'. autos~. }
-    { apply~ invf_parents. } }
 Qed.
 
 Lemma invf_bump_lower_level :
-  forall G L0 L M I0 I P new_level source target visited visited_edge stack x y ys,
+  forall G L0 L M I0 I P0 P new_level source target visited visited_edge stack x y ys,
   x \in visited ->
   ~ y \in target ->
   L0 x < new_level ->
   has_edge G x y ->
   L y < new_level ->
-  invf G L0 L M I0 I P new_level source target visited visited_edge stack ((x,y) :: ys) ->
-  invf G L0 (fupdate L y new_level) M I0 (fupdate I y \{x}) (fupdate P y (Some x))
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge stack ((x,y) :: ys) ->
+  invf G L0 (fupdate L y new_level) M I0 (fupdate I y \{x}) P0 (fupdate P y (Some x))
     new_level source target
     (visited \u \{y}) (visited_edge \u \{(x,y)}) (y :: stack) ys.
 Proof.
@@ -410,21 +418,18 @@ Proof.
         applys~ covariant_rtclosure. rel_crush. }
       { fupdate_case. { subst. false~. }
         right. applys~ enough_edges_below_bump_level_abovelevel. } } }
-  { intros y' x' Hx' Hy'x'. fupdate_case_in Hy'x'.
-    { subst x'. inversion Hy'x'; subst y'. autos~. }
-    { applys~ invf_parents. } }
 Qed.
 
 Lemma invf_skip_higher_level :
-  forall G L0 L M I0 I P new_level source target visited visited_edge stack x y ys,
+  forall G L0 L M I0 I P0 P new_level source target visited visited_edge stack x y ys,
   x \in visited ->
   ~ y \in target ->
   L0 x < new_level ->
   acyclic G ->
   has_edge G x y ->
   new_level < L y ->
-  invf G L0 L M I0 I P new_level source target visited visited_edge stack ((x,y) :: ys) ->
-  invf G L0 L M I0 I (fupdate P y (Some x)) new_level source target (visited \u \{y}) (visited_edge \u \{(x,y)}) stack ys.
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge stack ((x,y) :: ys) ->
+  invf G L0 L M I0 I P0 (fupdate P y (Some x)) new_level source target (visited \u \{y}) (visited_edge \u \{(x,y)}) stack ys.
 Proof.
   introv Hx HTy HL0x HG Hxy Hy HI.
   constructor; try now apply HI.
@@ -440,17 +445,14 @@ Proof.
     applys~ incoming_partial_unrelated_ve x y.
     { intros ->. math. }
     { applys~ invf_incoming_level. } }
-  { intros y' x' Hx' Hy'x'. fupdate_case_in Hy'x'.
-    { subst x'. inversion Hy'x'; subst y'. autos~. }
-    { applys~ invf_parents. } }
 Qed.
 
 Lemma invf_stack_pop :
-  forall G L0 L M I0 I P new_level source target visited visited_edge stack x ys,
+  forall G L0 L M I0 I P0 P new_level source target visited visited_edge stack x ys,
   to_set ys = out_edges G x ->
   noduplicates ys ->
-  invf G L0 L M I0 I P new_level source target visited visited_edge (x :: stack) nil ->
-  invf G L0 L M I0 I P new_level source target visited visited_edge stack (mkedges x ys).
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge (x :: stack) nil ->
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge stack (mkedges x ys).
 Proof.
   introv Hys NDys HI.
   constructor; try now apply HI.
@@ -464,8 +466,8 @@ Proof.
   { intros. applys~ incoming_partial_pop HI. }
 Qed.
 
-Lemma invf_complete0 : forall G L0 L M I0 I P new_level source target visited visited_edge,
-  invf G L0 L M I0 I P new_level source target visited visited_edge nil nil ->
+Lemma invf_complete0 : forall G L0 L M I0 I P0 P new_level source target visited visited_edge,
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge nil nil ->
      levels_pseudotopo G L
   /\ I = incoming_level G L
   /\ (forall t, reachable (edge_to_upd G L0 new_level) source t ->
@@ -508,9 +510,9 @@ Proof.
   { applys~ Traversal.Inv_complete. }
 Qed.
 
-Lemma invf_complete_edges_below : forall G L0 L M I0 I P new_level source target visited visited_edge,
+Lemma invf_complete_edges_below : forall G L0 L M I0 I P0 P new_level source target visited visited_edge,
   L source = new_level ->
-  invf G L0 L M I0 I P new_level source target visited visited_edge nil nil ->
+  invf G L0 L M I0 I P0 P new_level source target visited visited_edge nil nil ->
   (forall x,    (reachable (has_edge G) source x /\ L x = new_level)
              \/ enough_edges_below G L x).
 Proof.
@@ -557,10 +559,10 @@ Definition visit_forward_spec :
   (0 <= potential_cst) *
   spec1 [cost] (
     forall (leftover_credits: int),
-    forall g G L0 L M Ms I0 I P,
+    forall g G L0 L M Ms I0 I P0 P,
     forall (new_level: int) (source: vertex)
            (m: mark) (stack: list vertex) (visited: set vertex) (visited_edge: set (vertex * vertex)),
-    invf G L0 L M I0 I P new_level source (marked M m) visited visited_edge stack nil ->
+    invf G L0 L M I0 I P0 P new_level source (marked M m) visited visited_edge stack nil ->
     pot_inv G L new_level leftover_credits ->
     app visit_forward [g new_level m stack]
       PRE (\$ cost tt \*
@@ -579,6 +581,7 @@ Definition visit_forward_spec :
           (L' source = new_level) /\
           (forall x, L' x = L0 x \/ reachable (has_edge G) source x) /\
           parents_in_graph G P' /\
+          (forall x, P' x <> P0 x -> M x <> m) /\
           match res with
            | ForwardCyclic z t =>
              M t = m /\
@@ -614,7 +617,10 @@ Proof.
       tests~: (x \in visited); [| now forwards~: invf_notvisited_level].
       right. forwards~: Traversal.Inv_visited_reachable.
       applys~ covariant_rtclosure. rel_crush. }
-    { apply HInv. }
+    { applys~ invf_parents. applys~ HInv. }
+    { intros. forwards~ [?|?]: Traversal.Inv_parents_modified HInv x;[].
+      forwards~ HT: Traversal.Inv_target. unfold marked in HT. rew_set in HT.
+      specializes HT x. rew_set in HT. tauto. (* TODO: lemma? *)}
     { applys~ invf_complete_edges_below. applys~ invf_level_source. }
     { intros x Hx. applys~ invf_notvisited_level. }
     { intros t Rt Mt. forwards~ HT: Traversal.Inv_target.
@@ -662,12 +668,12 @@ Proof.
       match last_step with
       | Break t => Hexists ys'' stack'',
         \$ cred_stop ys'' stack'' L' \* \[
-        invf G L0 L' M I0 I' P' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'') /\
+        invf G L0 L' M I0 I' P0 P' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys'') /\
         mem t ys'' /\ M t = m
         ]
       | Continue stack'' =>
         \$ cred_continue ys' stack'' L' \* \[
-        invf G L0 L' M I0 I' P' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys') /\
+        invf G L0 L' M I0 I' P0 P' new_level source (marked M m) visited visited_edge stack'' (mkedges x ys') /\
         (card (vertices_below G L' new_level) + length stack'' <=
          card (vertices_below G L new_level) + length stack') ]
        end
@@ -758,9 +764,12 @@ Proof.
     { intros x'. forwards~ [?|[? ?]]: invf_level_increases Hinv' x'.
       tests~: (x' \in visited'); [| now forwards~: invf_notvisited_level].
       right. forwards~: Traversal.Inv_visited_reachable.
-      applys~ covariant_rtclosure. rel_crush. (* TODO: lemma *)}
-    { apply Hinv'. }
-    { forwards~: Traversal.Inv_parent_reachable (invf_trav Hinv') x. }
+      applys~ covariant_rtclosure. rel_crush. (* TODO: lemma *) }
+    { applys~ invf_parents. apply Hinv'. }
+    { intros z HPz. forwards~ [?|?]: Traversal.Inv_parents_modified Hinv' z;[].
+      forwards~ HT: Traversal.Inv_target. unfold marked in HT. rew_set in HT.
+      specializes HT z. rew_set in HT. tauto. (* TODO: lemma? *)}
+    { forwards~: Traversal.Inv_visited_reachable Hinv' x. rel_covariant. }
     { applys~ (>> Traversal.Inv_in_processing_is_edge (invf_trav Hinv')). } }
 
   intros stack'' ->. subst ys'.
@@ -840,7 +849,7 @@ Lemma invf_init : forall G L M I P w new_w_level m,
   L w < new_w_level ->
   P w = None ->
   Inv G L I P ->
-  invf G L (fupdate L w new_w_level) M I (fupdate I w \{}) P
+  invf G L (fupdate L w new_w_level) M I (fupdate I w \{}) P P
        new_w_level w (marked M m) \{w} \{} (w :: nil) nil.
 Proof.
   introv Nw Tw Hw HP HI.
@@ -898,7 +907,8 @@ Definition forward_search_spec :
       POST (fun (res: forward_search_result_) =>
         Hexists L' I' P', IsRawGraph g G L' M Ms I' P' \*
         \[ L' w = new_w_level /\
-           (forall x, L' x = L x \/ reachable (has_edge G) w x) ] \*
+           (forall x, L' x = L x \/ reachable (has_edge G) w x) /\
+           (forall x, P' x <> P x -> M x <> visited_backward) ] \*
          match res with
          | ForwardCyclic z t =>
            \[ M t = visited_backward
@@ -932,21 +942,23 @@ Proof.
     rewrite /ϕ -/potential_cst /ϕ_cst stack_potential_cons stack_potential_nil.
     rewrite net_bump_levels_sub //. pols. piggybank: * done. }
 
-  intros res. hpull as L' I' P'. intros (HL & HLw & HLM & HP' & Hres). piggybank: *0.
+  intros res. hpull as L' I' P'. intros (HL & HLw & HLM & HP' & HPP' & Hres). piggybank: *0.
   destruct res as [ z t |].
   { destruct Hres as (Ht&Hwz&Hzt&Hzw). hsimpl; try splits~.
     { applys~ covariant_rtclosure. rel_crush. }
     { constructors~. now apply HInv.
       { intro x. forwards: Inv_levels HInv x.
-        destruct (HL x) as [?|[? ?]]; math. } } }
-  { destruct Hres as (?&?&?&?&HR). hsimpl~. splits~;[|].
+        destruct (HL x) as [?|[? ?]]; math. } }
+    { intros. tests~: (x = w); []. applys~ HPP'. fupdate_case. } }
+  { destruct Hres as (?&?&?&?&HR). hsimpl~; splits~.
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.
       now apply HInv. unfolds~. }
-    (* Prove [InvExcept] on the updated graph. *)
-    constructors~.
-    { applys~ Inv_acyclic. }
-    { (* levels can only increase so they are still bigger than 1 *)
-      intro x. specializes HL x. forwards~: Inv_levels x. branches~. } }
+    { (* Prove [InvExcept] on the updated graph. *)
+      constructors~.
+      { applys~ Inv_acyclic. }
+      { (* levels can only increase so they are still bigger than 1 *)
+        intro x. specializes HL x. forwards~: Inv_levels x. branches~. } }
+    { intros x ?. tests~: (x = w);[]. applys~ HPP'. fupdate_case. } }
 
   cleanup_cost. monotonic. dominated.
 Qed.

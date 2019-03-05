@@ -17,6 +17,9 @@ module type Raw_graph = sig
   val clear_incoming : graph -> vertex -> unit
   val add_incoming : graph -> vertex -> vertex -> unit
 
+  val get_parent : graph -> vertex -> vertex
+  val set_parent : graph -> vertex -> vertex -> unit
+
   val get_outgoing : graph -> vertex -> vertex list
 
   val raw_add_edge : graph -> vertex -> vertex -> unit
@@ -29,7 +32,7 @@ module type S = sig
 
   type add_edge_result =
     | EdgeAdded
-    | EdgeCreatesCycle
+    | EdgeCreatesCycle of (unit -> vertex list)
 
   val add_edge_or_detect_cycle : graph -> vertex -> vertex -> add_edge_result
   val add_vertex : graph -> vertex -> unit

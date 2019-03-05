@@ -75,55 +75,60 @@ Qed.
 
 (*****)
 
-Inductive is_path {A} R : list A -> binary A :=
-  | is_path_nil : forall x y,
-    R x y ->
-    is_path R nil x y
+Inductive is_path {A} R : list (A * A) -> binary A :=
+  | is_path_nil : forall x,
+    is_path R nil x x
   | is_path_cons : forall x y z l,
     R x y ->
     is_path R l y z ->
-    is_path R (y :: l) x z.
+    is_path R ((x, y) :: l) x z.
 
-Lemma tclosure_is_path A (R: binary A) : forall (x y: A),
-  tclosure R x y ->
+Lemma rtclosure_is_path A (R: binary A) : forall (x y: A),
+  rtclosure R x y ->
   exists l, is_path R l x y.
 Proof.
-  induction 1 using tclosure_ind_l.
-  { exists (@nil A). auto using is_path_nil. }
-  { destruct IHtclosure as [l Hl]. exists (y::l).
-    auto using is_path_cons. }
+  induction 1 using rtclosure_ind_l.
+  { exists (@nil (A*A)). auto using is_path_nil. }
+  { destruct IHrtclosure as [l Hl]. exists ((x,y)::l).
+    eauto using is_path_cons. }
 Qed.
 
-Lemma is_path_tclosure A (R: binary A) : forall (x y: A) l,
+Lemma is_path_rtclosure A (R: binary A) : forall (x y: A) l,
   is_path R l x y ->
-  tclosure R x y.
+  rtclosure R x y.
 Proof.
-  induction 1; try now constructor~. eauto using tclosure_l.
+  induction 1; try now constructor~. eauto using rtclosure_l.
 Qed.
 
 Lemma is_path_nil_inv A (R: binary A): forall (x y:A),
   is_path R nil x y ->
-  R x y.
+  x = y.
 Proof. introv H; inversion H; eauto. Qed.
 
-Lemma is_path_last_inv A (R: binary A): forall (x y z:A) l,
-  is_path R (l & y) x z ->
-  is_path R l x y /\ R y z.
+Lemma is_path_cons_inv A (R: binary A): forall (x y u v:A) l,
+  is_path R ((u, v) :: l) x y ->
+  u = x /\ is_path R l v y /\ R x v.
+Proof. introv H. inversion H; substs~. Qed.
+
+Lemma is_path_last_inv A (R: binary A): forall (x y u v:A) l,
+  is_path R (l & (u, v)) x y ->
+  v = y /\ is_path R l x u /\ R u y.
 Proof.
-  introv. revert x y z. induction l.
-  { intros. rew_listx in H. inversion H; subst.
-    inversion H5; subst. split~. constructor~. }
-  { intros. rew_listx in H. inversion H; subst.
-    forwards~ [? ?]: IHl. split~. constructor~. }
+  introv. revert x y u v. induction l.
+  { introv H. rew_listx in H. inversion H; subst.
+    forwards~: is_path_nil_inv. subst. splits~.
+    constructor~. }
+  { introv H. rew_listx in H. inversion H; subst.
+    forwards~ [? [? ?]]: IHl. subst. splits~. constructors~. }
 Qed.
 
 Lemma is_path_last A (R: binary A): forall (x y z: A) l,
   is_path R l x y ->
   R y z ->
-  is_path R (l & y) x z.
+  is_path R (l & (y, z)) x z.
 Proof.
   introv. revert x y z.
-  induction l; introv Hp ?; inversion Hp; subst; repeat constructor~.
+  induction l; introv Hp ?; inversion Hp; subst; repeat constructors~.
 Qed.
 
 Lemma covariant_is_path A (R1 R2: binary A) (x y: A) l :
@@ -131,16 +136,38 @@ Lemma covariant_is_path A (R1 R2: binary A) (x y: A) l :
   rel_incl R1 R2 ->
   is_path R2 l x y.
 Proof.
-  introv HP HI. induction HP; unfold rel_incl in *; constructor~.
+  introv HP HI. induction HP; unfold rel_incl in *; constructors~.
 Qed.
 
 Lemma is_path_reverse A (R: binary A) (x y: A) l :
   is_path R l x y ->
-  is_path (reverse R) (rev l) y x.
+  is_path (reverse R) (rev (map (fun '(x, y) => (y, x)) l)) y x.
 Proof.
   revert x y. induction l using list_ind_last; intros.
-  { intros. constructor~. forwards~: is_path_nil_inv. }
-  { rew_list. forwards~ [? ?]: is_path_last_inv. constructor~. }
+  { intros. forwards~: is_path_nil_inv. subst. constructors~. }
+  { destruct a. rew_listx. forwards~ [? [? ?]]: is_path_last_inv. subst.
+    constructors~. }
+Qed.
+
+Lemma is_path_mapfst_mapsnd A (R: binary A) (x y: A) l :
+  is_path R l x y ->
+  LibList.map fst l & y = x :: LibList.map snd l.
+Proof.
+  introv. revert x y. induction l as [| [u v] ].
+  { intros. rew_listx. forwards~: is_path_nil_inv. substs~. }
+  { introv H. forwards~ [-> [? ?]]: is_path_cons_inv H. rew_listx~. simpl.
+    erewrite~ IHl. }
+Qed.
+
+Lemma is_path_concat A (R: binary A) (x y z: A) l1 l2 :
+  is_path R l1 x y ->
+  is_path R l2 y z ->
+  is_path R (l1 ++ l2) x z.
+Proof.
+  introv. revert x y z l2. induction l1 as [| [u v]].
+  { intros. rew_list. forwards~: is_path_nil_inv. substs~. }
+  { introv H1 H2. forwards~ [-> [? ?]]: is_path_cons_inv H1. rew_list.
+    constructor~. }
 Qed.
 
 (***)

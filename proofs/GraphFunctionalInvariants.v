@@ -86,6 +86,17 @@ Proof.
   applys parents_in_graph_forget. apply HI.
 Qed.
 
+Lemma Inv_update_parent : forall G L I P x y,
+  Inv G L I P ->
+  y \in vertices G ->
+  x \in vertices G ->
+  Inv G L I (fupdate P y (Some x)).
+Proof.
+  introv HI ? ?. constructor; try now apply HI.
+  intros ? ? ? HH. fupdate_case_in HH.
+  subst; congruence. apply~ HI.
+Qed.
+
 Lemma Inv_edges_below : forall G L I P,
   Inv G L I P ->
   forall x, enough_edges_below G L x.

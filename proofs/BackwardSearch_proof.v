@@ -45,22 +45,19 @@ Definition visited M m : set vertex :=
   \set{ x | M x = m }.
 
 Record invb
-       G L M P (m: mark) (source target: vertex)
+       G L M P0 P (m: mark) (source target: vertex)
        (visited_edge: set (vertex * vertex))
        (stack: list vertex) (processing: list (vertex * vertex))
   :=
 {
   invb_trav:
     Traversal.Inv
-      G P (incoming_level G L) source \{target}
+      G P0 P (incoming_level G L) source \{target}
       (visited M m) visited_edge
       stack processing;
 
   invb_visited_edge_finite:
     finite visited_edge;
-
-  invb_parents:
-    parents_in_graph G P;
 }.
 
 Hint Resolve invb_visited_edge_finite.
@@ -77,8 +74,8 @@ Proof. introv H. unfold visited in H. set_prove. Qed.
 
 Hint Resolve visited_prove.
 
-Lemma invb_target_notmarked : forall G L M P m source target visited_edge stack processing,
-  invb G L M P m source target visited_edge stack processing ->
+Lemma invb_target_notmarked : forall G L M P0 P m source target visited_edge stack processing,
+  invb G L M P0 P m source target visited_edge stack processing ->
   M target <> m.
 Proof.
   introv HI. forwards~ HT: Traversal.Inv_target HI.
@@ -89,19 +86,19 @@ Hint Resolve invb_target_notmarked.
 
 (******************************************************************************)
 
-Lemma invb_stack_pop : forall G L M P m source target visited_edge x ys stack,
+Lemma invb_stack_pop : forall G L M P0 P m source target visited_edge x ys stack,
   to_set ys = incoming_level G L x ->
   noduplicates ys ->
-  invb G L M P m source target visited_edge (x :: stack) nil ->
-  invb G L M P m source target visited_edge stack (mkedges x ys).
+  invb G L M P0 P m source target visited_edge (x :: stack) nil ->
+  invb G L M P0 P m source target visited_edge stack (mkedges x ys).
 Proof.
   introv Hys NDys HI. constructor; [| apply HI ..]. apply~ Traversal.Inv_stack_pop.
 Qed.
 
-Lemma invb_skip_marked : forall G L M P m source target visited_edge x y ys stack,
+Lemma invb_skip_marked : forall G L M P0 P m source target visited_edge x y ys stack,
   M y = m ->
-  invb G L M P m source target visited_edge stack ((x, y) :: ys) ->
-  invb G L M P m source target (visited_edge \u \{(x, y)}) stack ys.
+  invb G L M P0 P m source target visited_edge stack ((x, y) :: ys) ->
+  invb G L M P0 P m source target (visited_edge \u \{(x, y)}) stack ys.
 Proof.
   introv Hy HI.
   constructor; try apply HI.
@@ -109,21 +106,29 @@ Proof.
   { apply finite_union; [ apply HI | apply finite_single ]. }
 Qed.
 
-Lemma invb_mark : forall G L M P m source target visited_edge x y ys stack,
+Lemma invb_mark : forall G L M P0 P m source target visited_edge x y ys stack,
   incoming_level G L x y ->
   M y <> m ->
   y <> target ->
-  invb G L M P m source target visited_edge stack ((x, y) :: ys) ->
-  invb G L (fupdate M y m) (fupdate P y (Some x)) m source target (visited_edge \u \{(x, y)}) (y :: stack) ys.
+  invb G L M P0 P m source target visited_edge stack ((x, y) :: ys) ->
+  invb G L (fupdate M y m) P0 (fupdate P y (Some x)) m source target (visited_edge \u \{(x, y)}) (y :: stack) ys.
 Proof.
   introv Hedge Hy Hytarget HI.
   constructor.
   { equates 4. applys~ Traversal.Inv_visit_edge_continue (visited M m).
     unfold visited. rew_set. intro z. rew_set. fupdate_case; subst; tauto. }
   { apply finite_union; [ apply HI | apply finite_single ]. }
-  { intros y' x' H1 H2. fupdate_case_in H2.
-    { subst x'. inversion H2; subst. autos~. }
-    { applys~ invb_parents. } }
+Qed.
+
+Lemma invb_parents: forall G L M P0 P m source target visited_edge stack processing,
+  parents_in_graph G P0 ->
+  invb G L M P0 P m source target visited_edge stack processing ->
+  parents_in_graph G P.
+Proof.
+  introv HP Hinv. unfolds. intros x y Hy Hyx.
+  forwards [?|?]: Traversal.Inv_parents_modified Hinv y.
+  { applys~ HP. congruence. }
+  { forwards~ [? ?]: Traversal.Inv_parent_edge Hinv. }
 Qed.
 
 Lemma invb_init : forall G L M P m source target,
@@ -133,7 +138,7 @@ Lemma invb_init : forall G L M P m source target,
   (forall x, M x = m <-> x = source) ->
   P source = None ->
   parents_in_graph G P ->
-  invb G L M P m source target \{} (source :: nil) nil.
+  invb G L M P P m source target \{} (source :: nil) nil.
 Proof.
   introv Hsource Htarget Hrt HM HP HP'. constructors~.
   { equates 4. applys~ Traversal.Inv_init.
@@ -142,8 +147,8 @@ Proof.
   { apply finite_empty. }
 Qed.
 
-Lemma invb_complete : forall G L M P m source target visited_edge,
-  invb G L M P m source target visited_edge nil nil ->
+Lemma invb_complete : forall G L M P0 P m source target visited_edge,
+  invb G L M P0 P m source target visited_edge nil nil ->
   forall x, reachable (incoming_level G L) source x -> M x = m.
 Proof.
   introv HI. applys~ Traversal.Inv_complete HI.
@@ -172,21 +177,21 @@ Proof.
   rew_logic. splits~. intros [[? ?] [? ?]].  congruence.
 Qed.
 
-Lemma invb_visited_edge_at_level : forall G L M P m source target visited_edge stack processing,
-  invb G L M P m source target visited_edge stack processing ->
+Lemma invb_visited_edge_at_level : forall G L M P0 P m source target visited_edge stack processing,
+  invb G L M P0 P m source target visited_edge stack processing ->
   (edges_rev visited_edge) \c coacc_edges_at_level G L (L source) source.
 Proof.
   introv HI. rew_set. intros [x y].
   unfold coacc_edges_at_level, edges_at_level, coacc_edges. rew_set. intro Hxy.
   rewrite edges_rev_eq in Hxy.
-  forwards~ [Hx Hy]: Traversal.Inv_visited_edges_visited HI y x.
-  forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable (invb_trav HI) x).
-  forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable (invb_trav HI) y).
+  forwards~: Traversal.Inv_visited_edges_visited HI y x. unpack.
+  forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable' (invb_trav HI) x).
+  forwards~: exploit_reachable_incoming_level (Traversal.Inv_visited_reachable' (invb_trav HI) y).
   forwards~ ?: Traversal.Inv_visited_edges_edge HI y x.
   splits~. tauto.
 Qed.
 
-Lemma invb_set_parent : forall G L M P m source target visited_edge stack processing x,
+(*Lemma invb_set_parent : forall G L M P m source target visited_edge stack processing x,
   invb G L M P m source target visited_edge stack processing ->
   M target <> m ->
   M x = m ->
@@ -199,17 +204,17 @@ Proof.
   { intros y z Hy Hyz. fupdate_case_in Hyz.
     { subst z. inversion Hyz; subst y. autos~. }
     { apply~ invb_parents. } }
-Qed.
+Qed.*)
 
-Lemma Inv_update_parent : forall G L M I P P' m source target visited_edge stack processing,
-  Inv G L I P ->
-  invb G L M P' m source target visited_edge stack processing ->
-  Inv G L I P'.
+Lemma Inv_invb_update_parent : forall G L M I P0 P m source target visited_edge stack processing,
+  Inv G L I P0 ->
+  invb G L M P0 P m source target visited_edge stack processing ->
+  Inv G L I P.
 Proof.
-  introv HI Hi. constructor; try now apply HI. apply Hi.
+  introv HI Hi. constructor; try now apply HI. applys~ invb_parents. apply HI.
 Qed.
 
-Hint Resolve Inv_update_parent.
+Hint Resolve Inv_invb_update_parent.
 
 (******************************************************************************)
 
@@ -219,20 +224,21 @@ Lemma visit_backward_spec_raw :
   sig (fun c =>
   0 <= a /\
   0 <= b /\
-  (forall g G L M Ms I P,
+  (forall g G L M Ms I P0 P,
    forall (source target: vertex) (m: mark) (fuel: int) visited_edge (stack: list vertex),
    let cost := (fun '(x, y) => a * x + b * y + c) in
      m \in Ms ->
      target \in vertices G -> (* FIXME? *)
      0 <= fuel ->
-     Inv G L I P ->
-     invb G L M P m source target visited_edge stack nil ->
+     Inv G L I P0 ->
+     invb G L M P0 P m source target visited_edge stack nil ->
      app visit_backward [g target m fuel stack]
        PRE (\$ cost (fuel, fuel + length stack) \* IsRawGraph g G L M Ms I P)
        POST (fun (res: visit_backward_result_) =>
          Hexists M' P', IsRawGraph g G L M' Ms I P' \*
          \[ Inv G L I P' /\
-            (forall x, M' x = m -> reachable (with_parents P' (incoming_level G L)) source x) /\
+            (forall x, M' x = m ->
+               reachable (in_visited (visited M' m) (with_parents P' (incoming_level G L))) source x) /\
             M' target <> m /\
             M' source = m /\
             match res with
@@ -283,14 +289,14 @@ Proof.
       Hexists M' P' visited_edge', IsRawGraph g G L M' Ms I P' \*
       match last_step with
       | Break timeout => \[ exists processing stack'',
-        invb G L M' P' m source target visited_edge' stack'' processing /\
+        invb G L M' P0 P' m source target visited_edge' stack'' processing /\
         if (timeout: bool) then
           nat_to_Z(card visited_edge') = card visited_edge + fuel
         else
           M' x = m /\ mem target ys ]
       | Continue (stack'', fuel') =>
         \$ cred_inv fuel' \* \[
-        invb G L M' P' m source target visited_edge' stack'' (mkedges x ys') /\
+        invb G L M' P0 P' m source target visited_edge' stack'' (mkedges x ys') /\
         0 <= fuel' <= fuel /\
         fuel' + length stack'' <= fuel + length stack' /\
         card visited_edge' + fuel' = card visited_edge + fuel ]
@@ -346,9 +352,16 @@ Proof.
   }
   { (* VisitBackwardCyclic *)
     xapps~. xrets. unpack.
-    forwards~ Hinvb'': invb_set_parent Hinvb'. (* FIXME *)
-    splits~; try solve [apply Hinvb''].
-    { applys~ rtclosure_r x. now applys~ Hinvb''. splits~; fupdate_case. } }
+    (* Updating target's parent does not invalidate the reachable invariant *)
+    assert (HR: forall z, M' z = m ->
+      reachable (in_visited (visited M' m) (with_parents (fupdate P' target (Some x)) (incoming_level G L)))
+                source z).
+    { intros. applys~ covariant_rtclosure; cycle 1. applys~ Traversal.Inv_visited_reachable.
+      forwards~: invb_target_notmarked.
+      autounfold with rel_crush. intros. fupdate_case. false. subst y. unfold visited in *.
+      rew_set in *. tauto. }
+    splits~; try solve [apply Hinvb'']. applys~ Inv_update_parent.
+    { applys~ rtclosure_r x. applys~ covariant_rtclosure. rel_crush. splits~; fupdate_case. } }
 
   intros stack'' fuel' ->. subst ys'.
   xpull. intros (Hinvb' & Hfuel'le & Hfuel' & Hmeasure).
@@ -423,7 +436,8 @@ Lemma backward_search_spec_raw :
               /\ M' w <> visited_mark
               /\ (forall x,
                      M' x = visited_mark ->
-                     L x = L v /\ reachable (with_rev_parents P' (has_edge G)) x v)
+                     L x = L v /\
+                     reachable (in_visited (visited M' visited_mark) (with_rev_parents P' (has_edge G))) x v)
               /\ ((L w < L v /\
                    new_w_level = L v /\
                    (forall x,
@@ -444,6 +458,7 @@ Proof.
   xapps~. xapps~.
   { rew_set. auto. }
   xchange (>> IsRawGraph_forget_parent g0 v). auto. apply pred_incl_refl. (* XXX *)
+  forwards Hinv1: Inv_forget_parent v HInv.
   xapp~ as visit_res.
   { rew_set. auto. }
   { apply~ invb_init. intro x. fupdate_case. tauto. iff HH; now false~.
@@ -454,8 +469,10 @@ Proof.
     xrets. unpack. splits~. }
   { (* visit_res = VisitBackwardInterrupted *)
     xcleanpat. xrets. splits~.
-    intros. splits~. forwards~ [? ?]: exploit_reachable_incoming_level G L.
-    applys~ (>> covariant_rtclosure Hmarked). rel_crush. }
+    intros. split.
+    { forwards~ [? ?]: exploit_reachable_incoming_level G L.
+      applys~ (>> covariant_rtclosure Hmarked). rel_crush. }
+    { apply use_path_reverse. rel_covariant. } }
   { (* visit_res = VisitBackwardCompleted *)
     xcleanpat. xapps~. xrets. xif.
     { (* L w = L v *)
@@ -464,8 +481,10 @@ Proof.
       applys~ Inv_reachable_same_level. }
     { (* L w <> L v *)
       xrets. splits~.
-      { intros. splits~. forwards~ [? ?]: exploit_reachable_incoming_level G L.
-        applys~ (>> covariant_rtclosure Hmarked). rel_crush. }
+      { intros. splits~.
+        { forwards~ [? ?]: exploit_reachable_incoming_level G L.
+          applys~ (>> covariant_rtclosure Hmarked). rel_crush. }
+        { applys use_path_reverse. rel_covariant. } }
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 
   set Lv := L v. rew_list.
