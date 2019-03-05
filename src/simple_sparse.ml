@@ -212,9 +212,11 @@ let rec list_of_parents
   (g: graph) (x: vertex) (y: vertex) (acc: vertex list):
   vertex list
   =
-  let p = get_parent g x in
-  if vertex_eq p y then acc
-  else list_of_parents g p y (p :: acc)
+  if vertex_eq x y then acc
+  else
+    let p = get_parent g x in
+    if vertex_eq p y then acc
+    else list_of_parents g p y (p :: acc)
 
 (* (z, t) is an edge of the graph such that:
    - z has been visited by the forward traversal
