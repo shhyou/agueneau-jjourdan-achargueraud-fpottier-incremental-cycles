@@ -285,8 +285,7 @@ Proof.
         applys covariant_rtclosure; cycle 1. applys~ Hres3. rel_crush. }
       { unfold get_cycle_spec. xapp. xpay. credr2l. hsimpl. xapp~.
         { forwards~ [? ?]: Hres3 t. applys~ reachable_in_visited_update_parents. }
-        now intros; applys~ DegradedInv_parents.
-        { intros x Hxx. applys~ DegradedInv_acyclic. }
+        { intros x Hxx. applys~ Inv_acyclic. }
         intros ll. hpull. intros lpath [-> ?]. hsimpl lpath. 2:now splits~.
         hsimpl_credits. rewrite le_zarith. rew_list. rewrite length_map.
         asserts~ HH: (0 <= length lpath). generalize (length lpath) HH. defer. } }

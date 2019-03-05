@@ -250,25 +250,6 @@ Definition with_parents {A} P (R: binary A) :=
 Definition with_rev_parents {A} P (R: binary A) :=
   fun (x y: A) => R x y /\ P x = Some y.
 
-(* Check if dead code *)
-Lemma incoming_with_parents_rev : forall G L P x y,
-  reachable (with_parents P (incoming_level G L)) y x ->
-  reachable (with_rev_parents P (has_edge G)) x y.
-Proof.
-  intros. apply use_path_reverse. applys~ covariant_rtclosure.
-  autounfold with rel_crush. unfold with_parents, with_rev_parents.
-  tauto.
-Qed.
-
-(* could it be removed? *)
-Lemma reachable_with_rev_parents_rev: forall G L P edge x y,
-  reachable (with_rev_parents P edge) x y <->
-  reachable (with_parents P (reverse edge)) y x.
-Proof.
-  intros. split; intros;
-    apply use_path_reverse; applys~ covariant_rtclosure; rel_crush.
-Qed.
-
 (******************************************************************************)
 
 Definition in_visited {A} (vis: set A) (R: binary A) :=
@@ -292,4 +273,3 @@ Hint Resolve mem_mkedges.
 Hint Resolve mem_to_set_incoming.
 Hint Resolve edges_at_level_finite.
 Hint Resolve coacc_edges_at_level_finite.
-Hint Resolve incoming_with_parents_rev.

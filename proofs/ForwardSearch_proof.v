@@ -288,9 +288,6 @@ Proof.
   { forwards~ [? ?]: Traversal.Inv_parent_edge Hinv. }
 Qed.
 
-(* XX ? *)
-(* Hint Resolve incl_refl. *)
-
 Lemma invf_acyclic_parent_noreach :
   forall G L0 L M I0 I P0 P new_level source target visited visited_edge stack processing x y,
   invf G L0 L M I0 I P0 P new_level source target visited visited_edge stack processing ->
@@ -737,16 +734,14 @@ Proof.
     { rewrite Hcredys. pols. defer in _g. }
     { rewrite /cred_continue. pols. deferred in _g; by auto. } }
 
-  (* ifold pourrait couter 0, ou plutôt le stop pourrait couter 0 *)
-  (* est-ce que le set est vraiment nécessaire, ou est-ce que l'identité opaque suffit pour éviter d'être instancié par rewrite *)
   { hsimpl leftover_credits. piggybank+ (cost interruptible_fold_remaining_spec _). piggybank: *.
     rewrite <-Z.le_sub_le_add_l.
     rewrite /cred_continue /cred_stop stack_potential_cons. pols.
     rewrite length_eq. erewrite -> (@length_to_set_noduplicates _ ys) by eassumption.
-    pols. piggybank: * done. (*}*)
+    pols. piggybank: * done.
 
-  (* entering the loop *)
-  (*{*) split. now applys~ invf_stack_pop. math. assumption. }
+    (* entering the loop *)
+    split. now applys~ invf_stack_pop. math. assumption. }
 
   (* the rest of the program. *)
   xpull. intros ys' L' I' P' visited' visited_edge' leftover (Hpot & Hleft) Hres.
@@ -782,7 +777,7 @@ Proof.
     defer in gcost. }
   hsimpl~; piggybank: *0.
 
-  { repeat case_max; pols. (*hmm*)
+  { repeat case_max; pols.
     defer in gcost.
     defer in gcost.
     deferred in gcost; by auto.
@@ -913,7 +908,7 @@ Definition forward_search_spec :
          | ForwardCyclic z t =>
            \[ M t = visited_backward
               /\ reachable (with_parents P' (has_edge G)) w z /\ has_edge G z t
-              /\ DegradedInv G L' P' ]
+              /\ parents_in_graph G P' ]
          | ForwardCompleted =>
            \$ ϕ G L' \*
            \[ (forall t1 t2,
@@ -946,9 +941,6 @@ Proof.
   destruct res as [ z t |].
   { destruct Hres as (Ht&Hwz&Hzt&Hzw). hsimpl; try splits~.
     { applys~ covariant_rtclosure. rel_crush. }
-    { constructors~. now apply HInv.
-      { intro x. forwards: Inv_levels HInv x.
-        destruct (HL x) as [?|[? ?]]; math. } }
     { intros. tests~: (x = w); []. applys~ HPP'. fupdate_case. } }
   { destruct Hres as (?&?&?&?&HR). hsimpl~; splits~.
     { intros. eapply HR, rtclosure_r. apply~ reachable_edge_to_upd_below.

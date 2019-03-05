@@ -59,20 +59,6 @@ Record InvExcept E G L I P := {
 
 Definition Inv := InvExcept \{}.
 
-Record DegradedInv G L P := {
-  DegradedInv_acyclic :
-    acyclic G;
-  DegradedInv_levels :
-    forall x, 1 <= L x;
-  DegradedInv_parents :
-    parents_in_graph G P;
-}.
-
-Lemma DegradedInv_of_Inv : forall G L I P,
-  Inv G L I P ->
-  DegradedInv G L P.
-Proof. introv HI. constructor; apply HI. Qed.
-
 Lemma parents_in_graph_forget : forall G P x,
   parents_in_graph G P ->
   parents_in_graph G (fupdate P x None).
@@ -324,4 +310,3 @@ End GraphFunctionalInvariants.
 
 Hint Resolve enough_edges_below_add_edge1.
 Hint Resolve parents_in_graph_forget Inv_forget_parent.
-Hint Resolve DegradedInv_of_Inv.

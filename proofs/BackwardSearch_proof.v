@@ -191,21 +191,6 @@ Proof.
   splits~. tauto.
 Qed.
 
-(*Lemma invb_set_parent : forall G L M P m source target visited_edge stack processing x,
-  invb G L M P m source target visited_edge stack processing ->
-  M target <> m ->
-  M x = m ->
-  incoming_level G L x target ->
-  invb G L M (fupdate P target (Some x)) m source target visited_edge stack processing.
-Proof.
-  introv HI; intros*. constructor; try apply HI.
-  { apply~ Traversal.Inv_replace_parent. intro.
-    lets~: Traversal.Inv_parent_reachable_visited __ target x (invb_trav HI). }
-  { intros y z Hy Hyz. fupdate_case_in Hyz.
-    { subst z. inversion Hyz; subst y. autos~. }
-    { apply~ invb_parents. } }
-Qed.*)
-
 Lemma Inv_invb_update_parent : forall G L M I P0 P m source target visited_edge stack processing,
   Inv G L I P0 ->
   invb G L M P0 P m source target visited_edge stack processing ->
@@ -466,7 +451,7 @@ Proof.
 
   intros M' P' (HI' & Hmarked & Hw_nomark & Hv_mark & Hres). xmatch.
   { (* visit_res = VisitBackwardCyclic *)
-    xrets. unpack. splits~. }
+    xrets. unpack. splits~. rewrite -rtclosure_reverse. rel_covariant. }
   { (* visit_res = VisitBackwardInterrupted *)
     xcleanpat. xrets. splits~.
     intros. split.

@@ -348,22 +348,6 @@ Proof.
   { intros. forwards~ [?|?]: Inv_parents_modified HI. fupdate_case. subst. tauto. }
 Qed.
 
-(*Lemma Inv_visit_edge_aux_drop :
-  forall (G: graph vertex) P P' (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
-  y \notin target ->
-  (y \notin visited -> forall y',
-      edge y y' ->
-      xor3 ((y, y') \in visited_edges)
-           (mem y stack)
-           (mem (y, y') ys)) ->
-  P' = (If y \in visited then P else fupdate P y (Some x)) ->
-  Inv G P edge source target visited visited_edges stack ((x, y) :: ys) ->
-  Inv G P' edge source target
-      (visited \u \{y})
-      (visited_edges \u \{(x,y)})
-      stack ys.
-Proof. intros. forwards~: Inv_visit_edge_aux true. Qed.*)
-
 Lemma Inv_visit_edge_aux_drop' :
   forall (G: graph vertex) P0 P (edge: vertex -> vertex -> Prop) source target visited visited_edges stack x y ys,
   x \in visited ->
