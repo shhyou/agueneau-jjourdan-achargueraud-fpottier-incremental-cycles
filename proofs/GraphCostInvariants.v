@@ -77,8 +77,8 @@ Qed.
    [max_level]... *)
 
 Lemma Inv_card_edges_lower_bound_rec :
-  forall G L I k,
-  Inv G L I ->
+  forall G L I P k,
+  Inv G L I P ->
   (exists x, L x = k) ->
   ((IZR k-1)² / 2 <=
    IZR (card (set_st (fun '(x, y) => has_edge G x y /\ L x < k /\ L y < k)%Z)))%R.
@@ -110,8 +110,8 @@ Proof.
   rewrite set_in_union_eq set_in_inter_eq !in_set_st_eq. now intuition math.
 Qed.
 
-Lemma Inv_card_edges_lower_bound : forall G L I k,
-  Inv G L I ->
+Lemma Inv_card_edges_lower_bound : forall G L I P k,
+  Inv G L I P ->
   (exists x, L x = k) ->
   ((IZR k-1)² / 2 <= IZR (card (edges G)))%R.
 Proof.
@@ -120,8 +120,8 @@ Proof.
   apply incl_prove. intros [u v]. rewrite in_set_st_eq. intuition.
 Qed.
 
-Lemma Inv_max_level_edges : forall G L I k,
-  Inv G L I ->
+Lemma Inv_max_level_edges : forall G L I P k,
+  Inv G L I P ->
   (exists x, L x = k) ->
   k <= Z.sqrt_up (2 * card (edges G)) + 1.
 Proof.
@@ -129,12 +129,12 @@ Proof.
   { apply Z.sqrt_up_nonneg. }
   etransitivity; [|now apply Z.sqrt_sqrt_up_spec; math].
   apply le_IZR. rewrite !mult_IZR minus_IZR.
-  forwards Hle : Inv_card_edges_lower_bound G L I k; [now auto..|].
+  forwards Hle : Inv_card_edges_lower_bound G L I P k; [now auto..|].
   unfold Rsqr in Hle. lra.
 Qed.
 
-Lemma Inv_card_vertices_lower_bound_rec : forall G L I k,
-  Inv G L I ->
+Lemma Inv_card_vertices_lower_bound_rec : forall G L I P k,
+  Inv G L I P ->
   (exists x, L x = k) ->
   (2/3 * (IZR k-1) * sqrt (IZR k-1) <=
      IZR (card (set_st (fun x => x \in vertices G /\ L x < k)%Z)))%R.
@@ -197,8 +197,8 @@ Proof.
   - lra.
 Qed.
 
-Lemma Inv_card_vertices_lower_bound : forall G L I k,
-  Inv G L I ->
+Lemma Inv_card_vertices_lower_bound : forall G L I P k,
+  Inv G L I P ->
   (exists x, L x = k) ->
   (2/3 * (IZR k-1) * sqrt (IZR k-1) <= IZR (card (vertices G)))%R.
 Proof.
@@ -207,8 +207,8 @@ Proof.
   apply incl_prove. intros u. rewrite in_set_st_eq. intuition.
 Qed.
 
-Lemma Inv_max_level_vertices : forall G L I k,
-  Inv G L I ->
+Lemma Inv_max_level_vertices : forall G L I P k,
+  Inv G L I P ->
   (exists x, L x = k) ->
   k <= Int_part (power_two_third (3/2 * IZR (card (vertices G)))) + 1.
 Proof.
@@ -221,7 +221,7 @@ Proof.
       match goal with
       | |- context [Int_part ?X] => destruct (base_Int_part X) as [_ ?]; lra
       end. }
-  forwards Hbound : Inv_card_vertices_lower_bound G L I k; [now auto..|].
+  forwards Hbound : Inv_card_vertices_lower_bound G L I P k; [now auto..|].
   assert (1 <= IZR k)%R as Hk1.
   { apply IZR_le. destruct Hk as [x <-]. eauto using Inv_levels. }
   unfold power_two_third. destruct Rle_dec as [?|?%Rnot_le_lt].
@@ -238,8 +238,8 @@ Proof.
     rewrite Rpower_plus Rpower_1 ?Rpower_sqrt; lra.
 Qed.
 
-Lemma Inv_max_level : forall G L I x,
-  Inv G L I ->
+Lemma Inv_max_level : forall G L I P x,
+  Inv G L I P ->
   L x <= max_level (card (edges G)) (card (vertices G)).
 Proof.
   introv ?. unfold max_level. rewrite <-Z.add_min_distr_r.
@@ -264,8 +264,8 @@ Definition net G L : Z :=
 
 (* Basic correctness property for [net]: if [Inv] holds, then it holds
    at least one potential per edge. *)
-Lemma Inv_net_lowerbound : forall G L I,
-  Inv G L I ->
+Lemma Inv_net_lowerbound : forall G L I P,
+  Inv G L I P ->
   card (edges G) <= net G L.
 Proof.
   intros. unfold net, spent, graph_received, received.

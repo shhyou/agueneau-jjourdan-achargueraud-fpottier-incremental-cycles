@@ -37,7 +37,12 @@ Definition enough_edges_below G L x :=
   let k := L x - 1 in
   k <= card (coacc_edges_at_level G L k x).
 
-Record InvExcept E G L I := {
+Definition parents_in_graph G P :=
+  forall x y,
+  y \in vertices G -> P y = Some x ->
+  x \in vertices G.
+
+Record InvExcept E G L I P := {
   Inv_acyclic :
     acyclic G;
   Inv_pseudotopo :
@@ -46,27 +51,53 @@ Record InvExcept E G L I := {
     forall x, 1 <= L x;
   Inv_incoming :
     I = incoming_level G L;
+  Inv_parents_in_graph :
+    parents_in_graph G P;
   Inv_edges_below_except :
     forall x, x \in E \/ enough_edges_below G L x;
 }.
 
 Definition Inv := InvExcept \{}.
 
-Lemma Inv_edges_below : forall G L I,
-  Inv G L I ->
+Lemma parents_in_graph_forget : forall G P x,
+  parents_in_graph G P ->
+  parents_in_graph G (fupdate P x None).
+Proof. introv HP. unfolds. intros ? ? ? HH. fupdate_case_in HH. Qed.
+
+Lemma Inv_forget_parent : forall G L I P x,
+  Inv G L I P ->
+  Inv G L I (fupdate P x None).
+Proof.
+  introv HI. constructors; try now apply HI.
+  applys parents_in_graph_forget. apply HI.
+Qed.
+
+Lemma Inv_update_parent : forall G L I P x y,
+  Inv G L I P ->
+  y \in vertices G ->
+  x \in vertices G ->
+  Inv G L I (fupdate P y (Some x)).
+Proof.
+  introv HI ? ?. constructor; try now apply HI.
+  intros ? ? ? HH. fupdate_case_in HH.
+  subst; congruence. apply~ HI.
+Qed.
+
+Lemma Inv_edges_below : forall G L I P,
+  Inv G L I P ->
   forall x, enough_edges_below G L x.
 Proof. intros. forwards~ [|]: Inv_edges_below_except x. rew_set in *. false. Qed.
 
-Lemma Inv_incoming_extens : forall G L I x y,
-  Inv G L I ->
+Lemma Inv_incoming_extens : forall G L I P x y,
+  Inv G L I P ->
   y \in I x ->
   incoming_level G L x y.
 Proof.
   intros. rewrites~ <-(>> Inv_incoming).
 Qed.
 
-Lemma Inv_incoming_in_dom : forall G L I x,
-  Inv G L I ->
+Lemma Inv_incoming_in_dom : forall G L I P x,
+  Inv G L I P ->
   foreach (fun y => y \in vertices G) (I x).
 Proof.
   introv HInv. intros y Hy.
@@ -85,16 +116,16 @@ Proof.
   introv He. forwards~: LP.
 Qed.
 
-Lemma Inv_pseudotopo_reachable : forall G L I x y,
-  Inv G L I ->
+Lemma Inv_pseudotopo_reachable : forall G L I P x y,
+  Inv G L I P ->
   reachable (has_edge G) x y ->
   L x <= L y.
 Proof.
   intros. forwards~: pseudotopo_reachable. applys~ Inv_pseudotopo.
 Qed.
 
-Lemma Inv_reachable_same_level : forall G L I x y,
-  Inv G L I ->
+Lemma Inv_reachable_same_level : forall G L I P x y,
+  Inv G L I P ->
   reachable (has_edge G) x y ->
   L x = L y ->
   reachable (incoming_level G L) y x.
@@ -223,24 +254,25 @@ Proof.
   rewrite coacc_edges_at_level_add_vertex //.
 Qed.
 
-Lemma Inv_init : Inv graph_empty (const 1) (const \{}).
+Lemma Inv_init : Inv graph_empty (const 1) (const \{}) (const None).
 Proof.
   constructor; try (introv; reflexivity).
   { apply acyclic_empty. }
   { rewrite incoming_level_as_sets /const.
     apply fun_ext_1; intro. rew_set. intro.
     rew_set. rewrite /has_edge graph_empty_edges. rew_set. tauto. }
+  { unfold const. intros. congruence. }
   { intro x. right. unfold enough_edges_below. unfold const. math. }
 Qed.
 
-Lemma Inv_add_edge : forall G L I E x y,
+Lemma Inv_add_edge : forall G L I P E x y,
   x \in vertices G ->
   y \in vertices G ->
-  InvExcept E G L I ->
+  InvExcept E G L I P ->
   ~ reachable (has_edge G) y x ->
   L x <= L y ->
   (forall z, enough_edges_below (G \+> (x, y)) L z) ->
-  Inv (G \+> (x, y)) L (I_add_edge L I x y).
+  Inv (G \+> (x, y)) L (I_add_edge L I x y) P.
 Proof.
   introv Hx Hy HInv Hpath HLxy Henough.
   constructor; try (solve [ autos | apply HInv ]).
@@ -253,19 +285,23 @@ Proof.
     unfold I_add_edge; case_if; rew_set; rewrite~ has_edge_add_edge.
     unfold fupdate_add; fupdate_case; subst; rew_set.
     all: split; intro; repeat first [ branches~ | progress unpack | substs~ ]; false~. }
+  { intro. rewrite vertices_add_edge. apply HInv. }
 Qed.
 
-Lemma Inv_add_vertex : forall G L I x,
-  Inv G L I ->
-  Inv (G \++ x) L I.
+Lemma Inv_add_vertex : forall G L I P x,
+  Inv G L I P ->
+  P x = None ->
+  Inv (G \++ x) L I P.
 Proof.
-  introv HInv. constructor; try solve [ apply HInv ].
+  introv HInv HPx. constructor; try solve [ apply HInv ].
   { applys~ acyclic_add_vertex. apply HInv. }
   { unfold levels_pseudotopo. intros x' y' Hx'y'.
     rewrite /has_edge edges_add_vertex in Hx'y'. apply~ HInv. }
   { rewrite (Inv_incoming HInv) !incoming_level_as_sets.
     apply fun_ext_1. intro x'. rew_set. intro y'. rew_set.
     rewrite /has_edge edges_add_vertex //. }
+  { intro y. rewrite vertices_add_vertex. intro z. rew_set.
+    lets: Inv_parents_in_graph HInv y z. intros. branches~. congruence. }
   { intros z. right. rewrite /enough_edges_below. intros HLz.
     apply~ enough_edges_below_add_vertex. apply~ Inv_edges_below. }
 Qed.
@@ -273,3 +309,4 @@ Qed.
 End GraphFunctionalInvariants.
 
 Hint Resolve enough_edges_below_add_edge1.
+Hint Resolve parents_in_graph_forget Inv_forget_parent.

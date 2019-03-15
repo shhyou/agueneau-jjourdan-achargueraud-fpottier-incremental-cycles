@@ -84,24 +84,23 @@ let rec visit_backward
       if fuel = 0 then
         (* There is no fuel left *)
         Break true
+      else if is_marked g y mark then
+        (* This vertex has already been visited, skip it *)
+        Continue (stack, fuel - 1)
+      else if vertex_eq y target then
+        (* A path to [target] has been found *)
+        Break false
       else begin
-        if vertex_eq y target then
-          (* A path to [target] has been found *)
-          Break false
-        else if is_marked g y mark then
-          (* This vertex has already been visited, skip it *)
-          Continue (stack, fuel - 1)
-        else begin
-          set_mark g y mark;
-          Continue (y :: stack, fuel - 1)
-        end
+        set_mark g y mark;
+        set_parent g y vertex;
+        Continue (y :: stack, fuel - 1)
       end
     ) (get_incoming g vertex) (stack, fuel)
     in
     match res with
     | Break timeout ->
       if timeout then VisitBackwardInterrupted
-      else VisitBackwardCyclic
+      else (set_parent g target vertex; VisitBackwardCyclic)
     | Continue (stack, fuel) ->
       visit_backward g target mark fuel stack
 
@@ -146,7 +145,7 @@ let backward_search
       BackwardForward (v_level, mark)
 
 type forward_search_result =
-  | ForwardCyclic
+  | ForwardCyclic of vertex * vertex
   | ForwardCompleted
 
 (* Traverse the graph forwards. [stack] contains the current working set of
@@ -169,9 +168,10 @@ let rec visit_forward
     let res = interruptible_fold (fun y stack ->
       if is_marked g y visited then
         (* We found a path to a marked vertex *)
-        Break ()
+        Break y
       else begin
         let y_level = get_level g y in
+        set_parent g y x;
         if y_level < new_level then begin
           set_level g y new_level;
           clear_incoming g y;
@@ -186,7 +186,7 @@ let rec visit_forward
     ) (get_outgoing g x) stack
     in
     match res with
-    | Break () -> ForwardCyclic
+    | Break y -> ForwardCyclic (x, y)
     | Continue stack -> visit_forward g new_level visited stack
 
 (* The whole forward search phase (Step 3 of the algorithm). Explores the
@@ -206,7 +206,30 @@ let forward_search
 
 type add_edge_result =
   | EdgeAdded
-  | EdgeCreatesCycle
+  | EdgeCreatesCycle of (unit -> vertex list)
+
+let rec list_of_parents
+  (g: graph) (x: vertex) (y: vertex) (acc: vertex list):
+  vertex list
+  =
+  if vertex_eq x y then acc
+  else
+    let p = get_parent g x in
+    let acc' = p :: acc in
+    if vertex_eq p y then acc'
+    else list_of_parents g p y acc'
+
+(* (z, t) is an edge of the graph such that:
+   - z has been visited by the forward traversal
+   - t has been visited by the backward traversal
+
+   So the path from w to v is of the form:
+   w -> ... -> z -> t -> ... -> v
+
+   [compute_cycle] returns the list of nodes in that path (including w and v).
+*)
+let compute_cycle (g: graph) (v: vertex) (w: vertex) (z: vertex) (t: vertex) =
+  list_of_parents g z w (z :: t :: List.rev (list_of_parents g t v []))
 
 (* The core of the algorithm, wrapping up the previous phases.
 
@@ -215,18 +238,20 @@ type add_edge_result =
 let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
   let succeed () = (raw_add_edge g v w; EdgeAdded) in
   if vertex_eq v w then
-    EdgeCreatesCycle
+    EdgeCreatesCycle (fun () -> [v])
   else if get_level g w > get_level g v then
     (* There cannot be a path from [w] to [v], as levels form a
        pseudo-lexicographic ordering: edges always go to equal or increasing
        levels. *)
     succeed ()
   else match backward_search (get_level g v) g v w with
-    | BackwardCyclic -> EdgeCreatesCycle
+    | BackwardCyclic ->
+      EdgeCreatesCycle (fun () -> w :: List.rev (list_of_parents g w v []))
     | BackwardAcyclic -> succeed ()
     | BackwardForward (new_level, visited) ->
       match forward_search g w new_level visited with
-      | ForwardCyclic -> EdgeCreatesCycle
+      | ForwardCyclic (z, t) ->
+        EdgeCreatesCycle (fun () -> compute_cycle g v w z t)
       | ForwardCompleted -> succeed ()
 
 let add_vertex (g: graph) (v: vertex) =

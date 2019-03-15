@@ -242,10 +242,25 @@ Proof.
   intros. applys~ finite_inter.
 Qed.
 
+(******************************************************************************)
+
+Definition with_parents {A} P (R: binary A) :=
+  fun (x y: A) => R x y /\ P y = Some x.
+
+Definition with_rev_parents {A} P (R: binary A) :=
+  fun (x y: A) => R x y /\ P x = Some y.
+
+(******************************************************************************)
+
+Definition in_visited {A} (vis: set A) (R: binary A) :=
+  fun (x y: A) => R x y /\ x \in vis /\ y \in vis.
+
 End Paths.
 
 Hint Unfold incoming_level outgoing_level : rel_crush.
 Hint Unfold src_marked marked : rel_crush.
+Hint Unfold with_parents with_rev_parents : rel_crush.
+Hint Unfold in_visited : rel_crush.
 
 Hint Resolve incoming_level_of_mem_incoming_level.
 Hint Resolve has_edge_of_incoming_level.

@@ -55,3 +55,47 @@ Qed.
 
 Ltac piggybank_split_for_later :=
   eapply piggybank_split_for_later; [ once (typeclasses eauto) .. |].
+
+(******************************************************************************)
+
+Definition big_opp (l: list int): list int :=
+  List.map Z.opp l.
+
+Lemma big_opp_cancel_credits: forall l,
+  \[] ==> \$* l \* \$* (big_opp l).
+Proof.
+  induction l; rewrite //= ?credits_list_nil ?credits_list_cons.
+  { hsimpl. }
+  { hchange IHl. hsimpl_credits.
+    match goal with |- \$ ?x ==> _ => ring_simplify x end.
+    rewrite credits_zero_eq. hsimpl. }
+Qed.
+
+Class OppIntList (l1 l2 : list int) :=
+  MkOppIntList : l2 = big_opp l1.
+
+Hint Mode OppIntList ! - : typeclass_instances.
+
+Instance OppIntList_nil:
+  OppIntList nil nil.
+Proof. reflexivity. Qed.
+
+Instance OppIntList_cons: forall x l l',
+  OppIntList l l' ->
+  OppIntList (x :: l) (-x :: l').
+Proof. introv ->. reflexivity. Qed.
+
+Lemma move_credits_r2l : forall h1 h2 h2' cs cs' hcs,
+  GetCredits h2 h2' cs ->
+  OppIntList cs cs' ->
+  CreditsHeap cs' hcs ->
+  h1 \* hcs ==> h2' ->
+  h1 ==> h2.
+Proof.
+  introv -> -> -> HH.
+  hchange (big_opp_cancel_credits cs).
+  hchange HH. hsimpl.
+Qed.
+
+Ltac credr2l :=
+  eapply move_credits_r2l; [ once (typeclasses eauto) .. |].

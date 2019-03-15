@@ -91,3 +91,15 @@ Proof. unfold FactorBy. math_nia. Qed.
 Instance FactorBy_default f a :
   FactorBy f a 0 a | 20.
 Proof. unfold FactorBy. math_nia. Qed.
+
+Lemma cancel_factors f : forall e1 e2 a1 b1 a2 b2,
+  FactorBy f e1 a1 b1 ->
+  FactorBy f e2 a2 b2 ->
+  a1 <= a2 ->
+  0 <= f ->
+  b1 <= b2 ->
+  e1 <= e2.
+Proof. intros * -> -> ? ? ?. math_nia. Qed.
+
+Ltac cancel_factors f :=
+  eapply (@cancel_factors f); [ once (typeclasses eauto) .. | | |].

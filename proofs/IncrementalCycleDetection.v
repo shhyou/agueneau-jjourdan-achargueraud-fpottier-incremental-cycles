@@ -8,9 +8,10 @@ Require Import Graph.
 From TLC Require Import LibSet LibRelation.
 From BigO Require Import Dominated.
 From CFML Require Import CFLib.
+Require Import LibRelationExtra.
 
 (* It is up to the user to use this specific logical graph model, or provide one
-implementing the GraphModel interface. *)
+   implementing the GraphModel interface. *)
 Require Import GraphModelInst.
 (* alternatively (in a section): Context `{GM: GraphModel} *)
 
@@ -55,6 +56,22 @@ Theorem add_vertex_spec : forall g G v,
     POST (fun (_:unit) => IsGraph g (G \++ v)).
 Proof. apply SimpleSparse_proof.add_vertex_spec. Qed.
 
+Definition get_cycle_cost (n: Z) : Z :=
+  SimpleSparse_proof.get_cycle_cost n.
+
+Theorem get_cycle_cost_dominated :
+  dominated Z_filterType get_cycle_cost (fun n => n).
+Proof. apply~ SimpleSparse_proof.get_cycle_cost_dominated. Qed.
+
+Definition get_cycle_spec f g G L M Ms I P v w :=
+  app f [tt]
+    PRE (IsRawGraph g G L M Ms I P)
+    POST (fun l => Hexists lpath,
+      \$ (- get_cycle_cost (length l)) \*
+      IsRawGraph g G L M Ms I P \*
+      \[ l = w :: LibList.map snd lpath /\
+         is_path (has_edge G) lpath w v ]).
+
 (* Adding an edge to a graph with m edges and n vertices has (amortized) cost
    [ψ (m+1) n - ψ m n]
 *)
@@ -70,9 +87,10 @@ Theorem add_edge_spec : forall g G v w,
       match res with
       | Simple_sparse_ml.EdgeAdded =>
         IsGraph g (G \+> (v, w))
-      | Simple_sparse_ml.EdgeCreatesCycle =>
-        Hexists M' Ms' L' I', IsRawGraph g G M' Ms' L' I' \*
-        \[ rtclosure (has_edge G) w v ]
+      | Simple_sparse_ml.EdgeCreatesCycle get_cycle =>
+        Hexists M' Ms' L' I' P', IsRawGraph g G L' M' Ms' I' P' \*
+        \[ rtclosure (has_edge G) w v /\
+           get_cycle_spec get_cycle g G L' M' Ms' I' P' v w ]
       end).
 Proof. apply SimpleSparse_proof.add_edge_spec. Qed.
 
