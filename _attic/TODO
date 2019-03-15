@@ -1,0 +1,7 @@
+- Generalize the structure for the accumulator of vertices to explore, for
+graph traversal functions. Currently this is a list (used as a stack), which
+makes the traversal a DFS, but it could be any bag-like structure (e.g. a
+Queue for a BFS). Being able to try different bag-like structures will be
+useful to make experiments. In particular we wonder if using a Queue would
+be a good idea in the context of Coq as universe graphs are likely to contain
+"hubs" (vertices with a lot of successors).
