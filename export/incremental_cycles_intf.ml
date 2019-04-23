@@ -34,6 +34,10 @@ module type S = sig
     | EdgeAdded
     | EdgeCreatesCycle of (unit -> vertex list)
 
-  val add_edge_or_detect_cycle : graph -> vertex -> vertex -> add_edge_result
+  val add_edge_or_detect_cycle :
+    graph -> vertex -> vertex ->
+    add_edge_result
+
+
   val add_vertex : graph -> vertex -> unit
 end
