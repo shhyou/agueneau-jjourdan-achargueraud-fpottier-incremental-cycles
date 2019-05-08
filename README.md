@@ -69,6 +69,9 @@ The `proofs/` directory contains the Coq proofs.
   `visit_backward` and `backward_search`
 - `ForwardSearch_proof.v`: Proof of the forward search: functions
   `visit_forward` and `forward_search`
+- `ComputeCycle_proof.v`: Proof of the code that returns the edges
+  of the cycle when one is detected: functions `list_of_parents` and
+  `compute_cycle`
 - `SimpleSparse_proof.v`: Proof of the toplevel functions:
   `add_edge_or_detect_cycle` and `add_vertex`
 - `IFold_proof.v`: Proof of `interruptible_fold`

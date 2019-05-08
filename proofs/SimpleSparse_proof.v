@@ -392,8 +392,7 @@ Proof.
     { hsimpl. } }
 
   deferred; intros.
-  forwards~: Δψ₂_nonneg G v.
-  repeat case_max; ring_simplify; cancel_factors (Δψ₂ G v); autos; defer.
+  forwards~: Δψ₂_nonneg G v. cancel_factors (Δψ₂ G v); autos; defer.
   end defer. elia.
 Qed.
 
