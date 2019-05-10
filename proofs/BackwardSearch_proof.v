@@ -9,7 +9,7 @@ Require Import Simple_sparse_ml.
 Require Import BigO.CFMLBigO.
 Require Import ssreflect.
 Require Import PolTac.PolTac.
-Require Import elia.
+Require Import BigO.elia.
 
 From TLC Require Import
   LibSet LibFun LibListZ LibListSub

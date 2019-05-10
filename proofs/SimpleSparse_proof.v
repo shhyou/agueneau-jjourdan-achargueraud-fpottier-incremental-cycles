@@ -14,7 +14,7 @@ From TLC Require Import
   LibWf LibIntTactics LibRelation.
 Require Import ssreflect.
 Require Import PolTac.PolTac.
-Require Import elia.
+Require Import BigO.elia.
 Require Import BigO.CFMLBigO.
 Require Import BigO.HeapTactics.
 Require Import BigO.BigEnough.

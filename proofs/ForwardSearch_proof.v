@@ -17,7 +17,7 @@ Require Import IFold_proof.
 
 Require Import BigO.CFMLBigO.
 Require Import BigO.BigEnough.
-Require Import elia.
+Require Import BigO.elia.
 Require Import ssreflect.
 Require Import PolTac.PolTac.
 
