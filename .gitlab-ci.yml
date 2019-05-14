@@ -1,0 +1,12 @@
+image: ocaml/opam2
+
+pages:
+  script:
+  - opam install dune
+  - dune build @doc
+  - mv _build/default/_doc/_html public
+  artifacts:
+    paths:
+    - public
+  only:
+    - master
