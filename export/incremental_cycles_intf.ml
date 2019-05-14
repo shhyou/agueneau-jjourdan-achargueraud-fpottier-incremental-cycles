@@ -93,6 +93,11 @@ module type Raw_graph = sig
 
   (** [set_parent g v w] sets the "parent" of node [v] to be [w]. *)
   val set_parent : graph -> vertex -> vertex -> unit
+
+
+  (** {1 Asymptotic complexity} *)
+
+  (** All the operations provided by [Raw_graph] must run in constant time. *)
 end
 
 module type S = sig
@@ -106,6 +111,8 @@ module type S = sig
 
   (** The [vertex] type from [Raw_graph]. *)
   type vertex
+
+  (** {1 Operations} *)
 
   (** The result of [add_edge_or_detect_cycle]. *)
   type add_edge_result =
@@ -137,12 +144,12 @@ module type S = sig
   (** [add_vertex g v] adds the vertex [v] to the graph [g]. *)
   val add_vertex : graph -> vertex -> unit
 
-  (** {2 Asymptotic complexity *)
+  (** {1 Asymptotic complexity} *)
 
   (** Inserting [n] vertices and [m] edges (using [add_edge_or_detect_cycle] and
      [add_vertex]) has complexity [O(m * min(m^1/2, n^2/3) + n)].
 
-      Roughly speaking, in a sparse-enough graph (for which this algorithm is
+      Roughly speaking, in a sparse enough graph (for which this algorithm is
      optimized), this means that each edge insertion has amortized complexity
      [O(sqrt(m))] (as opposed to [O(m)] for a naive algorithm). *)
 end

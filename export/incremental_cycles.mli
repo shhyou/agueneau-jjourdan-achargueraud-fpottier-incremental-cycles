@@ -29,8 +29,6 @@
 
    No particular assumption should be made by the implementor of [Raw_graph]
    about the contents of these fields.
-
-   All the operations provided by [Raw_graph] must run in constant time.
 *)
 module type Raw_graph = Incremental_cycles_intf.Raw_graph
 
