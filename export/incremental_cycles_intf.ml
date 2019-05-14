@@ -112,29 +112,37 @@ module type S = sig
     | EdgeAdded
     | EdgeCreatesCycle of (unit -> vertex list)
 
-  (** [add_edge_or_detect_cycle g v w] adds the edge [v]->[w] to the graph [g]
+  (** [add_edge_or_detect_cycle g v w] adds the edge [v]->[w] to the graph [g],
      provided doing so does not make the graph cyclic.
 
       This assumes that [v] and [w] have previously been added to the graph
      using [add_vertex], and that the edge [v]->[w] is not already in the graph.
 
-      - If adding the edge does not make the graph cyclic, it returns
-     [EdgeAdded], and successfully updates the graph.
+      - If adding the edge does not make the graph cyclic, the function returns
+     [EdgeAdded], and updates the graph [g].
 
       - If adding the edge would make the graph cyclic (i.e. there is currently
-     a path from [w] to [v]), it returns [EdgeCreatesCycle compute_cycle]. Then,
-     [compute_cycle ()] can be called to get the list of vertices that form a
-     path from [w] to [v].
+     a path from [w] to [v]), the function returns [EdgeCreatesCycle
+     compute_cycle]. Then, [compute_cycle ()] can be called to get the list of
+     vertices that form a path from [w] to [v] (in linear time).
 
       In the [EdgeCreatesCycle] case, the edge [v]->[w] is not inserted in the
-     graph, but the internal invariants of the algorithm have been broken. It is
-     {e not} safe to call [add_edge_or_detect_cycle] or [add_vertex] again on
-     the graph.
-  *)
+     graph, but the internal invariants of the graph do not hold anymore. It is
+     {e not} safe to call again [add_edge_or_detect_cycle] or [add_vertex] on
+     the graph. *)
   val add_edge_or_detect_cycle :
     graph -> vertex -> vertex ->
     add_edge_result
 
   (** [add_vertex g v] adds the vertex [v] to the graph [g]. *)
   val add_vertex : graph -> vertex -> unit
+
+  (** {2 Asymptotic complexity *)
+
+  (** Inserting [n] vertices and [m] edges (using [add_edge_or_detect_cycle] and
+     [add_vertex]) has complexity [O(m * min(m^1/2, n^2/3) + n)].
+
+      Roughly speaking, in a sparse-enough graph (for which this algorithm is
+     optimized), this means that each edge insertion has amortized complexity
+     [O(sqrt(m))] (as opposed to [O(m)] for a naive algorithm). *)
 end

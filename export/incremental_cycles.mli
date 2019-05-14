@@ -34,7 +34,7 @@
 *)
 module type Raw_graph = Incremental_cycles_intf.Raw_graph
 
-(** Output signature of the functor [Incremental_cycles.Make] *)
+(** Output signature of the functor [Incremental_cycles.Make]. *)
 module type S = Incremental_cycles_intf.S
 
 (** The algorithm is provided as a functor parameterized over the directed graph
