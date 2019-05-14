@@ -12,6 +12,11 @@ quite older and has not been updated with the latest improvements from the
 authors.
 
 
+## OCaml library
+
+[Online API documentation](https://agueneau.gitlabpages.inria.fr/incremental-cycles/incremental_cycles/index.html)
+
+
 ## Building the proofs
 
 ### Installing the dependencies
