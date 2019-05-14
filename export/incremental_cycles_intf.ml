@@ -129,7 +129,8 @@ module type S = sig
       In the [EdgeCreatesCycle] case, the edge [v]->[w] is not inserted in the
      graph, but the internal invariants of the algorithm have been broken. It is
      {e not} safe to call [add_edge_or_detect_cycle] or [add_vertex] again on
-     the graph. *)
+     the graph.
+  *)
   val add_edge_or_detect_cycle :
     graph -> vertex -> vertex ->
     add_edge_result

@@ -1,3 +1,5 @@
+(** An incremental cycle detection algorithm for directed graphs. *)
+
 (** {1 Functorial interface} *)
 
 (** Signature for the graph data-structure on which the algorithm operates.
