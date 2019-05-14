@@ -1,8 +1,10 @@
-image: ocaml/opam2
+image: ocaml/opam2:alpine
 
 pages:
   script:
-  - opam install dune
+  - sudo apk update
+  - sudo apk add m4
+  - opam install dune odoc
   - dune build @doc
   - mv _build/default/_doc/_html public
   artifacts:
