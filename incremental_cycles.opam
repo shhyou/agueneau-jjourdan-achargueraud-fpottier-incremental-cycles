@@ -1,5 +1,5 @@
-name: "coq-incremental-cycles"
-synopsis: "Formal proof of an incremental cycle detection algorithm"
+name: "incremental_cycles"
+synopsis: "A state-of-the-art formally verified incremental cycle detection algorithm"
 opam-version: "2.0"
 maintainer: "armael.gueneau@inria.fr"
 bug-reports: "armael.gueneau@inria.fr"
@@ -13,15 +13,8 @@ homepage: "https://gitlab.inria.fr/agueneau/incremental-cycles"
 license: "LGPL"
 dev-repo: "git+https://gitlab.inria.fr/agueneau/incremental-cycles"
 depends: [
-  "dune"
-  "coq" {>= "8.8"}
-  "coq-tlc" {>= "20181116"}
-  "coq-cfml" {>= "20181201"}
-  "coq-template-coq"
-  "coq-poltac"
-  "coq-cfml-bigO"
+  "dune" {build}
 ]
-pin-depends: [
-  [ "coq-poltac.dev" "git+https://github.com/thery/PolTac.git" ]
-  [ "coq-cfml-bigO.dev" "git+https://gitlab.inria.fr/agueneau/coq-bigO.git" ]
+build: [
+  ["dune" "build" "-p" name "-j" jobs]
 ]
