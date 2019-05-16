@@ -226,7 +226,12 @@ let compute_cycle (g: graph) (v: vertex) (w: vertex) (z: vertex) (t: vertex) =
    This efficiently checks if there is a path from [w] to [v].
    If there is none, then it adds the edge [(v, w)] to the graph. *)
 let add_edge_or_detect_cycle (g: graph) (v: vertex) (w: vertex) =
-  let succeed () = (raw_add_edge g v w; EdgeAdded) in
+  let succeed () =
+    raw_add_edge g v w;
+    if get_level g v = get_level g w then
+      add_incoming g w v;
+    EdgeAdded
+  in
   if vertex_eq v w then
     EdgeCreatesCycle (fun () -> [v])
   else if get_level g w > get_level g v then

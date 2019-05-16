@@ -59,6 +59,9 @@ Record InvExcept E G L I P := {
 
 Definition Inv := InvExcept \{}.
 
+Definition I_add_edge L I x y :=
+  If L x = L y then fupdate_add I y x else I.
+
 Lemma parents_in_graph_forget : forall G P x,
   parents_in_graph G P ->
   parents_in_graph G (fupdate P x None).

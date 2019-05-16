@@ -33,11 +33,6 @@ Local Hint Resolve finite_graph.
 
 (******************************************************************************)
 
-Definition I_add_edge L I x y :=
-  If L x = L y then fupdate_add I y x else I.
-
-(******************************************************************************)
-
 Definition IsNewVertex (v : vertex) :=
   v ~> `{ outgoing' := @nil vertex;
           incoming' := @nil vertex;
@@ -318,15 +313,14 @@ Lemma raw_add_edge_spec :
      x \in vertices G ->
      y \in vertices G ->
      (x, y) \notin edges G ->
-     x \notin I y ->
      app raw_add_edge [g x y]
        PRE (\$ cost tt \* IsRawGraph g G L M Ms I P)
        POST (fun (_:unit) =>
-         IsRawGraph g (G \+> (x, y)) L M Ms (I_add_edge L I x y) P)).
+         IsRawGraph g (G \+> (x, y)) L M Ms I P)).
 Proof.
-  xspecO_refine straight_line. introv Hx Hy Hxy HxyI. xcf. xpay. unfold IsRawGraph.
+  xspecO_refine straight_line. introv Hx Hy Hxy. xcf. xpay. unfold IsRawGraph.
   rewrites~ (>>Vertices_isolate x). xpull.
-  intros m (Hm & HMs & HL & HM & HI) outl inl p_def (Houtl & ? & ? & ?). xapps. xapp.
+  intros m (Hm & HMs & HL & HM & HI & HP) outl inl p_def (Houtl & ? & ? & ?). xapps. xapp.
   assert (Vertices G L M I P (vertices G \-- x) =
           Vertices (G \+> (x, y)) L M I P (vertices G \-- x)) as ->.
   { unfold Vertices. applys (>>fold_congruence Comm_monoid_sep).
@@ -344,28 +338,8 @@ Proof.
       unfold out_edges. rew_set. intuition congruence. }
     { apply* noduplicates_cons. rewrite mem_to_set, Houtl.
       unfold out_edges. rew_set. tauto. } }
-  clear dependent outl. clear dependent inl.
-  rewrites <- (>>vertices_add_edge x y) in Hx.
-  rewrites <- (>>vertices_add_edge x y) in Hy.
-  rewrites <- (>>vertices_add_edge x y) in HL.
-  rewrites <- (>>vertices_add_edge x y) in HM.
-  rewrites~ <- (>>vertices_add_edge x y) in HI.
-  rewrites~ (>>Vertices_isolate y). xpull. intros ????. xapps.
-  xchange~ <- (>>Vertices_isolate y).
-  rewrites~ (>>Vertices_isolate x). xpull. intros ????. xapps.
-  xchange~ <- (>>Vertices_isolate x). xrets. xif.
-  { do 2 rewrites~ (>>Vertices_isolate y). xpull. intros ? inl ? (? & ? & Hinl & ?).
-    xapps. xapps. hsimpl~.
-    { unfold Vertices. rewrites (>>fold_congruence Comm_monoid_sep); [..|hsimpl].
-      { auto with finite. }
-      { intros v Hv. simpl. rew_set in Hv. unfold I_add_edge, fupdate_add.
-        rewrite~ If_l. fupdate_case. } }
-    { unfold I_add_edge, fupdate_add. rewrite~ If_l.
-      fupdate_case. unfold to_set. rew_set=>v. rew_set.
-      rewrite mem_cons_eq, mem_to_set, Hinl. tauto. }
-    { apply* noduplicates_cons. rewrite mem_to_set, Hinl. tauto. }
-    { unfold I_add_edge, fupdate_add. case_if. fupdate_case. } }
-  { unfold I_add_edge. rewrite~ If_r. xret~. }
+  clear dependent outl. clear dependent inl. hsimpl.
+  rewrite vertices_add_edge. splits~.
   cleanup_cost. monotonic. dominated.
 Qed.
 

@@ -42,8 +42,7 @@ let get_parent (_g: graph) (n: vertex) =
   n.parent
 
 let raw_add_edge (_g: graph) (n1: vertex) (n2: vertex): unit =
-  n1.outgoing <- n2::n1.outgoing;
-  if n1.level = n2.level then n2.incoming <- n1::n2.incoming
+  n1.outgoing <- n2::n1.outgoing
 
 let raw_add_vertex (_g: graph) (_v: vertex): unit =
   ()

@@ -208,7 +208,10 @@ Proof.
     Inv (G \+> (v, w)) L' (I_add_edge L' I' v w) P' ->
     v \notin I' w ->
     app success [tt]
-    PRE (\$ (cost raw_add_edge_spec tt + 1) \*
+    PRE (\$ (cost raw_add_edge_spec tt +
+             2 * cost get_level_spec tt +
+             cost add_incoming_spec tt +
+             1) \*
          \$ (2 * potential_cst * Δψ₁ G v w) \*
          \$ ϕ G L' \*
          IsRawGraph g G L' M' Ms' I' P')
@@ -216,18 +219,30 @@ Proof.
       IsGraph g (G \+> (v, w)) \*
       \[ res = EdgeAdded ])
   ).
-  { weaken (cost raw_add_edge_spec tt + 1). xpay. xapp~.
-    xret~. 2: unfold Raw_graph_ml.mark_; math. (* XXX *)
-    rewrite (Δψ₁_to_ϕ L') //.
-    (* XXX xchange~ IsGraph_close. *)
-    xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. autos.
-    hsimpl_credits. hsimpl~. rewrite le_zarith. pols.
-    (* note that we throw away some credits: we ask for the variation of the
-       maximum potential, but we need the variation of the potential: it may
-       be less if the vertex v is at a higher level.
-       However we do not need to be that precise, and it would add a dependency
-       on L, so we just throw away the extra credits. *)
-    lets: ϕ_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
+  { weaken (cost raw_add_edge_spec tt + 2 * cost get_level_spec tt + cost add_incoming_spec tt + 1).  (* XX *)
+    xpay. xapp~. xapps~. xapps~. xrets. xseq. xpost (fun (_:unit) => IsGraph g (G \+> (v, w))).
+    2: now xrets~.
+    unfold I_add_edge in *.
+    xif.
+    { xapps~. intros _.
+      rewrite (Δψ₁_to_ϕ L') //.
+      (* XXX xchange~ IsGraph_close. *)
+      xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. case_if~.
+      hsimpl_credits. hsimpl~. rewrite le_zarith. pols.
+      (* note that we throw away some credits: we ask for the variation of the
+         maximum potential, but we need the variation of the potential: it may
+         be less if the vertex v is at a higher level.
+         However we do not need to be that precise, and it would add a dependency
+         on L, so we just throw away the extra credits. *)
+      lets: ϕ_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
+    { xret.
+      (* XXX *)
+      xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. case_if~.
+      rewrite (Δψ₁_to_ϕ L') //. hsimpl_credits. hsimpl~. rewrite le_zarith. pols.
+      lets: ϕ_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
+    pols. rewrite Z.max_l. now apply cost_nonneg. (* XX math. *)
+    set X := cost raw_add_edge_spec tt. set Y := cost get_level_spec tt.
+    set Z := cost add_incoming_spec tt. math. }
   xapps~. xif.
   { (* v = w *)
     subst w.
