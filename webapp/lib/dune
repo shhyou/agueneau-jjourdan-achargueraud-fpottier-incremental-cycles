@@ -1,0 +1,7 @@
+(library
+  (name cycles_lib)
+  (preprocess (pps js_of_ocaml-ppx))
+  (libraries
+    incremental_cycles
+    js_of_ocaml-tyxml tyxml lwt js_of_ocaml-lwt lwt_react oseq
+    mtime mtime.clock.jsoo color gg))

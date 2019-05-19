@@ -4,9 +4,13 @@ pages:
   script:
   - sudo apk update
   - sudo apk add m4
-  - opam install dune odoc
+  - opam install dune odoc js_of_ocaml-tyxml tyxml lwt js_of_ocaml-lwt lwt_react oseq mtime color gg js_of_ocaml-ppx
   - dune build @doc
-  - mv _build/default/_doc/_html public
+  - dune build webapp/src/main.bc.js
+  - mkdir -p public/webapp
+  - mv _build/default/_doc/_html public/doc
+  - cp webapp/index.html public/webapp/
+  - cp _build/default/webapp/src/main.bc.js public/webapp/
   artifacts:
     paths:
     - public

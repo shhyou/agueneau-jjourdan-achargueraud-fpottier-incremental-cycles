@@ -1,0 +1,6 @@
+(executable
+  (name main)
+  (modules main)
+  (preprocess (pps js_of_ocaml-ppx))
+  (libraries cycles_lib
+  js_of_ocaml-tyxml tyxml lwt js_of_ocaml-lwt color))

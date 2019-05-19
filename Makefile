@@ -7,8 +7,11 @@ proofs: check-src
 check-src:
 	dune build src/incremental_cycles_internal.cma
 
+webapp:
+	dune build webapp/src/main.bc.js
+
 clean:
 	rm -rf _build
 	@ $(MAKE) -C proofs $@
 
-.PHONY: proofs clean lib check-src
+.PHONY: proofs clean lib check-src webapp
