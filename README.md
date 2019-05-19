@@ -14,8 +14,9 @@ authors.
 
 ## OCaml library
 
-[Online API documentation](https://agueneau.gitlabpages.inria.fr/incremental-cycles/incremental_cycles/index.html)
+[API documentation](https://agueneau.gitlabpages.inria.fr/incremental-cycles/doc/incremental_cycles/)
 
+[Interactive demo!](https://agueneau.gitlabpages.inria.fr/incremental-cycles/webapp/)
 
 ## Building the proofs
 
