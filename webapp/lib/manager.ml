@@ -86,7 +86,6 @@ let layout st (node: int) (level: int) =
 let reserve_space st =
   let vs = G.vertices st.graph in
   let needed_x = 2 * margin_x + 150 * (max 0 (List.length vs - 1)) in
-  Printf.printf "need: %d\n" needed_x;
   SpaceAllocator.set_max_virtual_x st.view.space needed_x
 
 let apply_diff_elt st (elt: G.Diff.elt): EdgesLayout.action =
