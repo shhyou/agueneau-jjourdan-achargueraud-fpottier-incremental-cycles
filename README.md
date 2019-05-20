@@ -18,6 +18,11 @@ authors.
 
 [Interactive demo!](https://agueneau.gitlabpages.inria.fr/incremental-cycles/webapp/)
 
+To install the library using opam:
+```
+opam pin incremental_cycles https://gitlab.inria.fr/agueneau/incremental-cycles.git
+```
+
 ## Building the proofs
 
 ### Installing the dependencies
