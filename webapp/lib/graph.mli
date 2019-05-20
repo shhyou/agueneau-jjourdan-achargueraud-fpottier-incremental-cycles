@@ -9,6 +9,7 @@ module G : sig
   val vertices : graph -> vertex list
   val add_cycle_edge : graph -> vertex -> vertex -> unit
   val cycle_edge : graph -> (vertex * vertex) option
+  val get_outgoing : graph -> vertex -> vertex list
 
   type snapshot
   val snapshot : graph -> snapshot
