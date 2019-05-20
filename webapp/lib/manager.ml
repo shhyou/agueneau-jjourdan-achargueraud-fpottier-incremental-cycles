@@ -159,7 +159,7 @@ let run_action (st: st) = function
     let vs = G.vertices st.graph in
     if not (List.mem v vs && List.mem w vs) then
       Lwt.return (print_endline "Invalid edge")
-    else if List.mem w (G.get_outgoing st.graph v) then
+    else if List.mem w (G.outgoing st.graph v) then
       Lwt.return ()
     else begin
       let diff, () = record_history st (fun () ->

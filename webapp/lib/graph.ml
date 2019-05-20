@@ -102,6 +102,9 @@ module G = struct
   let cycle_edge g = g.g.P.cycle_edge
   let reset_visited_forward g = g.visited_forward <- []
 
+  let outgoing g v =
+    P.get_outgoing g.g v
+
   type snapshot = P.graph * vertex list
 
   let snapshot (g: graph) = g.g, g.visited_forward
