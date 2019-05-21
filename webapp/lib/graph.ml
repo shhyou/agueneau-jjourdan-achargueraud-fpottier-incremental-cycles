@@ -166,5 +166,6 @@ module IC = struct
 
   let add_edge_or_detect_cycle g v w =
     G.reset_visited_forward g;
+    ignore (G.new_mark g);
     add_edge_or_detect_cycle g v w
 end
