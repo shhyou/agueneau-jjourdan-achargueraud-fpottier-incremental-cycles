@@ -185,7 +185,7 @@ let arrowhead ~x1 ~y1 ~x2 ~y2 ~dist ~base ~height ~color ~curve =
 let rec run_action st = function
   | NewCircle { id; x; y; size } ->
     assert (ITbl.find_opt st.circles id = None);
-    let x = SpaceAllocator.signal_relx st.space (create_signal (float x)) in
+    let x = create_signal (float x) in
     let y = create_signal (float y) in
     let fill_color = create_signal (`Color ("white", None)) in
     let stroke_color, fade_thread = fade ~duration:0.3 `In Color.black in
@@ -194,8 +194,9 @@ let rec run_action st = function
       fill = fill_color; stroke = stroke_color;
     };
     let onclick _ = st.queue_click id; true in
+    let rel_x = SpaceAllocator.relx st.space x.s in
     let text_elt =
-      Svg.text ~a:[R.Svg.a_x_list (React.S.map (fun x -> [x]) (svgrfloat x.s));
+      Svg.text ~a:[R.Svg.a_x_list (React.S.map (fun x -> [x]) (svgrfloat rel_x));
                    R.Svg.a_y_list (React.S.map (fun x -> [x]) (svgrfloat y.s));
                    Svg.a_text_anchor `Middle;
                    Svg.a_dominant_baseline `Middle;
@@ -206,7 +207,7 @@ let rec run_action st = function
         [Svg.txt (string_of_int id)]
     in
     let circle_elt =
-      Svg.circle ~a:[R.Svg.a_cx (svgrfloat x.s);
+      Svg.circle ~a:[R.Svg.a_cx (svgrfloat rel_x);
                      R.Svg.a_cy (svgrfloat y.s);
                      Svg.a_r (float size, None);
                      R.Svg.a_stroke stroke_color.s;
@@ -221,9 +222,8 @@ let rec run_action st = function
     fade_thread
   | MoveCircleTo { id; x; y } ->
     let { x = xs; y = ys; _ } = circle st id in
-    let ux = React.S.value st.space.ux.s in
     Lwt.join [
-      signal_transition_to ~target:(float x *. ux) ~duration:0.3 xs;
+      signal_transition_to ~target:(float x) ~duration:0.3 xs;
       signal_transition_to ~target:(float y) ~duration:0.3 ys;
     ]
   | RemoveCircle id ->
@@ -249,13 +249,16 @@ let rec run_action st = function
     let curve = create_signal curve in
     IITbl.add st.arrows (circle1, circle2) { curve };
     let path =
-      curved_arrow ~x1:xs1.s ~y1:ys1.s ~x2:xs2.s ~y2:ys2.s
+      curved_arrow
+        ~x1:(SpaceAllocator.relx st.space xs1.s) ~y1:ys1.s
+        ~x2:(SpaceAllocator.relx st.space xs2.s) ~y2:ys2.s
         ~stroke_color ~line_style ~curve:curve.s
     in
     RList.cons (path, (Arrow (circle1, circle2))) st.elements;
     RList.cons
       (arrowhead ~curve:curve.s
-         ~x1:xs1.s ~y1:ys1.s ~x2:xs2.s ~y2:ys2.s
+         ~x1:(SpaceAllocator.relx st.space xs1.s) ~y1:ys1.s
+         ~x2:(SpaceAllocator.relx st.space xs2.s) ~y2:ys2.s
          ~dist:(r2 -. 3.) ~height:17. ~base:9. ~color:stroke_color.s,
        (Arrow (circle1, circle2))
       ) st.elements;

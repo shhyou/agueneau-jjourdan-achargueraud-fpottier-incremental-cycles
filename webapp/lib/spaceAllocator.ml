@@ -32,9 +32,8 @@ let create_st (elt: Dom_html.element Js.t) =
     max_virtual_x = 1;
     max_virtual_y = 1; }
 
-let signal_relx (st: st) (sx: float signal): float signal =
-  { set = sx.set;
-    s = React.S.l2 (fun ux x -> ux *. x) st.ux.s sx.s }
+let relx st (x: float React.S.t) =
+  React.S.l2 (fun x ux -> x *. ux) x st.ux.s
 
 let recompute st =
   let avail_x = elt_width st.elt in
