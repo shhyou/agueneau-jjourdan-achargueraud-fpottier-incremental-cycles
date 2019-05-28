@@ -147,7 +147,7 @@ let curved_arrow_control ~curve arrowv =
   (* let curve = 0.4 in *)
   V2.(0.5 * arrowv + (curve *. norm arrowv) * unit (ortho arrowv))
 
-let curved_arrow ~x1 ~y1 ~x2 ~y2 ~stroke_color ~line_style ~curve =
+let curved_arrow_line ~x1 ~y1 ~x2 ~y2 ~stroke_color ~line_style ~curve =
   let open Gg in
   let d = React.S.l5 (fun x1 y1 x2 y2 curve ->
     let arrowv = V2.(v x2 y2 - v x1 y1) in
@@ -182,6 +182,26 @@ let arrowhead ~x1 ~y1 ~x2 ~y2 ~dist ~base ~height ~color ~curve =
                  ]
     []
 
+let curved_arrow ~x1 ~y1 ~x2 ~y2 ~color ~line_style ~curve ~head_dist
+    ?(head_height = 17.) ?(head_base = 9.) ()
+  =
+  Svg.svg [
+    curved_arrow_line ~x1 ~y1 ~x2 ~y2 ~stroke_color:color ~line_style ~curve;
+    arrowhead ~x1 ~y1 ~x2 ~y2 ~curve ~dist:head_dist ~color:color.s
+      ~height:head_height ~base:head_base;
+  ]
+
+let node_circle ~x ~y ~size ~stroke_color ~color ?onclick () =
+  Svg.circle ~a:([R.Svg.a_cx (svgrfloat x);
+                  R.Svg.a_cy (svgrfloat y);
+                  Svg.a_r (float size, None);
+                  R.Svg.a_stroke stroke_color;
+                  R.Svg.a_fill color;
+                  Svg.a_stroke_width (3., None);] @
+                 (match onclick with
+                  | None -> [] | Some x -> [Svg.a_onclick x]))
+    []
+
 let rec run_action st = function
   | NewCircle { id; x; y; size } ->
     assert (ITbl.find_opt st.circles id = None);
@@ -207,16 +227,8 @@ let rec run_action st = function
         [Svg.txt (string_of_int id)]
     in
     let circle_elt =
-      Svg.circle ~a:[R.Svg.a_cx (svgrfloat rel_x);
-                     R.Svg.a_cy (svgrfloat y.s);
-                     Svg.a_r (float size, None);
-                     R.Svg.a_stroke stroke_color.s;
-                     R.Svg.a_fill fill_color.s;
-                     Svg.a_stroke_width (3., None);
-                     Svg.a_onclick onclick;
-                    ]
-        []
-    in
+      node_circle ~x:rel_x ~y:y.s ~size ~stroke_color:stroke_color.s
+        ~color:fill_color.s ~onclick () in
     RList.cons (text_elt, (Circle id)) st.elements;
     RList.cons (circle_elt, (Circle id)) st.elements;
     fade_thread
@@ -245,23 +257,17 @@ let rec run_action st = function
       | `Normal -> []
       | `Bad -> [Svg.a_stroke_dasharray [(5., None); (5., None)]]
     in
-    let stroke_color, fade_thread = fade ~duration:0.3 `In base_color in
+    let color, fade_thread = fade ~duration:0.3 `In base_color in
     let curve = create_signal curve in
     IITbl.add st.arrows (circle1, circle2) { curve };
     let path =
       curved_arrow
         ~x1:(SpaceAllocator.relx st.space xs1.s) ~y1:ys1.s
         ~x2:(SpaceAllocator.relx st.space xs2.s) ~y2:ys2.s
-        ~stroke_color ~line_style ~curve:curve.s
+        ~color ~line_style ~curve:curve.s
+        ~head_dist:(r2 -. 3.) ()
     in
     RList.cons (path, (Arrow (circle1, circle2))) st.elements;
-    RList.cons
-      (arrowhead ~curve:curve.s
-         ~x1:(SpaceAllocator.relx st.space xs1.s) ~y1:ys1.s
-         ~x2:(SpaceAllocator.relx st.space xs2.s) ~y2:ys2.s
-         ~dist:(r2 -. 3.) ~height:17. ~base:9. ~color:stroke_color.s,
-       (Arrow (circle1, circle2))
-      ) st.elements;
     fade_thread
   | RemoveArrow { circle1; circle2 } ->
     IITbl.remove st.arrows (circle1, circle2);

@@ -34,9 +34,47 @@ let controls_elt st =
     R.Html.txt st.prompt.s;
   ]
 
+let legend_elt () =
+  let open Tyxml_js in
+  let arr x y1 y2 =
+    Viewer.curved_arrow
+      ~x1:(React.S.const x) ~y1:(React.S.const y1)
+      ~x2:(React.S.const x) ~y2:(React.S.const y2)
+      ~color:(create_signal (`Color ("black", None)))
+      ~line_style:[] ~curve:(React.S.const 0.) ~head_dist:(-3.)
+      ~head_base:6. ~head_height:10.
+      ()
+  in
+  let txt s =
+    Html.div ~a:[Html.a_class ["cap-label"; "cap"]] [Html.txt s] in
+  let svgbox args =
+    Html.svg ~a:[Svg.a_width (40., None);
+                 Svg.a_height (30., None);
+                 Svg.a_class ["cap"];
+                ]
+      args
+  in
+  let circle col =
+    Viewer.node_circle
+      ~x:(React.S.const 25.)
+      ~y:(React.S.const 15.) ~size:12
+      ~stroke_color:(React.S.const (`Color ("black", None)))
+      ~color:(React.S.const (`Color (col, None))) ()
+  in
+  Html.div ~a:[Html.a_class ["text-controls"; "caption"]] [
+    Html.div ~a:[Html.a_class ["cap"; "capcap"]] [Html.txt "Caption:"];
+    svgbox [arr 30. 3. 27.; arr 30. 27. 3.;];
+    txt "level";
+    svgbox [circle Manager.node_red];
+    txt "visited (forward traversal)";
+    svgbox [circle Manager.node_blue];
+    txt "visited (backward traversal)";
+  ]
+
 let main_elt st =
   Tyxml_js.Html.div [
     controls_elt st;
+    legend_elt ();
     Manager.history_elt st.manager.history;
     st.manager.view.svg_elt;
   ]

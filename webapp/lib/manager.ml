@@ -131,6 +131,9 @@ type action =
   | Undo
   | Redo
 
+let node_red = "#ff7373" (* red *)
+let node_blue = "#737aff" (* blue *)
+
 let color_marked (st: st) =
   let g = G.snapshot st.graph in
   let last_mark = G.next_mark g - 1 in
@@ -138,8 +141,8 @@ let color_marked (st: st) =
   IMap.iter (fun v m ->
     let Viewer.{ fill = fill_color; _ } = Viewer.circle st.view v in
     let color =
-      if m = last_mark && m <> -1 then "#ff7373" (* red *)
-      else if ISet.mem v vf then "#737aff" (* blue *)
+      if m = last_mark && m <> -1 then node_red
+      else if ISet.mem v vf then node_blue
       else "white"
     in
     fill_color.set (`Color (color, None))
