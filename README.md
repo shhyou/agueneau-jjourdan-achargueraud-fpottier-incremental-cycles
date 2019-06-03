@@ -120,4 +120,3 @@ The `proofs/` directory contains the Coq proofs.
   integrated in TLC
 - `LibTacticsExtra.v`: auxiliary generic tactics
 - `HeapTacticsExtra.v`: auxiliary tactics to handle time credits
-- `elia.v`: hackish and toy solver for existentially quantified arithmetic goals
