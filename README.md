@@ -11,6 +11,10 @@ that this is not the version that can be found on arXiv. The arXiv version is
 quite older and has not been updated with the latest improvements from the
 authors.
 
+The development in this repository is described in our paper [*Formal Proof and
+Analysis of an Incremental Cycle Detection
+Algorithm*](http://gallium.inria.fr/~fpottier/publis/gueneau-jourdan-chargueraud-pottier-2019.pdf),
+published at ITP'19.
 
 ## OCaml library
 
