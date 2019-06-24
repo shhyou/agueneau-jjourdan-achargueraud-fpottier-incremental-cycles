@@ -494,11 +494,11 @@ Proof.
     apply~ Zle_minus_le_0. apply~ received_mono_r. }
 Qed.
 
-Lemma dominated_mul_1 f g :
-  dominated (product_filterType Z_filterType Z_filterType)
+Lemma dominated_mul_1 A B f g :
+  dominated (product_filterType A B)
     (fun '(_, _) => 1)
     (fun '(m, n) => g m n) ->
-  dominated (product_filterType Z_filterType Z_filterType)
+  dominated (product_filterType A B)
     (fun '(m, n) => f m n)
     (fun '(m, n) => f m n * g m n).
 Proof.
