@@ -324,28 +324,22 @@ Proof.
 
   rewrite -/backward_search_cost_a -/backward_search_cost_b.
   deferred?: (0 <= ψ₁_cst). forwards~: Δψ₁_nonneg v w.
-  repeat case_max; ring_simplify;
-    try rewrite (Δψ₁_Lv v w) //; cancel_factors (Δψ₁ G v w); auto; defer.
+  rewrite (Δψ₁_Lv v w) //. cancel (Δψ₁ G v w). 1,2: defer.
   end defer.
   begin defer assuming a b c. defer?: (0 <= a). defer?:(0 <= b). defer?:(0 <= c).
   exists (fun n:Z_filterType =>
     a * cost list_of_parents_spec n + b * cost compute_cycle_spec n + c).
-  (* fixme: elia stack overflows here *)
+  (* fixme: make elia able to handle this *)
   exists_big k Z.
   set Cl := cost list_of_parents_spec. set Cc := cost compute_cycle_spec.
   assert (Hl: forall n, 0 <= Cl n) by applys~ cost_nonneg.
   assert (Hc: forall n, 0 <= Cc n) by applys~ cost_nonneg.
   repeat split; try match goal with |- context [ k ] => big end.
   ultimately_greater. unfold Cl; unfold Cc; monotonic. unfold Cl; unfold Cc; dominated.
-  { rewrite Z.add_0_r. specializes Hl 1. specializes Hc 1.
-    enough (1 <= c). math_nia. defer. }
-  { intros. ring_simplify.
-    enough (Cl z + 1 <= a * Cl (1+z) + b * Cc (1+z) + c). math.
-    rewrite (_:Cl z <= Cl (1+z)). 2: now applys~ cost_monotonic.
-    specializes Hl (1+z). specializes Hc (1+z).
-    deferred;intros. defer?:(1 <= a). math_nia. }
-  { intros. ring_simplify. specializes Hl (1+z). specializes Hc (1+z).
-    deferred;intros. defer?:(1 <= b). math_nia. }
+  { rewrite Z.add_0_r. cancel (Cl 1). cancel (Cc 1). defer. }
+  { intros. rewrite (_:Cl z <= Cl (1+z)). 2: now applys~ cost_monotonic.
+    cancel (Cl (1+z)). defer. cancel (Cc (1+z)). deferred; math. }
+  { intros. cancel (Cc (1+z)). defer. cancel (Cl (1+z)). deferred; math. }
   close. end defer. elia.
 Qed.
 
@@ -407,7 +401,7 @@ Proof.
     { hsimpl. } }
 
   deferred; intros.
-  forwards~: Δψ₂_nonneg G v. cancel_factors (Δψ₂ G v); autos; defer.
+  forwards~: Δψ₂_nonneg G v. cancel (Δψ₂ G v); defer.
   end defer. elia.
 Qed.
 

@@ -4,11 +4,6 @@ Require Import ZArith.
 Ltac invp :=
   match goal with H: (_,_) = (_,_) |- _ => inversion H end.
 
-Ltac case_max :=
-  match goal with |- context [Z.max ?n ?m] =>
-    destruct (Z.max_spec_le n m) as [(_ & ->) | (_ & ->)]
-  end.
-
 (* sig/sigT -> exists, using the [indefinite_description] axiom. *)
 
 Require Import TLC.LibAxioms.
@@ -55,51 +50,3 @@ Goal
   sigT (fun a => sigT (fun b => sigT (fun c => sigT (fun d => sig (fun e => a + b = c /\ d + e = 0))))).
   intro. classifysig. auto.
 Qed.
-
-(******************************************************************************)
-Open Scope Z_scope.
-
-Class Add (a b c : Z) :=
-  MkAdd : c = a + b.
-
-Instance Add0l a : Add 0 a a.
-Proof. reflexivity. Qed.
-Instance Add0r a : Add a 0 a.
-Proof. unfold Add. now rewrite Z.add_0_r. Qed.
-Instance Add_default a b : Add a b (a+b) | 5.
-Proof. reflexivity. Qed.
-
-Class FactorBy (f: Z) (a b c : Z) :=
-  MkFactorBy : a = b * f + c.
-
-Instance FactorBy_add f a1 a2 b1 b2 c1 c2 b c :
-  FactorBy f a1 b1 c1 ->
-  FactorBy f a2 b2 c2 ->
-  Add b1 b2 b ->
-  Add c1 c2 c ->
-  FactorBy f (a1 + a2) b c.
-Proof. intros -> -> -> ->. unfold FactorBy. math_nia. Qed.
-
-Instance FactorBy_mul_f_l f a :
-  FactorBy f (f * a) a 0.
-Proof. unfold FactorBy. math_nia. Qed.
-
-Instance FactorBy_mul_f_r f a :
-  FactorBy f (a * f) a 0.
-Proof. unfold FactorBy. math_nia. Qed.
-
-Instance FactorBy_default f a :
-  FactorBy f a 0 a | 20.
-Proof. unfold FactorBy. math_nia. Qed.
-
-Lemma cancel_factors f : forall e1 e2 a1 b1 a2 b2,
-  FactorBy f e1 a1 b1 ->
-  FactorBy f e2 a2 b2 ->
-  a1 <= a2 ->
-  0 <= f ->
-  b1 <= b2 ->
-  e1 <= e2.
-Proof. intros * -> -> ? ? ?. math_nia. Qed.
-
-Ltac cancel_factors f :=
-  eapply (@cancel_factors f); [ once (typeclasses eauto) .. | | |].

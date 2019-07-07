@@ -259,14 +259,6 @@ Proof.
 
   pose cred_inv fuel := (fuel * step_cost + stop_cost).
 
-  assert (Hcred_step: forall fuel, 0 < fuel ->
-    cred_inv fuel = cred_inv (fuel - 1) + step_cost).
-  { intros. unfold cred_inv. by pols. }
-
-  assert (Hcred_nonneg: forall fuel, 0 <= fuel -> 0 <= cred_inv fuel).
-  { intros. unfold cred_inv. defer?: (0 <= step_cost) in _g.
-    defer?: (0 <= stop_cost) in _g. math_nia. }
-
   (* Loop invariant for ifold *)
   xlet as ifold_res.
   xapp_spec (spec interruptible_fold_remaining_spec) (* FIXME *)
@@ -313,14 +305,10 @@ Proof.
         { rewrite <-Hmeasure. rewrite~ card_disjoint_union_single. } } }
 
     { case_if.
-      { subst fuel'. rewrite Z.max_l; pols.
-        now rewrite -cost_nonneg //. rewrite /cred_inv. pols. defer in _g. }
-      { repeat case_max; pols.
-        - rewrite Hcred_step // -Hcred_nonneg //. pols. defer in _g.
-        - rewrite (Hcred_step fuel') //. pols. defer in _g.
-        - rewrite /cred_inv -(_: 0 <= step_cost) //. 2: by deferred in _g.
-          pols. defer in _g.
-        - rewrite (Hcred_step fuel') //. pols. defer in _g. } } }
+      { subst fuel'. simp. defer in _g. }
+      { rewrite (_:cred_inv fuel' = cred_inv ((fuel' - 1) + 1)). now rewrite Z.sub_add.
+        unfold cred_inv. cancel (fuel' - 1).
+        case_max; auto; defer in _g. math. repeat case_max; auto; defer in _g. } } }
 
   (* entering the loop *)
   { split. now applys~ invb_stack_pop. splits~. }
@@ -367,15 +355,7 @@ Proof.
   assert (Hfs: 0 <= fuel + length stack) by rew_list~.
   generalize fuel (fuel + length stack) Hfuel Hfs.
   intros x y Hx Hy. clears Hfuel Hfs.
-  { rewrite Z.add_0_r Z.max_r. math_lia.
-    repeat case_max; try pols.
-    - deferred; intros. defer: (1 <= c). math_nia.
-    - rewrite <-Hy. pols.
-      transitivity (step_cost * x + c). pols. defer. pols. deferred; math_nia.
-    - apply (Zplus_le_reg_r _ _ b). pols. defer.
-    - cancel_factors x; try solve [auto|deferred;math|defer]. rewrite <-Hy. pols.
-      defer.
-    - deferred; math_nia. }
+  { simp. deferred; intros. cancel x. math_lia. cancel y. repeat case_max; defer. }
 
   end defer. elia. end defer. elia.
 Qed.
@@ -474,11 +454,7 @@ Proof.
 
   set Lv := L v. rew_list.
   rewrite -/visit_backward_cost_c -/visit_backward_cost_b -/visit_backward_cost_a.
-  rewrite (Z.max_l 0 0) // ?Z.add_0_l ?Z.add_0_r. apply Z.eq_le_incl.
-  (* TODO: polf + argument? *)
-  defer ->: (a = visit_backward_cost_a + visit_backward_cost_b). pols. defer.
-  end defer. do 2 eexists; splits~.
-  now rewrite -visit_backward_cost_a_nonneg -visit_backward_cost_b_nonneg.
+  cancel fuel. defer. defer. end defer. elia.
 Qed.
 
 Definition backward_search_cost_a :=
