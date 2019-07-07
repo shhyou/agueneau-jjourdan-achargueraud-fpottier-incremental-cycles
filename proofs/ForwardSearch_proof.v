@@ -10,6 +10,7 @@ From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
 
+Require Import ssreflect.
 Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
 Require Import GraphModel RawGraph Paths.
 Require Import GraphFunctionalInvariants GraphCostInvariants.
@@ -17,8 +18,6 @@ Require Import IFold_proof.
 
 Require Import BigO.CFMLBigO.
 Require Import BigO.BigEnough.
-Require Import BigO.elia.
-Require Import ssreflect.
 Require Import PolTac.PolTac.
 
 Require Traversal.
@@ -600,13 +599,14 @@ Proof.
   begin defer assuming costf in gcost.
   xspecO (fun (_:unit) => costf). defer Hcost: (0 <= costf).
   introv. sets_eq measure: (card (vertices_below G L new_level) + length stack).
-  gen L M I P visited visited_edge stack leftover_credits. induction_wf IH: (downto 0) measure; hide IH.
+  gen L M I P visited visited_edge stack leftover_credits.
+  induction_wf IH: (downto 0) measure; hide IH.
   introv -> HInv Hpotinv.
   xcf. weaken costf. xpay. xvals. xmatch_no_intros.
   { (* the stack is empty, we are done. *)
     intros ->. xrets~.
-    rewrite -stack_potential_nonneg //.
-    unfold pot_inv in *. math_nia.
+    now rewrite -stack_potential_nonneg //.
+    now unfold pot_inv in Hpotinv; math_nia.
     forwards~: invf_complete0. unpack. repeat splits~.
     { now applys~ invf_level_increases. }
     { now applys~ invf_level_source. }
@@ -625,7 +625,6 @@ Proof.
 
   xcleanpat. intros x stack' ->.
   xapp~ as ys. intros [ys_nodup Hys].
-
   xfun as foldf. hide Sfoldf.
 
   (* TODO: lemma? *)
@@ -655,8 +654,11 @@ Proof.
 
   (* Loop invariant for fold *)
   xlet as ifold_res.
-  (* erewrite credits_split_eq. (* FIXME *) *)
-  xapply (>> (spec interruptible_fold_remaining_spec)
+
+  (* The _no_simpl variant is required; for entering the loop, we need to pay
+     with (most of) the credits in our current pre-condition, not only the
+     piggybank. *)
+  xapp_spec_no_simpl (spec interruptible_fold_remaining_spec)
     (fun (ys': list vertex) last_step =>
       Hexists L' I' P' visited visited_edge, Hexists leftover,
       IsRawGraph g G L' M Ms I' P' \*
@@ -674,7 +676,7 @@ Proof.
         (card (vertices_below G L' new_level) + length stack'' <=
          card (vertices_below G L new_level) + length stack') ]
        end
-    )).
+    ).
 
   (* body of the loop *)
   { intros y ys' stack'' Hys'. xpull.
@@ -734,20 +736,21 @@ Proof.
     { rewrite Hcredys. pols. defer in _g. }
     { rewrite /cred_continue. pols. deferred in _g; by auto. } }
 
-  { hsimpl leftover_credits. piggybank+ (cost interruptible_fold_remaining_spec _). piggybank: *.
-    rewrite <-Z.le_sub_le_add_l.
-    rewrite /cred_continue /cred_stop stack_potential_cons. pols.
-    rewrite length_eq. erewrite -> (@length_to_set_noduplicates _ ys) by eassumption.
-    pols. piggybank: * done.
-
-    (* entering the loop *)
-    split. now applys~ invf_stack_pop. math. assumption. }
+  { (* Entering the loop *)
+    hsimpl~ leftover_credits.
+    - piggybank+ (cost interruptible_fold_remaining_spec _). piggybank: *.
+      rewrite /cred_continue /cred_stop stack_potential_cons. pols.
+      rewrite length_eq -(@length_to_set_noduplicates _ ys) //. pols.
+      piggybank: * done.
+    - split. now applys~ invf_stack_pop. math. }
 
   (* the rest of the program. *)
   xpull. intros ys' L' I' P' visited' visited_edge' leftover (Hpot & Hleft) Hres.
   xmatch_no_intros. intros t ->.
   { (* ForwardCyclic *)
     xpull. intros ys'' stack'' (Hinv' & Ht & HMt).
+    (* fixme: hsimpl should probably collects all the credits to GC, instead of
+       GCing them separately. *)
     rewrite (star_assoc (\$ _) (\$ _)) -credits_split_eq.
     xrets~.
     { rewrite le_zarith. unfold cred_stop. polf. apply Z.mul_nonneg_nonneg.
@@ -770,27 +773,20 @@ Proof.
   intros stack'' ->. subst ys'.
   xpull. intros (Hinv' & ?).
   (* Tail-recursive call. *)
-  xapp~ Hinv'. (* FIXME?: super slow *)
-  now rew_list~.
-  unfold pot_inv. split~.
+  xapps~ Hinv'.
+  (* termination argument *) now rew_list~.
+  (* potential *) now rewrite /pot_inv //.
+  (* credits *)
   { piggybank: *0. rewrite /cred_continue /cred_stop length_nil. pols.
     defer in gcost. }
-  hsimpl~; piggybank: *0.
+  (* post-condition *) now hsimpl~; piggybank: *0.
 
-  { repeat case_max; pols.
-    defer in gcost.
-    defer in gcost.
-    deferred in gcost; by auto.
-    deferred in gcost; by auto.
-    deferred in gcost; by auto. }
+  { simp. repeat case_max; try pols; defer in gcost. }
   { intros _. deferred in gcost; math. }
-  { Monotonic.monotonic. }
-  { Dominated.dominated. }
-  end defer.
+  now monotonic. now dominated.
+  end defer. elia_core; [| math_lia]. defer. end defer.
 
-  elia_core. defer. math_lia.
-  end defer.
-
+  (* FIXME: make elia able to handle this *)
   exists_big potential_cst Z.
   exists_big stop_cost Z.
   repeat split. big. big. big.
@@ -932,13 +928,12 @@ Proof.
     rewrite net_bump_levels_sub // edges_unvisited_fupdate_sub //. pols.
     rewrite -Inv_net_lowerbound //. apply card_le_of_incl'.
     now apply finite_graph_edges. now apply edges_unvisited_edges. }
-  { hsimpl.
-    piggybank+ (cost visit_forward_specO _). piggybank: *.
+  { hsimpl. piggybank+ (cost visit_forward_specO _). piggybank: *.
     rewrite /ϕ -/potential_cst /ϕ_cst stack_potential_cons stack_potential_nil.
     rewrite net_bump_levels_sub //. pols. piggybank: * done. }
 
-  intros res. hpull as L' I' P'. intros (HL & HLw & HLM & HP' & HPP' & Hres). piggybank: *0.
-  destruct res as [ z t |].
+  intros res. hpull as L' I' P'. intros (HL & HLw & HLM & HP' & HPP' & Hres).
+  piggybank: *0. destruct res as [ z t |].
   { destruct Hres as (Ht&Hwz&Hzt&Hzw). hsimpl; try splits~.
     { applys~ covariant_rtclosure. rel_crush. }
     { intros. tests~: (x = w); []. applys~ HPP'. fupdate_case. } }

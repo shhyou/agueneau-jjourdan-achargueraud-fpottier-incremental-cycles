@@ -199,8 +199,7 @@ Proof.
   exists ψ₁_cst. split; [defer|].
   introv Hv Hw Hvw. xcf.
   xchange IsGraph_open. xpull; => L M Ms I P HInv.
-  weaken (ψ₁_cst * Δψ₁ G v w + ψ₁_cst). (* TODO: uconstr *)
-  xpay.
+  weaken (ψ₁_cst * _ + ψ₁_cst). xpay.
   (* Specification for the [success] local function *)
   (* FIXME?: explicit cost *)
   xfun (fun success => forall M' Ms' L' I' P',
@@ -219,16 +218,16 @@ Proof.
       IsGraph g (G \+> (v, w)) \*
       \[ res = EdgeAdded ])
   ).
-  { weaken (cost raw_add_edge_spec tt + 2 * cost get_level_spec tt + cost add_incoming_spec tt + 1).  (* XX *)
-    xpay. xapp~. xapps~. xapps~. xrets. xseq. xpost (fun (_:unit) => IsGraph g (G \+> (v, w))).
+  { weaken ((_ + _) + 1). xpay.
+    xapp~. xapps~. xapps~. xrets. xseq. xpost (fun (_:unit) => IsGraph g (G \+> (v, w))).
     2: now xrets~.
     unfold I_add_edge in *.
     xif.
-    { xapps~. intros _.
-      rewrite (Δψ₁_to_ϕ L') //.
+    { xapps~. intros _. rewrite (Δψ₁_to_ϕ L') //.
       (* XXX xchange~ IsGraph_close. *)
-      xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. case_if~.
-      hsimpl_credits. hsimpl~. rewrite le_zarith. pols.
+      xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __.
+      now case_if~. now hsimpl_credits.
+      hsimpl~. rewrite le_zarith. pols.
       (* note that we throw away some credits: we ask for the variation of the
          maximum potential, but we need the variation of the potential: it may
          be less if the vertex v is at a higher level.
@@ -240,17 +239,14 @@ Proof.
       xchange_base ltac:(fun tt => hsimpl; hsimpl_cleanup_trysolve) IsGraph_close __. case_if~.
       rewrite (Δψ₁_to_ϕ L') //. hsimpl_credits. hsimpl~. rewrite le_zarith. pols.
       lets: ϕ_cst_nonneg. forwards~: Inv_levels L' v. math_nia. }
-    pols. rewrite Z.max_l. now apply cost_nonneg. (* XX math. *)
-    set X := cost raw_add_edge_spec tt. set Y := cost get_level_spec tt.
-    set Z := cost add_incoming_spec tt. math. }
+    { pols. simp. math_lia. } }
   xapps~. xif.
   { (* v = w *)
     subst w.
-    xfun. eapply xret_lemma. hsimpl~.
-    piggybank: *rhs. applys~ ϕ_nonneg. split. apply rtclosure_refl.
-    { unfold get_cycle_spec. xapp. xpay. credr2l. hsimpl. xret.
-      hsimpl (@List.nil (vertex*vertex)%type). 2: now splits~; constructors~.
-      rew_listx. hsimpl_credits. rewrite le_zarith. defer. } }
+    xfun. xrets. now applys~ ϕ_nonneg. split. now apply rtclosure_refl.
+    unfold get_cycle_spec. xapp. xpay. credr2l. (* hm... *) hsimpl. xret.
+    hsimpl (@List.nil (vertex*vertex)%type). 2: now splits~; constructors~.
+    rew_listx. hsimpl_credits. rewrite le_zarith. simp. defer. }
   xapps~. xapps~. xif as CC.
   { (* L w > L v *)
     xapp~.
@@ -273,11 +269,10 @@ Proof.
         applys~ Inv_acyclic. }
       intros lcycle. rew_list. intros [-> Hispath].
       xrets. xret. hsimpl (rev (LibList.map (fun '(x, y) => (y, x)) lcycle)).
-      { hsimpl_credits. rewrite le_zarith. rew_list. rewrite length_map.
+      { hsimpl_credits. rewrite le_zarith. rew_list. rewrite length_map. simp.
         asserts~ Hlength: (0 <= length lcycle). generalize (length lcycle) Hlength. defer. }
       { split.
-        { fequal. rewrite map_rev. fequal. rewrite list_map_compose. fequal.
-          apply fun_ext_1. tauto. }
+        { rewrite map_rev list_map_compose. repeat fequal. apply fun_ext_1. tauto. }
         { forwards~: is_path_reverse Hispath.
           applys~ covariant_is_path. rel_crush. } } } }
   { (* BackwardAcyclic *)
@@ -302,7 +297,7 @@ Proof.
         { forwards~ [? ?]: Hres3 t. applys~ reachable_in_visited_update_parents. }
         { intros x Hxx. applys~ Inv_acyclic. }
         intros ll. hpull. intros lpath [-> ?]. hsimpl lpath. 2:now splits~.
-        hsimpl_credits. rewrite le_zarith. rew_list. rewrite length_map.
+        hsimpl_credits. rewrite le_zarith. rew_list. rewrite length_map. simp.
         asserts~ HH: (0 <= length lpath). generalize (length lpath) HH. defer. } }
     { (* ForwardCompleted *)
       intros ->. xpull. intros (Rnomark & HI'). xapp. now auto.
@@ -389,8 +384,8 @@ Lemma add_vertex_spec_raw :
 Proof.
   begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. split; [defer|].
   intros *. xcf. xchange IsGraph_open. xpull;=> L M Ms I P HInv.
-  weaken (ψ₂_cst * Δψ₂ G v + ψ₂_cst).
-  xpay. xapp_no_simpl~. { piggybank_split_for_later. hsimpl. piggybank: *rhs. }
+  weaken (ψ₂_cst * _ + _). xpay.
+  xapp_no_simpl. { hsimpl. piggybank_split_for_later. piggybank: *rhs. }
   { intros _.
     xchange IsRawGraph_forget_parent.
     { instantiate (1 := v). rewrite vertices_add_vertex. rew_set. tauto. }

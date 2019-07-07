@@ -261,7 +261,7 @@ Proof.
 
   (* Loop invariant for ifold *)
   xlet as ifold_res.
-  xapp_spec (spec interruptible_fold_remaining_spec) (* FIXME *)
+  xapp_spec (spec interruptible_fold_remaining_spec)
     (fun (ys': list vertex) last_step =>
       Hexists M' P' visited_edge', IsRawGraph g G L M' Ms I P' \*
       match last_step with
