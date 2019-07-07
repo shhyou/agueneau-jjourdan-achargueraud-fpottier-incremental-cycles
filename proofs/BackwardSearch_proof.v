@@ -339,24 +339,23 @@ Proof.
   intros stack'' fuel' ->. subst ys'.
   xpull. intros (Hinvb' & Hfuel'le & Hfuel' & Hmeasure).
   (* Tail-recursive call *)
-  (* weaken. FIXME *) xapp~. now rew_list~.
-  { piggybank: *. rewrite <-Z.le_sub_le_add_l.
-    unfold cred_inv.
-    transitivity ((a - step_cost) * fuel' + b * (fuel' + length stack'') + c - stop_cost). math_nia.
+  xapp~. now rew_list~.
+  { piggybank: *. rewrite -Z.le_sub_le_add_l /cred_inv.
+    transitivity
+      ((a - step_cost) * fuel' + b * (fuel' + length stack'') + c - stop_cost).
+    math_nia.
     defer?: (0 <= a - step_cost).
-    transitivity ((a - step_cost) * fuel + b * (fuel + length stack') + c - stop_cost). math_nia.
-    assert (length stack' = length (x :: stack') - 1) as -> by rew_list~. rewrite Z.add_sub_assoc.
-    piggybank: * done. }
+    rewrite Hfuel' (proj2 Hfuel'le).
+    rewrite (_: length stack' = length (x :: stack') - 1). now rew_list.
+    rewrite Z.add_sub_assoc. piggybank: * done. }
 
   intros res. hpull; intros M'' P'' ?. unpack. hsimpl.
   splits~. now destruct~ res.
 
-  simpl.
-  assert (Hfs: 0 <= fuel + length stack) by rew_list~.
-  generalize fuel (fuel + length stack) Hfuel Hfs.
-  intros x y Hx Hy. clears Hfuel Hfs.
-  { simp. deferred; intros. cancel x. math_lia. cancel y. repeat case_max; defer. }
-
+  simp. deferred; intros.
+  cancel (fuel + length stack). math_lia.
+  cancel fuel. repeat case_max; try pols; try done; defer.
+  repeat case_max; try pols; defer.
   end defer. elia. end defer. elia.
 Qed.
 
