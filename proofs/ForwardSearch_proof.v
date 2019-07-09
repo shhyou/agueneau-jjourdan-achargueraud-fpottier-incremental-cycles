@@ -681,7 +681,7 @@ Proof.
   (* body of the loop *)
   { intros y ys' stack'' Hys'. xpull.
     intros L' I' P' visited' visited_edge' leftover (Hpot&Hleft) (Hinv&Hcard).
-    (* TODO: uconstr *) weaken (cred_continue (y::ys') stack'' L'). xapp. xpay.
+    weaken (cred_continue _ _ _). xapp. xpay.
     xapp~. intros Hismarked. xif.
     { (* we found a cycle; stop the search *)
       apply xret_lemma. hsimpl leftover. piggybank: *rhs. now splits~. splits~. }
