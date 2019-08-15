@@ -203,15 +203,14 @@ Hint Resolve Inv_invb_update_parent.
 
 (******************************************************************************)
 
-Lemma visit_backward_spec_raw :
-  sigT (fun a =>
-  sigT (fun b =>
-  sig (fun c =>
-  0 <= a /\
-  0 <= b /\
-  (forall g G L M Ms I P0 P,
+Class visit_backward_spec_ty := {
+  vb_a : Z; vb_b : Z; vb_c : Z;
+  vb_a_nonneg : 0 <= vb_a;
+  vb_b_nonneg : 0 <= vb_b;
+  visit_backward_spec :
+   forall g G L M Ms I P0 P,
    forall (source target: vertex) (m: mark) (fuel: int) visited_edge (stack: list vertex),
-   let cost := (fun '(x, y) => a * x + b * y + c) in
+   let cost := (fun '(x, y) => vb_a * x + vb_b * y + vb_c) in
      m \in Ms ->
      target \in vertices G -> (* FIXME? *)
      0 <= fuel ->
@@ -236,14 +235,16 @@ Lemma visit_backward_spec_raw :
             end
          ]
        )
-  )))).
+}.
+
+Instance visit_backward_spec_raw : visit_backward_spec_ty.
 Proof.
   begin defer assuming step_cost stop_cost in _g.
   let t := type of step_cost in unify t int.
   let t := type of stop_cost in unify t int.
   begin defer assuming a b c in gcost.
   defer Ha: (0 <= a). defer Hb: (0 <= b).
-  exists a b c. splits~.
+  constructor 1 with a b c; auto.
   introv. sets_eq measure: (fuel + length stack). gen M P visited_edge fuel stack.
   induction_wf IH: (downto (-1)) measure. hide IH.
   introv -> Hm Htarget Hfuel HInv Hinvb.
@@ -359,27 +360,17 @@ Proof.
   end defer. elia. end defer. elia.
 Qed.
 
-Definition visit_backward_cost_a := projT1 visit_backward_spec_raw.
-Definition visit_backward_cost_b := projT1 (projT2 visit_backward_spec_raw).
-Definition visit_backward_cost_c := proj1_sig (projT2 (projT2 visit_backward_spec_raw)).
-Definition visit_backward_cost_a_nonneg : 0 <= visit_backward_cost_a :=
-  proj1 (proj2_sig (projT2 (projT2 visit_backward_spec_raw))).
-Definition visit_backward_cost_b_nonneg : 0 <= visit_backward_cost_b :=
-  proj1 (proj2 (proj2_sig (projT2 (projT2 visit_backward_spec_raw)))).
-Definition visit_backward_spec :=
-  proj2 (proj2 (proj2_sig (projT2 (projT2 visit_backward_spec_raw)))).
-
 Hint Extern 1 (RegisterSpec visit_backward) =>
   Provide visit_backward_spec.
 
 Arguments Filter.sort : simpl never.
 
-Lemma backward_search_spec_raw :
-  sigT (fun a =>
-  sig (fun b =>
-  0 <= a /\
-  (forall fuel g G L M Ms I P (v w: vertex),
-   let cost := (fun n => a * n + b) in
+Class backward_search_spec_ty := {
+  bs_a : Z; bs_b : Z;
+  bs_a_nonneg : 0 <= bs_a;
+  backward_search_spec :
+   forall fuel g G L M Ms I P (v w: vertex),
+   let cost := (fun n => bs_a * n + bs_b) in
    0 <= fuel ->
    v <> w ->
    v \in vertices G ->
@@ -412,11 +403,13 @@ Lemma backward_search_spec_raw :
                   (new_w_level = L v + 1 /\
                    fuel <= card (coacc_edges_at_level G L (L v) v)))
             end
-         ]
-     )))).
+         ])
+}.
+
+Instance backward_search_spec_raw : backward_search_spec_ty.
 Proof.
-  begin defer assuming a b. exists a b.
-  defer Ha: (0 <= a). splits~.
+  begin defer assuming a b. constructor 1 with a b.
+  defer Ha: (0 <= a). assumption.
   introv Hfuel Hvw Hv Hw Hlevels HInv. xcf.
   weaken. xpay. xapp as freshmark. intros Hfreshmark.
   xapps~. xapps~.
@@ -452,22 +445,14 @@ Proof.
       { left. splits~. intros. forwards~: Inv_reachable_same_level. } } }
 
   set Lv := L v. rew_list.
-  rewrite -/visit_backward_cost_c -/visit_backward_cost_b -/visit_backward_cost_a.
   cancel fuel. defer. defer. end defer. elia.
 Qed.
 
-Definition backward_search_cost_a :=
-  projT1 backward_search_spec_raw.
-Definition backward_search_cost_b :=
-  proj1_sig (projT2 backward_search_spec_raw).
-Definition backward_search_cost_a_nonneg : 0 <= backward_search_cost_a :=
-  proj1 (proj2_sig (projT2 backward_search_spec_raw)).
-Definition backward_search_spec :=
-  proj2 (proj2_sig (projT2 backward_search_spec_raw)).
-
 End BackwardSearch.
+
+Existing Instance backward_search_spec_raw.
 
 Hint Extern 1 (RegisterSpec backward_search) =>
   Provide backward_search_spec.
 
-Hint Resolve backward_search_cost_a_nonneg.
+Hint Resolve bs_a_nonneg.

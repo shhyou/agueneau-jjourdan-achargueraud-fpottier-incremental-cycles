@@ -170,33 +170,37 @@ Definition get_cycle_spec f cost g G L M Ms I P v w :=
       IsRawGraph g G L M Ms I P \*
       \[ l = w :: LibList.map snd lpath /\ is_path (has_edge G) lpath w v ]).
 
-Lemma add_edge_spec_raw :
-  sigT (fun (get_cycle_cost:Z_filterType -> int) =>
-  (forall n, 0 <= get_cycle_cost n) *
-  monotonic Z.le Z.le get_cycle_cost *
-  dominated Z_filterType get_cycle_cost (fun n => n) *
-  sig (fun ψ₁_cst =>
-  0 <= ψ₁_cst /\
-  forall g G v w,
-  v \in vertices G ->
-  w \in vertices G ->
-  ~ has_edge G v w ->
-  app add_edge_or_detect_cycle [g v w]
-    PRE (IsGraph g G \* \$ (ψ₁_cst * Δψ₁ G v w + ψ₁_cst))
-    POST (fun (res: add_edge_result_) =>
-      match res with
-      | EdgeAdded => IsGraph g (G \+> (v, w))
-      | EdgeCreatesCycle get_cycle =>
-        Hexists M' Ms' L' I' P', IsRawGraph g G L' M' Ms' I' P' \*
-        \[ reachable (has_edge G) w v /\
-           get_cycle_spec get_cycle get_cycle_cost
-             g G L' M' Ms' I' P' v w
-         ]
-      end)))%type.
+Class add_edge_spec_ty := {
+  get_cycle_cost : Z_filterType -> Z;
+  get_cycle_cost_nonneg : forall n, 0 <= get_cycle_cost n;
+  get_cycle_cost_monotonic : monotonic Z.le Z.le get_cycle_cost;
+  get_cycle_cost_dominated : dominated Z_filterType get_cycle_cost (fun n => n);
+  ψ₁_cst : Z;
+  ψ₁_cst_nonneg : 0 <= ψ₁_cst;
+  add_edge_raw_spec :
+    forall g G v w,
+    v \in vertices G ->
+    w \in vertices G ->
+    ~ has_edge G v w ->
+    app add_edge_or_detect_cycle [g v w]
+      PRE (IsGraph g G \* \$ (ψ₁_cst * Δψ₁ G v w + ψ₁_cst))
+      POST (fun (res: add_edge_result_) =>
+        match res with
+        | EdgeAdded => IsGraph g (G \+> (v, w))
+        | EdgeCreatesCycle get_cycle =>
+          Hexists M' Ms' L' I' P', IsRawGraph g G L' M' Ms' I' P' \*
+          \[ reachable (has_edge G) w v /\
+             get_cycle_spec get_cycle get_cycle_cost
+               g G L' M' Ms' I' P' v w
+           ]
+        end);
+}.
+
+Instance add_edge_spec_raw : add_edge_spec_ty.
 Proof.
   begin defer assuming compute_cycle_cost ψ₁_cst in _g.
-  exists compute_cycle_cost. split. repeat split; defer.
-  exists ψ₁_cst. split; [defer|].
+  constructor 1 with compute_cycle_cost ψ₁_cst.
+  defer. defer. defer. defer.
   introv Hv Hw Hvw. xcf.
   xchange IsGraph_open. xpull; => L M Ms I P HInv.
   weaken (ψ₁_cst * _ + ψ₁_cst). xpay.
@@ -317,7 +321,6 @@ Proof.
       { rewrites (>> Inv_incoming HI'). intros [? _]. tauto. }
       { hpull;=> ->; hsimpl. } } }
 
-  rewrite -/backward_search_cost_a -/backward_search_cost_b.
   deferred?: (0 <= ψ₁_cst). forwards~: Δψ₁_nonneg v w.
   rewrite (Δψ₁_Lv v w) //. cancel (Δψ₁ G v w). 1,2: defer.
   end defer.
@@ -338,20 +341,6 @@ Proof.
   close. end defer. elia.
 Qed.
 
-Definition get_cycle_cost : Z_filterType -> Z := projT1 add_edge_spec_raw.
-Definition get_cycle_cost_nonneg : forall n, 0 <= get_cycle_cost n :=
-  fst (fst (fst (projT2 add_edge_spec_raw))).
-Definition get_cycle_cost_monotonic :
-  monotonic Z.le Z.le get_cycle_cost
-:= snd (fst (fst (projT2 add_edge_spec_raw))).
-Definition get_cycle_cost_dominated :
-  dominated Z_filterType get_cycle_cost (fun n => n)
-:= snd (fst (projT2 add_edge_spec_raw)).
-
-Definition add_edge_spec_raw' := snd (projT2 add_edge_spec_raw).
-Definition ψ₁_cst : Z := proj1_sig add_edge_spec_raw'.
-Definition ψ₁_cst_nonneg : 0 <= ψ₁_cst := proj1 (proj2_sig add_edge_spec_raw').
-Definition add_edge_raw_spec := proj2 (proj2_sig add_edge_spec_raw').
 Hint Resolve ψ₁_cst_nonneg.
 
 Definition Δψ₂ G v :=
@@ -374,15 +363,19 @@ Proof.
   intros. rewrite /Δψ₂ /ϕ. polf. fequal. rewrite delta_net_add_vertex //.
 Qed.
 
-Lemma add_vertex_spec_raw :
-  sig (fun ψ₂_cst =>
-  0 <= ψ₂_cst /\
-  forall g G v,
-  app add_vertex [g v]
-    PRE (IsGraph g G \* IsNewVertex v \* \$ (ψ₂_cst * Δψ₂ G v + ψ₂_cst))
-    POST (fun (_:unit) => IsGraph g (G \++ v))).
+Class add_vertex_spec_ty := {
+  ψ₂_cst : Z;
+  ψ₂_cst_nonneg : 0 <= ψ₂_cst;
+  add_vertex_raw_spec :
+    forall g G v,
+    app add_vertex [g v]
+      PRE (IsGraph g G \* IsNewVertex v \* \$ (ψ₂_cst * Δψ₂ G v + ψ₂_cst))
+      POST (fun (_:unit) => IsGraph g (G \++ v));
+}.
+
+Instance add_vertex_spec_raw : add_vertex_spec_ty.
 Proof.
-  begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. split; [defer|].
+  begin defer assuming ψ₂_cst in _g. exists ψ₂_cst. defer.
   intros *. xcf. xchange IsGraph_open. xpull;=> L M Ms I P HInv.
   weaken (ψ₂_cst * _ + _). xpay.
   xapp_no_simpl. { hsimpl. piggybank_split_for_later. piggybank: *rhs. }
@@ -400,9 +393,6 @@ Proof.
   end defer. elia.
 Qed.
 
-Definition ψ₂_cst : Z := proj1_sig add_vertex_spec_raw.
-Definition ψ₂_cst_nonneg : 0 <= ψ₂_cst := proj1 (proj2_sig add_vertex_spec_raw).
-Definition add_vertex_raw_spec := proj2 (proj2_sig add_vertex_spec_raw).
 Hint Resolve ψ₂_cst_nonneg.
 
 Definition ψ_cst :=
@@ -639,3 +629,5 @@ Proof.
 Qed.
 
 End SimpleSparse.
+
+Existing Instance add_edge_spec_raw.
