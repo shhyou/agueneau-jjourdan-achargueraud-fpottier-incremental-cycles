@@ -6,14 +6,14 @@ Require Import CFML.Stdlib.Pervasives_proof.
 (* Load the CF definitions. *)
 Require Import Simple_sparse_ml.
 
-From TLC Require Import
-  LibSet LibFun LibListZ LibListSub
-  LibWf LibIntTactics LibRelation.
 Require Import ssreflect.
 Require Import PolTac.PolTac.
 Require Import BigO.elia.
 Require Import BigO.CFMLBigO.
 Require Import HeapTacticsExtra.
+From TLC Require Import
+  LibSet LibFun LibListZ LibListSub
+  LibWf LibIntTactics LibRelation.
 
 Require Import TLCBuffer LibRelationExtra LibTacticsExtra.
 Require Import GraphModel RawGraph Paths.

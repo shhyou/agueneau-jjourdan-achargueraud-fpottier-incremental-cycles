@@ -6,14 +6,14 @@ Require Import CFML.Stdlib.Pervasives_proof.
 (* Load the CF definitions. *)
 Require Import Simple_sparse_ml.
 
+Require Import ssreflect.
+Require Import BigO.CFMLBigO.
 From TLC Require Import
   LibSet LibFun LibListZ LibListSub
   LibWf LibIntTactics LibRelation.
 
 Require Import TLCBuffer LibTacticsExtra.
-Require Import BigO.CFMLBigO.
 Require Import Psatz.
-Require Import ssreflect.
 
 (******************************************************************************)
 
