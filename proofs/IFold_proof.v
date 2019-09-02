@@ -13,6 +13,7 @@ From TLC Require Import
 Require Import TLCBuffer LibTacticsExtra.
 Require Import BigO.CFMLBigO.
 Require Import Psatz.
+Require Import ssreflect.
 
 (******************************************************************************)
 
@@ -94,6 +95,38 @@ Proof.
   { intros. xapply~ (>>Sf xs). rew_list. hsimpl_credits.
     rewrite le_zarith. pols. apply Zle_minus_le_0, Z.le_refl. }
   now hsimpl~. auto with zarith. monotonic. dominated.
+Qed.
+
+Lemma interruptible_fold_remaining_spec_alt_debt :
+  spec1 [cost] (
+    forall A B C Inv (l: list A) (f:func),
+    (forall x xs (acc:B),
+       suffix (x :: xs) l ->
+       app f [x acc]
+         PRE (Inv (x :: xs) (Continue acc))
+         POST (fun (ret: interruptible_fold_step_ B C) => Inv xs ret)) ->
+    forall acc,
+    app interruptible_fold [f l acc]
+      PRE (Inv l (Continue acc))
+      POST (fun ret => Hexists xs,
+        Inv xs ret \* \$ ((length xs - length l - 1) * cost tt) \*
+        \[ match ret with
+           | Continue _ => xs = nil
+           | Break _ => suffix xs l
+           end ])
+  ).
+Proof.
+  xspecO (cost interruptible_fold_remaining_spec). introv Sf. intros.
+  xapp_spec (spec interruptible_fold_remaining_spec) (>>
+    (fun xs ret =>
+       Inv xs ret \*
+       \$ (length xs * cost interruptible_fold_remaining_spec tt))
+  ).
+  { intros. xapply~ (>>Sf xs). rew_list. hsimpl_credits.
+    rewrite le_zarith. pols. apply Zle_minus_le_0, Z.le_refl. }
+  now hsimpl_credits. hsimpl~. hsimpl_credits.
+  now set X := cost interruptible_fold_remaining_spec tt; math_lia.
+  auto with zarith. monotonic. dominated.
 Qed.
 
 (******************************************************************************)
