@@ -1,7 +1,7 @@
 module type Raw_graph = sig
   (** {1 Types} *)
 
-  (** The graph data-structure that is modified by the operations below. *)
+  (** The graph data structure that is modified by the operations below. *)
   type graph
 
   (** The type of vertices of the graph. *)
@@ -136,7 +136,8 @@ module type S = sig
       In the [EdgeCreatesCycle] case, the edge [v]->[w] is not inserted in the
      graph, but the internal invariants of the graph do not hold anymore. It is
      {e not} safe to call again [add_edge_or_detect_cycle] or [add_vertex] on
-     the graph. *)
+     the graph.
+  *)
   val add_edge_or_detect_cycle :
     graph -> vertex -> vertex ->
     add_edge_result
@@ -151,5 +152,6 @@ module type S = sig
 
       Roughly speaking, in a sparse enough graph (for which this algorithm is
      optimized), this means that each edge insertion has amortized complexity
-     [O(sqrt(m))] (as opposed to [O(m)] for a naive algorithm). *)
+     [O(sqrt(m))] (as opposed to [O(m)] for a naive algorithm).
+  *)
 end

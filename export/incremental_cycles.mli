@@ -2,7 +2,8 @@
 
 (** {1 Functorial interface} *)
 
-(** Signature for the graph data-structure on which the algorithm operates.
+(** Signature for the graph data structure on which the algorithm operates.
+    It is the input signature of the [Make] functor.
 
    This corresponds to a standard imperative directed graph structure.
 
