@@ -11,7 +11,7 @@ type ('st, 'step) zip = {
   after : ('step * 'st) RList.handle;
 }
 
-type history = (G.snapshot, G.Diff.t) zip
+type history = (G.snapshot, (Actions.action * G.Diff.t)) zip
 
 type st = {
   view: Viewer.st;
@@ -30,16 +30,18 @@ let create_st () =
     history = { before_l; before; after_l; after };
   }
 
-let record_history st f =
+let record_history st ~action f =
   let g0 = G.snapshot st.graph in
   let res = f () in
   let gnow = G.snapshot st.graph in
   let diff = G.Diff.compute g0 gnow in
-  RList.cons (g0, diff) st.history.before;
+  RList.cons (g0, (action, diff)) st.history.before;
   RList.set st.history.after [];
   diff, res
 
 (* ------------------- *)
+
+let (%>) f g x = g (f x)
 
 let history_elt (h: history) =
   let open Tyxml_js in
@@ -57,19 +59,32 @@ let history_elt (h: history) =
     Html.div ~a:[Html.a_class ["text-past"]] [
       Html.txt "Inserted edges: ";
       R.Html.txt (
-        React.S.map (fun l -> edges_timeline (List.rev_map snd l))
+        React.S.map (fun l -> edges_timeline (List.rev_map (snd %> snd) l))
           (RList.signal h.before_l)
       );
     ];
     Html.div ~a:[Html.a_class ["text-future"]] [
       R.Html.txt (
         React.S.map (fun l ->
-          let tl = edges_timeline (List.map fst l) in
+          let tl = edges_timeline (List.map (fst %> snd) l) in
           if tl = "" then "" else " -- " ^ tl
         ) (RList.signal h.after_l)
       )
     ];
   ]
+
+let permalink_url ~with_undo (h: history) =
+  let actions before after =
+    if with_undo then
+      "#" ^
+      Actions.print (before @ after) ^
+      String.make (List.length after) 'u'
+    else
+      "#" ^ Actions.print before
+  in
+  React.S.l2 (fun before after ->
+    actions (List.rev_map (snd %> fst) before) (List.map (fst %> fst) after)
+  ) (RList.signal h.before_l) (RList.signal h.after_l)
 
 (* ------------------- *)
 
@@ -125,12 +140,6 @@ let undo_diff st (diff: G.Diff.t): Viewer.action =
 
 (* ----------------------- *)
 
-type action =
-  | AddVertex
-  | AddEdge of int * int
-  | Undo
-  | Redo
-
 let node_red = "#ff7373" (* red *)
 let node_blue = "#737aff" (* blue *)
 
@@ -149,8 +158,8 @@ let color_marked (st: st) =
   ) (G.marks g)
 
 let run_action (st: st) = function
-  | AddVertex ->
-    let diff, () = record_history st (fun () ->
+  | Actions.AddVertex ->
+    let diff, () = record_history st ~action:AddVertex (fun () ->
       let id = (G.vertices st.graph |> List.fold_left max 0) + 1 in
       Graph.IC.add_vertex st.graph id
     ) in
@@ -158,14 +167,14 @@ let run_action (st: st) = function
     Viewer.run_action st.view (apply_diff st diff) >>= fun () ->
     color_marked st; Lwt.return ()
 
-  | AddEdge (v, w) ->
+  | Actions.AddEdge (v, w) ->
     let vs = G.vertices st.graph in
     if not (List.mem v vs && List.mem w vs) then
-      Lwt.return (print_endline "Invalid edge")
+      Lwt.return (Printf.eprintf "Invalid edge %d - %d\n" v w)
     else if List.mem w (G.outgoing st.graph v) then
       Lwt.return ()
     else begin
-      let diff, () = record_history st (fun () ->
+      let diff, () = record_history st ~action:(AddEdge (v, w)) (fun () ->
         let res = Graph.IC.add_edge_or_detect_cycle st.graph v w in
         match res with
         | Graph.IC.EdgeCreatesCycle _ ->
@@ -178,24 +187,24 @@ let run_action (st: st) = function
       Viewer.run_action st.view (apply_diff st diff)
     end
 
-  | Undo ->
+  | Actions.Undo ->
     begin match RList.value st.history.before_l with
       | [] -> Lwt.return ()
-      | (g_before, diff) :: _ ->
+      | (g_before, (a, diff)) :: _ ->
         RList.remove 0 st.history.before;
-        RList.cons (diff, G.snapshot st.graph) st.history.after;
+        RList.cons ((a, diff), G.snapshot st.graph) st.history.after;
         G.rollback st.graph g_before;
         reserve_space st;
         Viewer.run_action st.view (undo_diff st diff) >>= fun () ->
         color_marked st; Lwt.return ()
     end
 
-  | Redo ->
+  | Actions.Redo ->
     begin match RList.value st.history.after_l with
       | [] -> Lwt.return ()
-      | (diff, g_after) :: _ ->
+      | ((a, diff), g_after) :: _ ->
         RList.remove 0 st.history.after;
-        RList.cons (G.snapshot st.graph, diff) st.history.before;
+        RList.cons (G.snapshot st.graph, (a, diff)) st.history.before;
         G.rollback st.graph g_after;
         reserve_space st;
         Viewer.run_action st.view (apply_diff st diff) >>= fun () ->

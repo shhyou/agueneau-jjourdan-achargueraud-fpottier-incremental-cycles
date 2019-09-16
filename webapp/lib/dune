@@ -5,3 +5,5 @@
     incremental_cycles
     js_of_ocaml-tyxml tyxml lwt js_of_ocaml-lwt lwt_react oseq
     mtime mtime.clock.jsoo color gg))
+
+(ocamllex actions)

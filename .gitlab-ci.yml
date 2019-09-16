@@ -6,7 +6,7 @@ pages:
   - sudo apk add m4
   - opam switch 4.07
   - eval $(opam env)
-  - opam install dune odoc js_of_ocaml-tyxml tyxml lwt js_of_ocaml-lwt lwt_react oseq mtime color gg js_of_ocaml-ppx
+  - opam install dune odoc js_of_ocaml-tyxml tyxml lwt js_of_ocaml-lwt lwt_react oseq mtime color gg js_of_ocaml-ppx uri
   - dune build @doc
   - dune build webapp/src/main.bc.js
   - mkdir -p public/webapp

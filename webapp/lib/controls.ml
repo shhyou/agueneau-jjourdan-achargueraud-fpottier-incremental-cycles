@@ -5,8 +5,8 @@ open Js_of_ocaml_lwt
 
 type st = {
   manager: Manager.st;
-  actions: Manager.action Lwt_stream.t;
-  queue_action: Manager.action -> unit;
+  actions: Actions.action Lwt_stream.t;
+  queue_action: Actions.action -> unit;
   mutable state: [`Top | `ClickingEdge of int];
   prompt: string signal;
 }
@@ -16,7 +16,7 @@ let create_st () =
   let actions, add_action = Lwt_stream.create () in
   let queue_action a =
     if Graph.G.cycle_edge manager.graph <> None
-    && a <> Manager.Undo then ()
+    && a <> Actions.Undo then ()
     else add_action (Some a)
   in
   { manager;
@@ -32,7 +32,7 @@ let controls_elt =
               Add vertex: v";
   ]
 
-let legend_elt () =
+let legend_elt h =
   let open Tyxml_js in
   let arr x y1 y2 =
     Viewer.curved_arrow
@@ -67,12 +67,19 @@ let legend_elt () =
     txt "visited (at the same level)";
     svgbox [circle Manager.node_blue];
     txt "visited (levels update)";
+    Html.div ~a:[Html.a_class ["permalink"; "cap"]] [
+      Html.a ~a:[R.Html.a_href (Manager.permalink_url ~with_undo:true h)]
+        [Html.txt "permalink"];
+      Html.txt " ";
+      Html.a ~a:[R.Html.a_href (Manager.permalink_url ~with_undo:false h)]
+        [Html.txt "(without undo list)"];
+    ];
   ]
 
 let main_elt st =
   Tyxml_js.Html.div [
     controls_elt;
-    legend_elt ();
+    legend_elt st.manager.history;
     Manager.history_elt st.manager.history;
     st.manager.view.svg_elt;
   ]
