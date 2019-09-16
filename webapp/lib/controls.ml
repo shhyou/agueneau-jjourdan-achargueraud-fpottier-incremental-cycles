@@ -64,9 +64,9 @@ let legend_elt () =
     svgbox [arr 30. 3. 27.; arr 30. 27. 3.;];
     txt "level";
     svgbox [circle Manager.node_red];
-    txt "visited (backward traversal)";
+    txt "visited (at the same level)";
     svgbox [circle Manager.node_blue];
-    txt "visited (forward traversal)";
+    txt "visited (levels update)";
   ]
 
 let main_elt st =
