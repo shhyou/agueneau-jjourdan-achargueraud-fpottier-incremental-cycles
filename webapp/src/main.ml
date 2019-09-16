@@ -16,7 +16,8 @@ let () =
     Lwt_js_events.domContentLoaded () >>= fun _ ->
     main##appendChild (To_dom.of_node (Controls.main_elt st)) |> ignore;
     SpaceAllocator.update_wh st.manager.view.space;
-    SpaceAllocator.follow_resize st.manager.view.space
+    Lwt.join [
+      SpaceAllocator.follow_resize st.manager.view.space;
+      Controls.run st
+    ]
   );
-
-  Lwt.async (fun () -> Controls.run st);
