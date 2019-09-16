@@ -7,7 +7,7 @@ type st = {
   manager: Manager.st;
   actions: Manager.action Lwt_stream.t;
   queue_action: Manager.action -> unit;
-  mutable state: [`Top | `ReadingEdge | `ClickingEdge of int];
+  mutable state: [`Top | `ClickingEdge of int];
   prompt: string signal;
 }
 
@@ -25,13 +25,11 @@ let create_st () =
     prompt = create_signal "";
   }
 
-let controls_elt st =
+let controls_elt =
   let open Tyxml_js in
   Html.div ~a:[Html.a_class ["text-controls"]] [
     Html.txt "Controls:  Undo: u   Redo: r   \
-              Add vertex: v   Add edge: e <v1> <v2> RET \
-               | > ";
-    R.Html.txt st.prompt.s;
+              Add vertex: v";
   ]
 
 let legend_elt () =
@@ -73,7 +71,7 @@ let legend_elt () =
 
 let main_elt st =
   Tyxml_js.Html.div [
-    controls_elt st;
+    controls_elt;
     legend_elt ();
     Manager.history_elt st.manager.history;
     st.manager.view.svg_elt;
@@ -103,34 +101,7 @@ let handle_keydown st ev =
         | "v", _ ->
           st.prompt.set "v";
           st.queue_action AddVertex
-        | "e", _ ->
-          st.prompt.set "e ";
-          st.state <- `ReadingEdge
         | _ -> ()
-      end
-    | `ReadingEdge ->
-      begin match ev##.keyCode with
-        | 27 (* esc *) ->
-          st.prompt.set "";
-          st.state <- `Top
-        | 13 (* ret *) ->
-          let input = React.S.value st.prompt.s in
-          st.prompt.set "";
-          st.state <- `Top;
-          (try Scanf.sscanf input " e %d %d" (fun x y ->
-             st.queue_action (AddEdge (x, y)))
-           with Scanf.Scan_failure _ ->
-             print_endline "add edge: bad format")
-        | 8 (* backspace *) ->
-          let s = React.S.value st.prompt.s in
-          let s' = if s = "" then "" else
-              String.sub s 0 (String.length s - 1) in
-          st.prompt.set s'
-        | _ ->
-          if String.length key = 1 then (
-            let s' = React.S.value st.prompt.s ^ key in
-            st.prompt.set s'
-          )
       end
     | `ClickingEdge i ->
       begin match ev##.keyCode with
@@ -144,7 +115,7 @@ let handle_keydown st ev =
 
 let handle_click st i =
   match st.state with
-  | `Top | `ReadingEdge ->
+  | `Top ->
     st.prompt.set "";
     set_circle_color ~on:true st i;
     st.state <- `ClickingEdge i
