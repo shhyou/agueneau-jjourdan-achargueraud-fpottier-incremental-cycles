@@ -19,7 +19,6 @@ build: [
   ["dune" "build" "-p" name "-j" jobs]
 ]
 description: """\
-
 A formally verified algorithm for checking the acyclicity of a graph while
 incrementally adding new edges and vertices to the graph.
 
