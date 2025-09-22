@@ -10,10 +10,10 @@ authors: [
   "François Pottier <>"
 ]
 homepage: "https://gitlab.inria.fr/agueneau/incremental-cycles"
-license: "LGPL"
+license: "LGPL-2.1-only"
 dev-repo: "git+https://gitlab.inria.fr/agueneau/incremental-cycles"
 depends: [
-  "dune" {build}
+  "dune"
 ]
 build: [
   ["dune" "build" "-p" name "-j" jobs]
